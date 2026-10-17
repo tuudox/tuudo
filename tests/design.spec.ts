@@ -45,7 +45,7 @@ test('account and card tiles open their own ledgers, reset list filters and supp
   await expect(page.getByLabel('Cartão',{exact:true})).toHaveValue('card-b');
   await expect(page.getByLabel('Buscar compras')).toHaveValue('');
   await expect(page.getByRole('heading',{name:'Fatura · Cartão de viagens',exact:true})).toBeVisible();
-  await expect(page.locator('#card-ledger-title').locator('..').locator('..')).toBeFocused();
+  await expect(page.getByLabel('Fatura selecionada',{exact:true})).toBeFocused();
   await expect(page.locator('.finance-movement')).toHaveCount(1);
   await expect(page.locator('.finance-movement')).toContainText('Hospedagem');
   await page.getByRole('button',{name:'Ver todos os cartões',exact:true}).click();

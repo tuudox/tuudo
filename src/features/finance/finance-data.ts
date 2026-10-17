@@ -1,10 +1,10 @@
-export type Account = { id: string; name: string; currency: string; balance: number };
+export type Account = { id: string; name: string; currency: string; balance: number; archived?:boolean };
 export type Movement = { id: string; accountId: string; category: string; title: string; date: string; cents: number; type: 'receita' | 'despesa'; status: 'pago' | 'pendente'; recordedAt?:string };
-export type Card = { id: string; name: string; bank: string; limit: number; closingDay: number; dueDay: number; active: boolean };
+export type Card = { id: string; name: string; bank: string; limit: number; closingDay: number; dueDay: number; active: boolean; defaultAccountId?:string };
 export type CardCharge = { id: string; cardId: string; title: string; category: string; date: string; month: string; installment: number; installments: number; cents: number; status: 'aberta' | 'paga'; purchaseId?:string; recurringId?:string; occurrenceMonth?:string; refundOf?:string; recordedAt?:string };
 export type CardRecurring = {id:string;cardId:string;title:string;category:string;cents:number;startMonth:string;startDate:string;endMonth?:string;skippedMonths:string[];recordedAt?:string};
 export type Transfer = {id:string; fromId:string; toId:string; date:string; title:string; cents:number; status:'pago'|'pendente'};
-export type InvoiceLink = {cardId:string;month:string;accountId:string;movementIds:string[]};
+export type InvoiceLink = {cardId:string;month:string;accountId:string;movementIds:string[];adjustments?:{id:string;cents:number;reason:string;recordedAt:string}[]};
 export type FinanceData = { accounts: Account[]; movements: Movement[]; transfers:Transfer[]; cards: Card[]; charges: CardCharge[]; imported: boolean; balanceDate: string | null; edited?:boolean; cardRecurring?:CardRecurring[]; invoiceLinks?:InvoiceLink[] };
 type Row = Record<string, unknown>;
 const object = (v: unknown): Row => {
@@ -112,9 +112,10 @@ export function projectBalance(data: FinanceData, month: string, accountIds: Set
     const remaining=invoiceOutstanding(data,card.id,invoiceMonth);
     if(!remaining)continue;
     const link=data.invoiceLinks?.find(l=>l.cardId===card.id&&l.month===invoiceMonth);
-    if(!link?.accountId){unassignedInvoices++;continue;}
-    if(!accountIds.has(link.accountId))continue;
-    const alreadyPending=data.movements.filter(m=>link.movementIds.includes(m.id)&&m.status==='pendente'&&m.date.slice(0,7)<=month).reduce((n,m)=>n+m.cents,0);
+    const paymentAccount=link?.accountId||card.defaultAccountId;
+    if(!paymentAccount){unassignedInvoices++;continue;}
+    if(!accountIds.has(paymentAccount))continue;
+    const alreadyPending=data.movements.filter(m=>link?.movementIds.includes(m.id)&&m.status==='pendente'&&m.date.slice(0,7)<=month).reduce((n,m)=>n+m.cents,0);
     cardPayable+=Math.max(0,remaining-alreadyPending);
   }
   return { balance, receivable: totals.receivable, payable: totals.payable, transferIn, transferOut, cardPayable,unassignedInvoices, projected: balance + totals.receivable - totals.payable + transferIn - transferOut-cardPayable };
@@ -123,10 +124,9 @@ export function invoiceOutstanding(data:FinanceData,cardId:string,month:string){
   const open=data.charges.filter(c=>c.cardId===cardId&&c.month===month&&c.status==='aberta').reduce((n,c)=>n+c.cents,0);
   const link=data.invoiceLinks?.find(l=>l.cardId===cardId&&l.month===month);
   const paid=data.movements.filter(m=>link?.movementIds.includes(m.id)&&m.status==='pago').reduce((n,m)=>n+m.cents,0);
-  return Math.max(0,open-paid);
+  const adjustment=(link?.adjustments||[]).reduce((n,a)=>n+a.cents,0);
+  return Math.max(0,open+adjustment-paid);
 }
 export function invoiceTotals(charges: CardCharge[]) {
   return charges.reduce((t, c) => ({ total: t.total + c.cents, open: t.open + (c.status === 'aberta' ? c.cents : 0), paid: t.paid + (c.status === 'paga' ? c.cents : 0) }), { total: 0, open: 0, paid: 0 });
 }
-
-

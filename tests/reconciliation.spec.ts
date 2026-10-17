@@ -29,12 +29,14 @@ test('reconcile a card, record partial payment and verify balance and mobile lay
   await page.goto('/financas');
   await page.getByRole('button',{name:'Cartões e faturas',exact:true}).click();
   await page.getByRole('button',{name:'Ver fatura de Cartão do dia a dia',exact:true}).click();
+  await page.getByRole('button',{name:'Pagar fatura',exact:true}).click();
   await page.getByLabel('Conta de pagamento',{exact:true}).selectOption('a');
-  await page.getByRole('button',{name:'Usar esta conta na projeção'}).click();
+  await page.getByLabel('Forma de pagamento',{exact:true}).selectOption('partial');
   await page.getByLabel('Valor do pagamento',{exact:true}).fill('10000');
   await page.getByLabel('Situação do pagamento',{exact:true}).selectOption('pago');
-  await page.getByRole('button',{name:'Registrar pagamento',exact:true}).click();
+  await page.getByRole('button',{name:'Confirmar pagamento',exact:true}).click();
   await expect(page.getByText('Saldo em aberto:',{exact:false})).toContainText('676,40');
+  await page.getByText('Conferir pagamentos, conta desta fatura e ajustes',{exact:true}).click();
   await expect(page.getByText('Pagamentos vinculados',{exact:true})).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await page.getByRole('button',{name:'Resumo e contas',exact:true}).click();

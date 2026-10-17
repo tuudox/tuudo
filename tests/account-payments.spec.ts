@@ -1,0 +1,81 @@
+import {test,expect} from '@playwright/test';
+import {demoFinance,invoiceOutstanding,projectBalance} from '../src/features/finance/finance-data';
+import {saveAccount,removeAccount,saveCard,removeCard} from '../src/features/finance/account-actions';
+import {payInvoice,confirmInvoicePayment,type InvoicePaymentInput} from '../src/features/finance/payment-actions';
+import {suggestInvoiceMonth} from '../src/features/finance/card-actions';
+
+const input:InvoicePaymentInput={id:'payment',cardId:'card-a',month:'2026-10',accountId:'b',cents:77643,date:'2026-10-28',status:'pago',mode:'adjusted',reason:'Arredondamento do banco'};
+test('default account feeds projection; per-invoice override and signed adjustments settle without modifying purchases',()=>{
+  for(const difference of [3,-3]){
+    const base=structuredClone(demoFinance);base.cards[0].defaultAccountId='a';
+    const originalCharges=structuredClone(base.charges);
+    expect(projectBalance(base,'2026-10',new Set(['a']))?.cardPayable).toBe(77640);
+    const next=payInvoice(base,{...input,cents:77640+difference});
+    expect(next.cards[0].defaultAccountId).toBe('a');
+    expect(next.invoiceLinks![0].accountId).toBe('b');
+    expect(next.accounts.find(a=>a.id==='a')!.balance).toBe(base.accounts[0].balance);
+    expect(next.accounts.find(a=>a.id==='b')!.balance).toBe(base.accounts[1].balance-77640-difference);
+    expect(next.charges).toEqual(originalCharges);
+    expect(next.invoiceLinks![0].adjustments![0].cents).toBe(difference);
+    expect(invoiceOutstanding(next,'card-a','2026-10')).toBe(0);
+    expect(suggestInvoiceMonth(next,'card-a','2026-10-17')).toBe('2026-11');
+    expect(projectBalance(next,'2026-11',new Set(['a']))?.cardPayable).toBe(45000);
+    expect(()=>payInvoice(next,input)).toThrow('já foi registrado');
+  }
+});
+test('partial and planned payments reserve amounts once, then confirm debit once; invalid payment rejected atomically',()=>{
+  const base=structuredClone(demoFinance);base.cards[0].defaultAccountId='a';
+  const planned=payInvoice(base,{...input,cents:10000,mode:'partial',status:'pendente'});
+  expect(planned.accounts).toEqual(base.accounts);
+  expect(projectBalance(planned,'2026-10',new Set(['a','b']))?.projected).toBe(projectBalance(base,'2026-10',new Set(['a','b']))?.projected);
+  const paid=confirmInvoicePayment(planned,'payment');
+  expect(paid.accounts[1].balance).toBe(base.accounts[1].balance-10000);
+  expect(invoiceOutstanding(paid,'card-a','2026-10')).toBe(67640);
+  expect(()=>confirmInvoicePayment(paid,'payment')).toThrow();
+  expect(()=>payInvoice(base,{...input,mode:'partial'})).toThrow('exceder');
+  expect(()=>payInvoice(base,{...input,reason:''})).toThrow('motivo');
+  expect(base.invoiceLinks).toBeUndefined();
+});
+test('management preserves history and balances, validates default account, deletes only empty records',()=>{
+  const base=structuredClone(demoFinance);
+  expect(()=>removeAccount(base,'a')).toThrow('Arquive');
+  expect(()=>removeCard(base,'card-a')).toThrow('Desative');
+  const created=saveAccount(base,{id:'new',name:'Nova conta',currency:'BRL',balance:0});
+  expect(removeAccount(created,'new').accounts).toEqual(base.accounts);
+  expect(()=>saveAccount(base,{...base.accounts[0],balance:0})).toThrow('preservados');
+  expect(()=>saveCard(base,{...base.cards[0],defaultAccountId:'missing'})).toThrow('conta ativa');
+  const withDefault=saveCard(base,{...base.cards[0],defaultAccountId:'b'});
+  expect(withDefault.cards[0].defaultAccountId).toBe('b');
+});
+test('mobile management sets default, payment override with adjustment settles invoice and preserves next default',async({page})=>{
+  await page.addInitScript(()=>sessionStorage.setItem('tuudo.demo','true'));
+  await page.setViewportSize({width:390,height:844});
+  await page.goto('/financas');
+  await page.getByRole('button',{name:'Contas e cartões',exact:true}).click();
+  await page.getByRole('button',{name:'Nova conta',exact:true}).click();
+  await page.getByLabel('Nome',{exact:true}).fill('Conta sem histórico');
+  await page.getByRole('button',{name:'Salvar cadastro',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'Conta sem histórico',exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Editar cartão Cartão do dia a dia',exact:true}).click();
+  await page.getByLabel('Conta padrão da fatura',{exact:true}).selectOption('a');
+  await page.getByRole('button',{name:'Salvar cadastro',exact:true}).click();
+  await page.getByRole('button',{name:'Cartões e faturas',exact:true}).click();
+  await page.getByRole('button',{name:'Ver fatura de Cartão do dia a dia',exact:true}).click();
+  const pay=page.getByRole('button',{name:'Pagar fatura',exact:true});
+  await expect(pay).toBeInViewport();await pay.click();
+  await expect(page.getByLabel('Conta de pagamento',{exact:true})).toHaveValue('a');
+  await page.getByLabel('Conta de pagamento',{exact:true}).selectOption('b');
+  await page.getByLabel('Forma de pagamento',{exact:true}).selectOption('adjusted');
+  await page.getByLabel('Valor cobrado pelo banco',{exact:true}).fill('77643');
+  await page.getByLabel('Motivo do ajuste',{exact:true}).fill('Centavos do banco');
+  await expect(page.getByText('Diferença registrada:',{exact:false})).toContainText('0,03');
+  await page.getByRole('button',{name:'Confirmar pagamento',exact:true}).click();
+  await expect(page.getByRole('heading',{name:/Saldo em aberto:/})).toContainText('0,00');
+  await expect(page.getByRole('button',{name:'Pagar fatura',exact:true})).toBeDisabled();
+  await page.getByRole('button',{name:'Próxima fatura',exact:true}).click();
+  await page.getByRole('button',{name:'Pagar fatura',exact:true}).click();
+  await expect(page.getByLabel('Conta de pagamento',{exact:true})).toHaveValue('a');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await page.screenshot({path:'docs/validation/pagamento-fatura-mobile.png'});
+  await page.getByRole('button',{name:'Cancelar',exact:true}).click();
+});

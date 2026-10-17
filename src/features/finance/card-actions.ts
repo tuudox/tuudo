@@ -1,4 +1,5 @@
 import type {CardCharge,FinanceData} from './finance-data';
+import {invoiceOutstanding} from './finance-data';
 export type CardScope='one'|'future'|'purchase';
 export const monthIndex=(m:string)=>{const [y,n]=m.split('-').map(Number);return y*12+n-1;};
 export function shiftMonth(m:string,delta:number){const i=monthIndex(m)+delta;return `${Math.floor(i/12)}-${String(i%12+1).padStart(2,'0')}`;}
@@ -13,7 +14,8 @@ export function suggestInvoiceMonth(data:FinanceData,cardId:string,date:string){
   for(let i=0;i<120;i++){
     const rows=data.charges.filter(c=>c.cardId===cardId&&c.month===candidate);
     const debits=rows.filter(c=>c.cents>0);
-    if(!debits.length||!debits.every(c=>c.status==='paga'))return candidate;
+    const paidInSession=data.invoiceLinks?.some(l=>l.cardId===cardId&&l.month===candidate&&l.movementIds.some(id=>data.movements.some(m=>m.id===id&&m.status==='pago')))&&invoiceOutstanding(data,cardId,candidate)===0;
+    if(!debits.length||(!debits.every(c=>c.status==='paga')&&!paidInSession))return candidate;
     candidate=shiftMonth(candidate,1);
   }
   throw new Error('Não foi possível sugerir a fatura. Confira o cadastro do cartão.');
@@ -63,5 +65,3 @@ export function refundCardCharge(data:FinanceData,id:string,cents:number,month:s
   if(data.charges.some(c=>c.id===refundId))throw new Error('Este estorno já foi registrado.');
   return {...data,edited:true,charges:[...data.charges,{id:refundId,cardId:original.cardId,title:`Estorno · ${original.title}`,category:original.category,date,month,installment:1,installments:1,cents:-cents,status:'aberta',refundOf:id}]};
 }
-
-
