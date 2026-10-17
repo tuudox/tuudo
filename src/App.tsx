@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { BrowserRouter, NavLink, Route, Routes, useLocation } from "react-router-dom";
 import {
   ArrowUpRight,
@@ -6,13 +6,14 @@ import {
   Check,
   Dumbbell,
   House,
+  MoreHorizontal,
   Plus,
   Sparkles,
   Target,
   Wallet,
 } from "lucide-react";
 import "./App.css";
-import { FinanceScreen } from "./features/finance/FinanceScreen";
+const FinanceScreen = lazy(() => import("./features/finance/FinanceScreen").then(m => ({ default: m.FinanceScreen })));
 import { CaptureDialog } from "./components/CaptureDialog";
 import { PwaStatus } from "./components/PwaStatus";
 import { BrandMark, DayOverview } from "./components/DayOverview";
@@ -68,7 +69,13 @@ function Timeline() {
 }
 function AppContent() {
   const auth = useAuth();
-  const financePage = useLocation().pathname === "/financas";
+  const currentPath = useLocation().pathname;
+  const financePage = currentPath === "/financas";
+  const moreActive = ["/mais", "/metas", "/assistente"].includes(currentPath);
+  const [today] = useState(() => new Date());
+  const dateLabel = financePage ? "Consulta financeira" : auth.session && currentPath === "/"
+    ? new Intl.DateTimeFormat("pt-BR", { dateStyle: "full", timeZone: "America/Sao_Paulo" }).format(today)
+    : "Demonstração · 17 de outubro de 2026";
   const { tasks, loading, busy, error, status, add, toggle, retry } = useTasks(
     auth.session?.user.id,
   );
@@ -141,11 +148,12 @@ function AppContent() {
         <p className="tagline">Seu espaço pessoal</p>
         <nav aria-label="Navegação principal">
           {modules.map(({ path, title, icon: Icon }) => (
-            <NavLink key={path} to={path} end={path === "/"}>
+            <NavLink key={path} to={path} end={path === "/"} className={({isActive}) => `${isActive ? "active " : ""}${["/metas", "/assistente"].includes(path) ? "nav-secondary" : ""}`}>
               <Icon size={21} />
               <span>{title}</span>
             </NavLink>
           ))}
+          <NavLink to="/mais" className={`nav-more ${moreActive ? "active" : ""}`} aria-current={moreActive ? "page" : undefined}><MoreHorizontal size={21}/><span>Mais</span></NavLink>
         </nav>
         <div className="sidebar-bottom">
           <span className="demo-label">
@@ -190,13 +198,13 @@ function AppContent() {
             </button>
           </div>
         </header>
-        <main id="main">
+        <main id="main" className={financePage ? "finance-main" : undefined}>
           {accountError && (
             <p role="alert" className="form-error">
               {accountError}
             </p>
           )}
-          {auth.session && (
+          {auth.session && !financePage && (
             <p className="account-notice">
               Suas tarefas são salvas na sua conta. Finanças abre backups locais; agenda, metas e
               treinos ainda exibem exemplos.
@@ -204,7 +212,7 @@ function AppContent() {
           )}
           <div className="heading">
             <div>
-              <span className="eyebrow">Sábado, 17 de outubro de 2026</span>
+              <span className="eyebrow">{dateLabel}</span>
               <h1>
                 <Routes>
                   {modules.map((m) => (
@@ -224,6 +232,7 @@ function AppContent() {
                       }
                     />
                   ))}
+                  <Route path="/mais" element="Mais do seu espaço" />
                   <Route path="*" element="Página não encontrada" />
                 </Routes>
               </h1>
@@ -313,8 +322,9 @@ function AppContent() {
             />
             <Route
               path="/financas"
-              element={<FinanceScreen />}
+              element={<Suspense fallback={<p role="status" className="task-feedback">Abrindo Finanças…</p>}><FinanceScreen /></Suspense>}
             />
+            <Route path="/mais" element={<section className="more-destinations" aria-label="Outros módulos"><NavLink to="/metas"><Target size={26}/><div><h2>Metas</h2><p>Acompanhe seus objetivos e próximos passos.</p></div><ArrowUpRight/></NavLink><NavLink to="/assistente"><Sparkles size={26}/><div><h2>Assistente</h2><p>Guarde ideias e organize suas tarefas.</p></div><ArrowUpRight/></NavLink></section>}/>
             <Route
               path="/agenda"
               element={
@@ -458,3 +468,4 @@ export default function App() {
     </BrowserRouter>
   );
 }
+

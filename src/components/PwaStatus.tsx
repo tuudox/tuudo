@@ -8,7 +8,7 @@ export function PwaStatus() {
   } = useRegisterSW();
   if (!needRefresh && !offlineReady) return null;
   return (
-    <aside className="pwa-notice" aria-label="Aplicativo" role="status">
+    <aside className={`pwa-notice ${needRefresh ? "" : "offline-confirmation"}`} aria-label="Aplicativo" role="status">
       <p>
         {needRefresh
           ? "Uma nova versão está disponível. Guarde suas alterações antes de atualizar."

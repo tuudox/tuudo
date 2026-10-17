@@ -1613,3 +1613,25 @@ input:disabled {
     line-height: 1.5;
   }
 }
+/* Audit refinements preserve the mineral / solar visual system. */
+.finance-main { padding-top:24px; }
+.finance-main .heading { margin-bottom:20px; }
+.finance-main .heading h1 { font-size:34px; line-height:1.2; }
+.finance-main .heading p { font-size:15px; margin-top:8px; }
+.sidebar .nav-more { display:none; }
+.more-destinations { display:grid; gap:16px; }
+.more-destinations>a { display:flex; align-items:center; gap:20px; background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:24px; }
+.more-destinations>a>div { flex:1; }
+.more-destinations h2 { font-size:22px; }
+.more-destinations p { margin-top:6px; color:var(--muted); }
+.pwa-notice.offline-confirmation { position:static; max-width:none; margin:0 24px 24px calc(var(--nav-width) + 24px); padding:12px 16px; border-radius:10px; box-shadow:none; display:flex; align-items:center; justify-content:space-between; gap:16px; }
+.offline-confirmation button { margin:0; flex-shrink:0; }
+@media(max-width:760px) {
+  .sidebar nav .nav-secondary { display:none; }
+  .sidebar nav .nav-more { display:flex; }
+  .sidebar nav a { font-size:12px; min-width:54px; }
+  .finance-main .heading { margin-bottom:16px; }
+  .finance-main .heading h1 { font-size:30px; }
+  .finance-main .heading .badge { display:none; }
+  .pwa-notice.offline-confirmation { margin:0 16px calc(90px + env(safe-area-inset-bottom)); font-size:13px; }
+}

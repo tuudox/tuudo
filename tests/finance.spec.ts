@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { parseFinanceBackup, monthTotals, projectBalance } from '../src/features/finance/finance-data';
 
 const fixture = { metadata: {gerado_em: "2026-10-17T12:00:00Z"}, dados: {
-  accounts: [{ id: 'br', nome: 'Conta teste', currency: 'BRL', saldo_atual: 100 }, { id: 'us', nome: 'Dólar teste', currency: 'USD', saldo_atual: 20 }],
+  accounts: [{ id: 'br', nome: 'Conta teste', currency: 'BRL', saldo_atual: 100 }, { id: 'extra', nome: 'Reserva teste', currency: 'BRL', saldo_atual: 50 }, { id: 'us', nome: 'Dólar teste', currency: 'USD', saldo_atual: 20 }],
   categories: [{ id: 'c', nome: 'Categoria teste' }],
   transactions: [
     { id: '1', account_id: 'br', category_id: 'c', amount: 100.10, type: 'receita', status: 'pago', date: '2026-10-01', description: 'Recebimento teste' },
@@ -26,13 +26,18 @@ test('backup validation rejects broken references and separates realized from pe
 });
 test('local backup stays in memory, filters month and currency, rejects invalid replacement', async ({page}) => {
   await page.addInitScript(() => sessionStorage.setItem('tuudo.demo', 'true'));
+  await page.setViewportSize({width:390,height:844});
   await page.goto('/financas');
   const outgoing: string[] = [];
   page.on('request', r => { if (r.method() !== 'GET') outgoing.push(r.url()); });
   await page.getByLabel('Selecionar backup financeiro').setInputFiles({name:'teste.json', mimeType:'application/json', buffer:Buffer.from(JSON.stringify(fixture))});
   await expect(page.getByText('BACKUP LOCAL · SOMENTE LEITURA')).toBeVisible();
   await expect(page.locator('.finance-result > strong')).toHaveText(/80,05/);
+  await expect(page.locator('.finance-projection strong')).toHaveText(/120,00/);
+  await expect(page.locator('.finance-global-filters').getByLabel('Conta', {exact:true})).toBeVisible();
+  await page.getByLabel('Conta', {exact:true}).selectOption('br');
   await expect(page.locator('.finance-projection strong')).toHaveText(/70,00/);
+  await page.getByLabel('Conta', {exact:true}).selectOption('todas');
   await expect(page.locator('.finance-movement')).toHaveCount(3);
   await page.getByLabel('Situação', {exact:true}).selectOption('pendente');
   await expect(page.locator('.finance-movement')).toHaveCount(1);
@@ -46,9 +51,12 @@ test('local backup stays in memory, filters month and currency, rejects invalid 
   await page.getByLabel('Moeda', {exact:true}).selectOption('BRL');
   await page.getByRole('button',{name:'Próximo mês'}).click();
   await expect(page.getByText('Outro mês', {exact:true})).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   expect(outgoing).toEqual([]);
   expect(await page.evaluate(() => JSON.stringify({...localStorage, ...sessionStorage}))).not.toContain('Recebimento teste');
   await page.reload();
   await expect(page.getByText('PRÉVIA · DADOS FICTÍCIOS')).toBeVisible();
 });
+
+
 
