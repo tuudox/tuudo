@@ -57,3 +57,9 @@ Cartões e faturas agora oferece Editar, Excluir e Estornar em cada lançamento.
 Estorno parcial ou total do lançamento selecionado gera crédito negativo separado na fatura escolhida, mantendo o original. Em compra parcelada, o limite é o da parcela escolhida, não de toda a compra. Não permite estornar mais que o valor restante nem reduzir o original abaixo dos créditos já registrados. É registro de simulação, não solicitação de reembolso ao banco/loja. Todas essas operações preservam saldos das contas.
 
 Validação: build/lint e 18 testes aprovados; inclui conta/valor recuperados, primeira fatura fechada/paga, valor de parcela sem nova divisão, recorrência ampliada sem duplicação, edição/cancelamento futuro, exceção de um mês, estorno parcial com limite e exclusão com confirmação. Grupos do backup lidos localmente, sem exportação privada para código ou serviços. UI móvel testada sem transbordamento horizontal.
+
+## Cards de contas e cartões como atalhos
+
+Os cards de conta selecionam a conta, limpam busca/situação da lista e levam o foco para suas movimentações no mês corrente da consulta. Os cards de cartão fazem o mesmo para as compras da fatura selecionada. O título identifica o destino e há opção de voltar a todas as contas/cartões. São botões nativos com nome acessível, foco visível e acionamento por teclado; não mudam dados nem descartam a sessão de teste.
+
+Teste de navegação cobre conta e cartão, limpeza dos filtros, conteúdo correto, foco na lista, acionamento por Enter, retorno a todos e layout móvel.
