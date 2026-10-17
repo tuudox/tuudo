@@ -1,6 +1,8 @@
 export type Account = { id: string; name: string; currency: string; balance: number };
 export type Movement = { id: string; accountId: string; category: string; title: string; date: string; cents: number; type: 'receita' | 'despesa'; status: 'pago' | 'pendente' };
-export type FinanceData = { accounts: Account[]; movements: Movement[]; imported: boolean; balanceDate: string | null };
+export type Card = { id: string; name: string; bank: string; limit: number; closingDay: number; dueDay: number; active: boolean };
+export type CardCharge = { id: string; cardId: string; title: string; category: string; date: string; month: string; installment: number; installments: number; cents: number; status: 'aberta' | 'paga' };
+export type FinanceData = { accounts: Account[]; movements: Movement[]; cards: Card[]; charges: CardCharge[]; imported: boolean; balanceDate: string | null };
 type Row = Record<string, unknown>;
 const object = (v: unknown): Row => {
   if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error('Estrutura do backup inválida.');
@@ -41,11 +43,37 @@ export function parseFinanceBackup(text: string): FinanceData {
   });
   const generated = root.metadata ? label(object(root.metadata).gerado_em) : '';
   const balanceDate = generated && /^\d{4}-\d{2}-\d{2}/.test(generated) && Number.isFinite(Date.parse(generated)) ? generated.slice(0, 10) : null;
-  return { accounts, movements, imported: true, balanceDate };
+  const day = (v: unknown) => { if (typeof v !== 'number' || !Number.isInteger(v) || v < 1 || v > 31) throw new Error('Dia de fechamento ou vencimento inválido.'); return v; };
+  const cards = rows(data.credit_cards ?? []).map(r => ({ id: id(r.id), name: label(r.nome) || 'Cartão sem nome', bank: label(r.banco), limit: cents(r.limite), closingDay: day(r.fechamento_dia), dueDay: day(r.vencimento_dia), active: r.ativo !== false }));
+  const cardIds = new Set(cards.map(c => c.id));
+  const charges = rows(data.card_transactions ?? []).map(r => {
+    const cardId = id(r.card_id);
+    if (!cardIds.has(cardId)) throw new Error('Há compras vinculadas a cartões ausentes.');
+    const date = label(r.data_compra).slice(0, 10);
+    const month = label(r.fatura_referencia);
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month) || !/^\d{4}-\d{2}-\d{2}$/.test(date) || new Date(date + 'T12:00:00Z').toISOString().slice(0, 10) !== date) throw new Error('Há datas de cartão inválidas.');
+    if (r.status !== 'aberta' && r.status !== 'paga') throw new Error('Situação de cartão não reconhecida.');
+    if (typeof r.parcelas !== 'number' || !Number.isInteger(r.parcelas) || r.parcelas < 1 || typeof r.parcela_atual !== 'number' || !Number.isInteger(r.parcela_atual) || r.parcela_atual < 1 || r.parcela_atual > r.parcelas) throw new Error('Há parcelas com numeração inválida.');
+    if (r.category_id && !categories.has(id(r.category_id))) throw new Error('Há categorias de cartão ausentes.');
+    return { id: id(r.id), cardId, title: label(r.descricao) || 'Compra sem descrição', category: categories.get(label(r.category_id)) || 'Sem categoria', date, month, installment: r.parcela_atual, installments: r.parcelas, cents: cents(r.valor_parcela), status: r.status } as CardCharge;
+  });
+  return { accounts, movements, cards, charges, imported: true, balanceDate };
 }
 export const demoFinance: FinanceData = {
   imported: false,
   balanceDate: '2026-10-17',
+  cards: [
+    { id: 'card-a', name: 'Cartão do dia a dia', bank: 'Banco exemplo', limit: 800000, closingDay: 20, dueDay: 28, active: true },
+    { id: 'card-b', name: 'Cartão de viagens', bank: 'Banco exemplo', limit: 1200000, closingDay: 5, dueDay: 12, active: true },
+  ],
+  charges: [
+    { id: 'cc1', cardId: 'card-a', title: 'Supermercado', category: 'Alimentação', date: '2026-10-10', month: '2026-10', installment: 1, installments: 1, cents: 32640, status: 'aberta' },
+    { id: 'cc2', cardId: 'card-a', title: 'Computador', category: 'Casa', date: '2026-08-10', month: '2026-10', installment: 3, installments: 6, cents: 45000, status: 'aberta' },
+    { id: 'cc3', cardId: 'card-a', title: 'Computador', category: 'Casa', date: '2026-08-10', month: '2026-11', installment: 4, installments: 6, cents: 45000, status: 'aberta' },
+    { id: 'cc4', cardId: 'card-a', title: 'Computador', category: 'Casa', date: '2026-08-10', month: '2026-12', installment: 5, installments: 6, cents: 45000, status: 'aberta' },
+    { id: 'cc5', cardId: 'card-a', title: 'Computador', category: 'Casa', date: '2026-08-10', month: '2027-01', installment: 6, installments: 6, cents: 45000, status: 'aberta' },
+    { id: 'cc6', cardId: 'card-b', title: 'Hospedagem', category: 'Viagens', date: '2026-09-20', month: '2026-10', installment: 1, installments: 1, cents: 68000, status: 'paga' },
+  ],
   accounts: [{ id: 'a', name: 'Conta do dia a dia', currency: 'BRL', balance: 842050 }, { id: 'b', name: 'Reserva', currency: 'BRL', balance: 1200000 }],
   movements: [
     { id: '1', accountId: 'a', category: 'Trabalho', title: 'Salário', date: '2026-10-05', cents: 650000, type: 'receita', status: 'pago' },
@@ -66,5 +94,8 @@ export function projectBalance(data: FinanceData, month: string, accountIds: Set
   const pending = data.movements.filter(m => accountIds.has(m.accountId) && m.status === 'pendente' && m.date.slice(0, 7) <= month);
   const totals = monthTotals(pending);
   return { balance, receivable: totals.receivable, payable: totals.payable, projected: balance + totals.receivable - totals.payable };
+}
+export function invoiceTotals(charges: CardCharge[]) {
+  return charges.reduce((t, c) => ({ total: t.total + c.cents, open: t.open + (c.status === 'aberta' ? c.cents : 0), paid: t.paid + (c.status === 'paga' ? c.cents : 0) }), { total: 0, open: 0, paid: 0 });
 }
 

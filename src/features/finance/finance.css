@@ -99,3 +99,31 @@
   .finance-source-actions .capture { padding:0 12px; font-size:13px; white-space:nowrap; }
 }
 @media(max-width:600px) { .finance-source-actions { flex-direction:column; align-items:flex-start; gap:4px; } }
+.finance-views { display:flex; gap:6px; padding:4px; background:var(--line); border-radius:12px; width:fit-content; max-width:100%; }
+.finance-views button { padding:12px 18px; min-height:44px; background:transparent; color:var(--muted); border-radius:9px; }
+.finance-views button[aria-pressed=true] { background:var(--deep); color:white; }
+.cards-screen { display:grid; gap:24px; }
+.cards-screen .finance-period>label { min-width:190px; }
+.cards-invoice-summary { display:grid; grid-template-columns:1.2fr 1fr; gap:24px; background:var(--deep); color:white; padding:28px; border-radius:16px; }
+.cards-invoice-summary h2 { font-size:22px; }
+.cards-invoice-summary p { color:#bed8e4; font-size:14px; margin-top:6px; }
+.cards-invoice-summary>div>strong { display:block; font:500 clamp(28px,3vw,40px) Sora,sans-serif; margin-top:16px; }
+.cards-invoice-summary dl { margin:0; align-self:center; }
+.cards-invoice-summary dl div { display:flex; justify-content:space-between; gap:16px; padding:10px 0; }
+.cards-invoice-summary dd { margin:0; font-weight:600; }
+.cards-invoice-summary small { grid-column:1/-1; color:#bed8e4; border-top:1px solid #416475; padding-top:16px; line-height:1.5; }
+.cards-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:16px; margin-top:18px; }
+.card-invoice { border:1px solid var(--line); border-radius:16px; padding:22px; background:white; }
+.card-invoice-heading { display:flex; justify-content:space-between; align-items:center; gap:12px; color:var(--mineral); }
+.card-invoice-heading span { font-size:12px; }
+.card-invoice h3 { font-size:20px; margin-top:18px; overflow-wrap:anywhere; }
+.card-invoice p { color:var(--muted); font-size:14px; margin-top:4px; }
+.card-invoice>strong { display:block; font:500 25px Sora,sans-serif; margin:18px 0; }
+.card-invoice dl { margin:0; border-top:1px solid var(--line); padding-top:12px; }
+.card-invoice dl div { display:flex; justify-content:space-between; gap:12px; padding:4px 0; font-size:14px; }
+.card-invoice dd { margin:0; }
+.installment-label { display:inline-block; color:var(--mineral); font-size:13px; margin-top:6px; }
+.cards-future { padding:28px; }
+.cards-future-row { display:flex; justify-content:space-between; align-items:center; gap:16px; padding:12px 0; border-top:1px solid var(--line); }
+.cards-future-row button { display:flex; align-items:center; gap:8px; background:none; color:var(--mineral); min-height:44px; text-transform:capitalize; text-align:left; }
+@media(max-width:600px) { .finance-views { width:100%; } .finance-views button { flex:1; font-size:14px; padding:10px; } .cards-invoice-summary { grid-template-columns:1fr; gap:14px; padding:20px; } .cards-grid { grid-template-columns:1fr; } .cards-screen .finance-period>label { min-width:0; width:100%; } .cards-future { padding:20px; } .cards-invoice-summary dl div { flex-wrap:wrap; } }

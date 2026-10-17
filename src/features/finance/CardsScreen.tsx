@@ -1,0 +1,34 @@
+import { useState } from 'react';
+import { ChevronLeft, ChevronRight, CreditCard, Search } from 'lucide-react';
+import { invoiceTotals, money, type FinanceData } from './finance-data';
+
+export function CardsScreen({data, month, onMonthChange}: {data: FinanceData; month: string; onMonthChange: (month: string) => void}) {
+  const [cardId, setCardId] = useState('todos');
+  const [query, setQuery] = useState('');
+  const [status, setStatus] = useState('todos');
+  const cards = data.cards.filter(c => cardId === 'todos' || c.id === cardId);
+  const ids = new Set(cards.map(c => c.id));
+  const monthly = data.charges.filter(c => ids.has(c.cardId) && c.month === month);
+  const totals = invoiceTotals(monthly);
+  const future = data.charges.filter(c => ids.has(c.cardId) && c.month > month && c.status === 'aberta');
+  const futureMonths = [...new Set(future.map(c => c.month))].sort();
+  const filtered = monthly.filter(c => (status === 'todos' || c.status === status) && `${c.title} ${c.category}`.toLocaleLowerCase('pt-BR').includes(query.toLocaleLowerCase('pt-BR'))).sort((a,b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id));
+  const labelMonth = (m: string) => new Intl.DateTimeFormat('pt-BR', {month:'long', year:'numeric'}).format(new Date(`${m}-15T12:00:00`));
+  function shift(delta: number) {
+    const date = new Date(`${month}-15T12:00:00`); date.setMonth(date.getMonth() + delta);
+    onMonthChange(`${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}`);
+  }
+  return <div className="cards-screen">
+    <div className="finance-period"><div className="finance-month"><button aria-label="Fatura anterior" onClick={() => shift(-1)}><ChevronLeft size={20}/></button><h2 aria-live="polite">{labelMonth(month)}</h2><button aria-label="Próxima fatura" onClick={() => shift(1)}><ChevronRight size={20}/></button></div><label>Cartão<select aria-label="Cartão" value={cardId} onChange={e => setCardId(e.target.value)}><option value="todos">Todos os cartões</option>{data.cards.map(c => <option key={c.id} value={c.id}>{c.name}{c.active ? '' : ' · inativo'}</option>)}</select></label></div>
+    <section className="cards-invoice-summary" aria-label="Resumo das faturas"><div><h2>Faturas de {labelMonth(month)}</h2><p>Total dos lançamentos no mês de referência</p><strong>{money(totals.total)}</strong></div><dl><div><dt>Registros em aberto</dt><dd>{money(totals.open)}</dd></div><div><dt>Registros pagos</dt><dd>{money(totals.paid)}</dd></div></dl><small>Valores em reais, conforme o formato do backup. A situação é a informada nos lançamentos; não há confirmação bancária. Estes valores não são somados ao saldo projetado das contas.</small></section>
+    <section aria-label="Faturas por cartão"><div className="finance-section-title"><h2>Seus cartões</h2><span>{cards.length} {cards.length === 1 ? 'cartão' : 'cartões'}</span></div><div className="cards-grid">{cards.map(c => {
+      const charges = monthly.filter(x => x.cardId === c.id);
+      const amounts = invoiceTotals(charges);
+      const hasOpen = charges.some(x => x.status === 'aberta'); const hasPaid = charges.some(x => x.status === 'paga');
+      return <article className="card-invoice" key={c.id}><div className="card-invoice-heading"><CreditCard size={23}/><span>{!charges.length ? 'Sem lançamentos no mês' : hasOpen && hasPaid ? 'Registros mistos' : hasOpen ? 'Em aberto' : 'Paga no backup'}</span></div><h3>{c.name}</h3><p>{c.bank || 'Banco não informado'}{c.active ? '' : ' · Inativo'}</p><strong>{money(amounts.total)}</strong><dl><div><dt>Fechamento</dt><dd>Dia {c.closingDay}</dd></div><div><dt>Vencimento</dt><dd>Dia {c.dueDay}</dd></div><div><dt>Limite cadastrado</dt><dd>{money(c.limit)}</dd></div></dl></article>;
+    })}</div>{!cards.length && <p className="finance-empty">Este backup não contém cartões. Você pode trocar o arquivo ou consultar as contas em Resumo.</p>}</section>
+    <section className="panel finance-ledger"><div className="finance-section-title"><h2>Compras e parcelas da fatura</h2><span>{filtered.length} de {monthly.length} registros</span></div><div className="finance-filters"><label className="finance-search"><Search size={17}/><input aria-label="Buscar compras" placeholder="Buscar compra ou categoria" value={query} onChange={e => setQuery(e.target.value)}/></label><label>Situação<select aria-label="Situação da compra" value={status} onChange={e => setStatus(e.target.value)}><option value="todos">Todas</option><option value="aberta">Em aberto</option><option value="paga">Paga</option></select></label></div><p className="finance-scope">Cada linha soma apenas o valor da parcela desta fatura, sem repetir o valor total da compra. A data mostrada é a data original da compra.</p>
+    {filtered.slice(0,100).map(c => <article className="finance-movement" key={c.id}><div className="finance-description"><h3>{c.title}</h3><p>{c.date.split('-').reverse().join('/')} · {c.category} · {data.cards.find(card => card.id === c.cardId)?.name}</p><span className="installment-label">{c.installments > 1 ? `Parcela ${c.installment} de ${c.installments}` : 'À vista'}</span></div><div className="finance-value"><strong>{money(c.cents)}</strong><span>{c.status === 'aberta' ? 'Em aberto' : 'Paga no backup'}</span></div></article>)}{!filtered.length && <p className="finance-empty">Nenhuma compra com esses filtros. Escolha outra fatura, cartão ou busca.</p>}{filtered.length>100 && <p>Mostrando os primeiros 100 registros. Refine os filtros para consultar os demais.</p>}</section>
+    <section className="panel cards-future"><div className="finance-section-title"><h2>Próximas faturas</h2><span>Em aberto após {labelMonth(month)}</span></div><p className="finance-scope">Somente parcelas e compras futuras já presentes no arquivo. Nenhuma nova parcela é criada automaticamente.</p>{futureMonths.map(m => <div className="cards-future-row" key={m}><button onClick={() => onMonthChange(m)} aria-label={`Ver fatura de ${labelMonth(m)}`}>{labelMonth(m)} <ChevronRight size={16}/></button><strong>{money(invoiceTotals(future.filter(c => c.month === m)).open)}</strong></div>)}{!futureMonths.length && <p className="finance-empty">Nenhuma parcela futura em aberto neste arquivo para os cartões selecionados.</p>}</section>
+  </div>;
+}

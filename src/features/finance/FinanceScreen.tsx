@@ -2,8 +2,10 @@ import { useRef, useState } from 'react';
 import { ArrowDownLeft, ArrowUpRight, ChevronLeft, ChevronRight, FileUp, Search, Wallet } from 'lucide-react';
 import { demoFinance, money, monthTotals, projectBalance, parseFinanceBackup, type FinanceData } from './finance-data';
 import './finance.css';
+import { CardsScreen } from './CardsScreen';
 
 export function FinanceScreen() {
+  const [view, setView] = useState<'summary' | 'cards'>('summary');
   const [data, setData] = useState<FinanceData>(demoFinance);
   const [month, setMonth] = useState('2026-10');
   const [currency, setCurrency] = useState('BRL');
@@ -44,6 +46,8 @@ export function FinanceScreen() {
       <div className="finance-source-actions"><button className="capture" disabled={loading} onClick={() => file.current?.click()}><FileUp size={17}/>{loading ? 'Abrindo…' : data.imported ? 'Trocar backup' : 'Abrir backup'}</button>{data.imported && <button className="finance-link" onClick={() => {setData(demoFinance); setCurrency('BRL'); setAccount('todas'); setError('');}}>Fechar dados pessoais</button>}</div>
     </section>
     {error && <p role="alert" className="form-error">{error} O conjunto anterior foi mantido.</p>}
+    <nav className="finance-views" aria-label="Visões financeiras"><button aria-pressed={view === 'summary'} onClick={() => setView('summary')}>Resumo e contas</button><button aria-pressed={view === 'cards'} onClick={() => setView('cards')}>Cartões e faturas</button></nav>
+    {view === 'cards' ? <CardsScreen key={data.cards.map(c => c.id).join(',')} data={data} month={month} onMonthChange={setMonth}/> : <>
     <div className="finance-period"><div><span className="eyebrow">SEU MÊS EM PERSPECTIVA</span><div className="finance-month"><button aria-label="Mês anterior" onClick={() => shift(-1)}><ChevronLeft size={20}/></button><h2 aria-live="polite">{monthName}</h2><button aria-label="Próximo mês" onClick={() => shift(1)}><ChevronRight size={20}/></button></div></div><div className="finance-global-filters"><label>Conta<select aria-label="Conta" value={account} onChange={e => setAccount(e.target.value)}><option value="todas">Todas as contas</option>{accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label><label>Moeda<select aria-label="Moeda" value={currency} onChange={e => {setCurrency(e.target.value);setAccount('todas');}}>{[...new Set(data.accounts.map(a => a.currency))].map(c => <option key={c}>{c}</option>)}</select></label></div></div>
     <section className="finance-projection" aria-label="Projeção do saldo">
       <div><h2>Saldo projetado no fim do mês</h2><p className="projection-context">{account === 'todas' ? 'Todas as contas' : accounts.find(a => a.id === account)?.name} · {currency}</p>{projection ? <strong>{money(projection.projected, currency)}</strong> : <h3>Projeção indisponível para este período</h3>}<p>{projection ? `Base: saldos de ${data.balanceDate?.split('-').reverse().join('/')}. Inclui pendências atrasadas e as previstas até o fim do mês selecionado.` : 'Escolha o mês do backup ou um mês posterior. A projeção precisa da data de geração do arquivo.'}</p></div>
@@ -56,12 +60,15 @@ export function FinanceScreen() {
     </div>
     <section className="finance-accounts" aria-label="Saldos das contas"><div className="finance-section-title"><h2>Onde seu dinheiro está</h2><span>Saldos informados no {data.imported ? 'backup' : 'exemplo'} · não seguem o filtro mensal</span></div><div className="finance-account-grid">{accounts.map(a => <article key={a.id}><Wallet size={19}/><span>{a.name}</span><strong>{money(a.balance, a.currency)}</strong></article>)}{!accounts.length && <p>Nenhuma conta nesta moeda.</p>}</div></section>
     <section className="panel finance-ledger"><div className="finance-section-title"><h2>Movimentações</h2><span>{filtered.length} de {monthly.length} no mês</span></div><div className="finance-filters"><label className="finance-search"><Search size={17}/><input aria-label="Buscar movimentações" placeholder="Buscar descrição ou categoria" value={query} onChange={e => setQuery(e.target.value)}/></label><label>Situação<select aria-label="Situação" value={status} onChange={e => setStatus(e.target.value)}><option value="todos">Todas</option><option value="pago">Pago / recebido</option><option value="pendente">Pendente</option></select></label></div>
-    <p className="finance-scope">Esta etapa mostra receitas e despesas das contas. Compras de cartão, transferências, câmbio e investimentos terão telas próprias; seus valores não são somados aqui.</p>
+    <p className="finance-scope">Esta etapa mostra receitas e despesas das contas. Compras de cartão ficam em Cartões e faturas. Transferências, câmbio e investimentos não são somados nesta lista.</p>
     <div className="finance-list">{filtered.slice(0, 100).map(m => <article key={m.id} className="finance-movement"><span className={'finance-direction ' + m.type}>{m.type === 'receita' ? <ArrowDownLeft size={19}/> : <ArrowUpRight size={19}/>}</span><div className="finance-description"><h3>{m.title}</h3><p>{m.date.slice(8, 10)}/{m.date.slice(5, 7)} · {m.category} · {accounts.find(a => a.id === m.accountId)?.name}</p></div><div className="finance-value"><strong>{m.type === 'despesa' ? '−' : '+'} {money(m.cents, currency)}</strong><span className={m.status === 'pendente' ? 'pending' : ''}>{m.status === 'pendente' ? 'Pendente' : m.type === 'receita' ? 'Recebido' : 'Pago'}</span></div></article>)}</div>
     {!filtered.length && <p className="finance-empty">Nenhuma movimentação com esses filtros. Escolha outro mês, conta ou termo de busca.</p>}{filtered.length > 100 && <p>Mostrando as primeiras 100 movimentações. Refine a busca para encontrar as demais.</p>}
     </section>
+    </>}
   </div>;
 }
+
+
 
 
 

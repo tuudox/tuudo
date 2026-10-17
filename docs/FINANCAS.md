@@ -11,3 +11,15 @@ Verificação: seis testes Playwright aprovados, incluindo filtros, separação 
 ## Projeção do fim do mês
 
 Saldo das contas selecionadas no backup + receitas pendentes − despesas pendentes com vencimento até o fim do mês escolhido, incluindo atrasadas. Não somar novamente os lançamentos pagos/recebidos. Moedas não são misturadas. A busca e o filtro de situação afetam a lista, não a projeção; conta e moeda afetam ambos. Para meses anteriores ao snapshot ou arquivos sem data reconhecida, a projeção fica indisponível. A estimativa ainda não concilia faturas, transferências, câmbio ou investimentos em tabelas próprias.
+
+## Cartões e faturas — consulta local
+
+Nova visão em Finanças compartilha o backup aberto com Resumo e contas, sem enviar dados nem persistir registros privados. Ao sair da rota ou recarregar, o arquivo precisa ser aberto novamente. O leitor agora aceita credit_cards e card_transactions e valida IDs, referência de cartão, categorias, datas e numeração de parcelas. Backups antigos sem essas tabelas continuam abrindo as contas.
+
+Faturas agrupadas pelo fatura_referencia, e não pela data da compra. Cada linha soma apenas valor_parcela, sem multiplicar por parcelas nem somar valor_total. Registros pagos/abertos mantêm o status do arquivo; faturas com ambos são exibidas como registros mistos. Não há confirmação de pagamento bancário nem ação de pagar. Datas de fechamento/vencimento são os dias cadastrados, sem inferir regras de processamento do emissor. Limite cadastrado é informativo; limite disponível não é inferido.
+
+Próximas faturas mostram somente compras/parcelas futuras em aberto já presentes no backup, sem gerar parcelas novas. Valores de cartão tratados em BRL conforme o formato legado, que não contém moeda por cartão. Câmbio e cartões em outras moedas exigem formato explícito antes de suporte.
+
+Os valores dos cartões não entram automaticamente no saldo projetado, pois pagamentos de fatura podem já existir em transactions. A conciliação será uma etapa própria para evitar dupla contagem. Cartões inativos permanecem consultáveis para preservar o histórico.
+
+Validação local do arquivo fornecido: 7 cartões e 358 registros, sem envio dos dados. Nove testes passaram, cobrindo parcela versus valor total, status misto, referências inválidas, navegação entre faturas e abas, filtro/busca e layout móvel sem transbordamento.
