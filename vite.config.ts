@@ -1,0 +1,39 @@
+import react from "@vitejs/plugin-react";
+import tailwindcss from "@tailwindcss/vite";
+import { VitePWA } from "vite-plugin-pwa";
+import { defineConfig } from "vite";
+export default defineConfig({
+  plugins: [
+    react(),
+    tailwindcss(),
+    VitePWA({
+      registerType: "prompt",
+      injectRegister: "auto",
+      includeAssets: ["icon-192.png", "icon-512.png"],
+      manifest: {
+        name: "TUUDO — seu espaço pessoal",
+        short_name: "TUUDO",
+        description: "Seu dia, com espaço para o que importa.",
+        lang: "pt-BR",
+        theme_color: "#174E69",
+        background_color: "#F3F7FA",
+        display: "standalone",
+        start_url: "/",
+        icons: [
+          { src: "/icon-192.png", sizes: "192x192", type: "image/png" },
+          {
+            src: "/icon-512.png",
+            sizes: "512x512",
+            type: "image/png",
+            purpose: "any maskable",
+          },
+        ],
+      },
+      workbox: {
+        navigateFallback: "/index.html",
+        globPatterns: ["**/*.{js,css,html,png,woff2,svg}"],
+        cleanupOutdatedCaches: true,
+      },
+    }),
+  ],
+});

@@ -1,0 +1,79 @@
+@import "@fontsource/sora/latin-400.css";
+@import "@fontsource/sora/latin-600.css";
+@import "@fontsource/source-sans-3/latin-400.css";
+@import "@fontsource/source-sans-3/latin-600.css";
+@import "tailwindcss";
+@theme {
+  --color-mineral: #174e69;
+  --color-ink: #142f3d;
+  --color-mist: #f3f7fa;
+  --color-signal: #f2ce63;
+}
+:root {
+  font-family: "Source Sans 3", sans-serif;
+  color: #142f3d;
+  background: #f6f9fa;
+  font-synthesis: none;
+  font-size: 16px;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+button,
+input {
+  font: inherit;
+}
+button,
+a {
+  touch-action: manipulation;
+}
+button {
+  cursor: pointer;
+}
+a {
+  color: inherit;
+  text-decoration: none;
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+h1,
+h2,
+h3 {
+  font-family: Sora, sans-serif;
+}
+button:focus-visible,
+a:focus-visible,
+input:focus-visible {
+  outline: 3px solid #174e69;
+  outline-offset: 4px;
+}
+button {
+  border: 0;
+}
+progress {
+  accent-color: #174e69;
+  width: 100%;
+  height: 7px;
+  border: 0;
+  border-radius: 10px;
+  overflow: hidden;
+}
+progress::-webkit-progress-bar {
+  background: #e6eef2;
+}
+progress::-webkit-progress-value {
+  background: #174e69;
+  border-radius: 10px;
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
