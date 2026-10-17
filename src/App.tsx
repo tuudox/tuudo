@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BrowserRouter, NavLink, Route, Routes } from "react-router-dom";
+import { BrowserRouter, NavLink, Route, Routes, useLocation } from "react-router-dom";
 import {
   ArrowUpRight,
   CalendarDays,
@@ -12,6 +12,7 @@ import {
   Wallet,
 } from "lucide-react";
 import "./App.css";
+import { FinanceScreen } from "./features/finance/FinanceScreen";
 import { CaptureDialog } from "./components/CaptureDialog";
 import { PwaStatus } from "./components/PwaStatus";
 import { BrandMark, DayOverview } from "./components/DayOverview";
@@ -67,6 +68,7 @@ function Timeline() {
 }
 function AppContent() {
   const auth = useAuth();
+  const financePage = useLocation().pathname === "/financas";
   const { tasks, loading, busy, error, status, add, toggle, retry } = useTasks(
     auth.session?.user.id,
   );
@@ -125,34 +127,6 @@ function AppContent() {
         </button>
       ))}
     </div>
-  );
-  const finance = (
-    <>
-      <span className="eyebrow">SALDO DISPONÍVEL · DEMONSTRAÇÃO</span>
-      <strong className="amount">R$ 8.420,50</strong>
-      <div className="money-row">
-        <div>
-          Entradas do mês<strong>R$ 6.500,00</strong>
-        </div>
-        <div>
-          Saídas do mês<strong>R$ 2.380,00</strong>
-        </div>
-      </div>
-      <h3>Últimos movimentos</h3>
-      {[
-        ["Supermercado", "16 out · Alimentação", "− R$ 186,90"],
-        ["Salário", "15 out · Trabalho", "+ R$ 6.500,00"],
-        ["Café da tarde", "15 out · Alimentação", "− R$ 24,50"],
-      ].map((t) => (
-        <div className="transaction" key={t[0]}>
-          <div>
-            <b>{t[0]}</b>
-            <small>{t[1]}</small>
-          </div>
-          <strong>{t[2]}</strong>
-        </div>
-      ))}
-    </>
   );
   return (
     <>
@@ -224,7 +198,7 @@ function AppContent() {
           )}
           {auth.session && (
             <p className="account-notice">
-              Suas tarefas são salvas na sua conta. Finanças, agenda, metas e
+              Suas tarefas são salvas na sua conta. Finanças abre backups locais; agenda, metas e
               treinos ainda exibem exemplos.
             </p>
           )}
@@ -253,9 +227,9 @@ function AppContent() {
                   <Route path="*" element="Página não encontrada" />
                 </Routes>
               </h1>
-              <p>Dinheiro, movimento e tempo. Tudo encontra seu lugar.</p>
+              <p>{financePage ? "Seu dinheiro, com clareza para decidir." : "Dinheiro, movimento e tempo. Tudo encontra seu lugar."}</p>
             </div>
-            <span className="badge">Dados fictícios</span>
+            <span className="badge">{financePage ? "Prévia financeira" : "Dados fictícios"}</span>
           </div>
           <Routes>
             <Route
@@ -339,7 +313,7 @@ function AppContent() {
             />
             <Route
               path="/financas"
-              element={<section className="panel module">{finance}</section>}
+              element={<FinanceScreen />}
             />
             <Route
               path="/agenda"

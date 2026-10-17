@@ -1,0 +1,59 @@
+import { useRef, useState } from 'react';
+import { ArrowDownLeft, ArrowUpRight, ChevronLeft, ChevronRight, FileUp, Search, Wallet } from 'lucide-react';
+import { demoFinance, money, monthTotals, parseFinanceBackup, type FinanceData } from './finance-data';
+import './finance.css';
+
+export function FinanceScreen() {
+  const [data, setData] = useState<FinanceData>(demoFinance);
+  const [month, setMonth] = useState('2026-10');
+  const [currency, setCurrency] = useState('BRL');
+  const [query, setQuery] = useState('');
+  const [status, setStatus] = useState('todos');
+  const [account, setAccount] = useState('todas');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+  const file = useRef<HTMLInputElement>(null);
+  const accounts = data.accounts.filter(a => a.currency === currency);
+  const accountIds = new Set(accounts.filter(a => account === 'todas' || a.id === account).map(a => a.id));
+  const monthly = data.movements.filter(m => m.date.startsWith(month) && accountIds.has(m.accountId));
+  const totals = monthTotals(monthly);
+  const filtered = monthly.filter(m => (status === 'todos' || m.status === status) && `${m.title} ${m.category}`.toLocaleLowerCase('pt-BR').includes(query.toLocaleLowerCase('pt-BR'))).sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id));
+  const monthName = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' }).format(new Date(`${month}-15T12:00:00`));
+  function shift(delta: number) {
+    const date = new Date(`${month}-15T12:00:00`);
+    date.setMonth(date.getMonth() + delta);
+    setMonth(`${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`);
+  }
+  async function openBackup(selected?: File) {
+    if (!selected) return;
+    setLoading(true); setError('');
+    try {
+      if (selected.size > 10 * 1024 * 1024) throw new Error('Escolha um backup de até 10 MB.');
+      const parsed = parseFinanceBackup(await selected.text());
+      setData(parsed); setAccount('todas'); setQuery(''); setStatus('todos');
+      setCurrency(parsed.accounts.some(a => a.currency === 'BRL') ? 'BRL' : parsed.accounts[0]?.currency || 'BRL');
+    } catch (e) {
+      setError(e instanceof SyntaxError ? 'Não foi possível ler o JSON. Escolha um backup válido.' : e instanceof Error ? e.message : 'Não foi possível abrir o backup.');
+    } finally { setLoading(false); if (file.current) file.current.value = ''; }
+  }
+  return <div className="finance-screen" aria-busy={loading}>
+    <section className="finance-source" aria-label="Origem dos dados">
+      <div><span className="eyebrow">{data.imported ? 'BACKUP LOCAL · SOMENTE LEITURA' : 'PRÉVIA · DADOS FICTÍCIOS'}</span><p>{data.imported ? `${data.accounts.length} contas e ${data.movements.length} movimentações abertas nesta sessão.` : 'Explore a tela ou abra seu backup para conferir suas movimentações.'}<small>O arquivo fica apenas na memória desta tela. Ao sair ou recarregar, abra-o novamente. Nenhum dado é enviado.</small></p></div>
+      <input ref={file} id="finance-backup" className="finance-file" type="file" accept=".json,application/json" aria-label="Selecionar backup financeiro" onChange={e => void openBackup(e.target.files?.[0])} />
+      <div className="finance-source-actions"><button className="capture" disabled={loading} onClick={() => file.current?.click()}><FileUp size={17}/>{loading ? 'Abrindo…' : data.imported ? 'Trocar backup' : 'Abrir backup'}</button>{data.imported && <button className="finance-link" onClick={() => {setData(demoFinance); setCurrency('BRL'); setAccount('todas'); setError('');}}>Fechar dados pessoais</button>}</div>
+    </section>
+    {error && <p role="alert" className="form-error">{error} O conjunto anterior foi mantido.</p>}
+    <div className="finance-period"><div><span className="eyebrow">SEU MÊS EM PERSPECTIVA</span><div className="finance-month"><button aria-label="Mês anterior" onClick={() => shift(-1)}><ChevronLeft size={20}/></button><h2 aria-live="polite">{monthName}</h2><button aria-label="Próximo mês" onClick={() => shift(1)}><ChevronRight size={20}/></button></div></div><label>Moeda<select aria-label="Moeda" value={currency} onChange={e => {setCurrency(e.target.value);setAccount('todas');}}>{[...new Set(data.accounts.map(a => a.currency))].map(c => <option key={c}>{c}</option>)}</select></label></div>
+    <div className="finance-summary">
+      <section className="finance-result"><span className="eyebrow">RESULTADO REALIZADO DO MÊS</span><strong>{money(totals.income - totals.expense, currency)}</strong><p>Recebido menos pago nas contas selecionadas.</p><div><span><ArrowDownLeft size={18}/> Recebido<b>{money(totals.income, currency)}</b></span><span><ArrowUpRight size={18}/> Pago<b>{money(totals.expense, currency)}</b></span></div></section>
+      <section className="panel finance-pending"><span className="eyebrow">AINDA NESTE MÊS</span><h3>O que está previsto</h3><dl><div><dt>A pagar</dt><dd>{money(totals.payable, currency)}</dd></div><div><dt>A receber</dt><dd>{money(totals.receivable, currency)}</dd></div></dl><p>Valores pendentes, separados do realizado.</p></section>
+    </div>
+    <section className="finance-accounts" aria-label="Saldos das contas"><div className="finance-section-title"><h2>Onde seu dinheiro está</h2><span>Saldos informados no {data.imported ? 'backup' : 'exemplo'} · não seguem o filtro mensal</span></div><div className="finance-account-grid">{accounts.map(a => <article key={a.id}><Wallet size={19}/><span>{a.name}</span><strong>{money(a.balance, a.currency)}</strong></article>)}{!accounts.length && <p>Nenhuma conta nesta moeda.</p>}</div></section>
+    <section className="panel finance-ledger"><div className="finance-section-title"><h2>Movimentações</h2><span>{filtered.length} de {monthly.length} no mês</span></div><div className="finance-filters"><label className="finance-search"><Search size={17}/><input aria-label="Buscar movimentações" placeholder="Buscar descrição ou categoria" value={query} onChange={e => setQuery(e.target.value)}/></label><label>Conta<select aria-label="Conta" value={account} onChange={e => setAccount(e.target.value)}><option value="todas">Todas as contas</option>{accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label><label>Situação<select aria-label="Situação" value={status} onChange={e => setStatus(e.target.value)}><option value="todos">Todas</option><option value="pago">Pago / recebido</option><option value="pendente">Pendente</option></select></label></div>
+    <p className="finance-scope">Esta etapa mostra receitas e despesas das contas. Compras de cartão, transferências, câmbio e investimentos terão telas próprias; seus valores não são somados aqui.</p>
+    <div className="finance-list">{filtered.slice(0, 100).map(m => <article key={m.id} className="finance-movement"><span className={'finance-direction ' + m.type}>{m.type === 'receita' ? <ArrowDownLeft size={19}/> : <ArrowUpRight size={19}/>}</span><div className="finance-description"><h3>{m.title}</h3><p>{m.date.slice(8, 10)}/{m.date.slice(5, 7)} · {m.category} · {accounts.find(a => a.id === m.accountId)?.name}</p></div><div className="finance-value"><strong>{m.type === 'despesa' ? '−' : '+'} {money(m.cents, currency)}</strong><span className={m.status === 'pendente' ? 'pending' : ''}>{m.status === 'pendente' ? 'Pendente' : m.type === 'receita' ? 'Recebido' : 'Pago'}</span></div></article>)}</div>
+    {!filtered.length && <p className="finance-empty">Nenhuma movimentação com esses filtros. Escolha outro mês, conta ou termo de busca.</p>}{filtered.length > 100 && <p>Mostrando as primeiras 100 movimentações. Refine a busca para encontrar as demais.</p>}
+    </section>
+  </div>;
+}
+

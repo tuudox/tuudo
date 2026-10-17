@@ -1,0 +1,48 @@
+import { test, expect } from '@playwright/test';
+import { parseFinanceBackup, monthTotals } from '../src/features/finance/finance-data';
+
+const fixture = { dados: {
+  accounts: [{ id: 'br', nome: 'Conta teste', currency: 'BRL', saldo_atual: 100 }, { id: 'us', nome: 'Dólar teste', currency: 'USD', saldo_atual: 20 }],
+  categories: [{ id: 'c', nome: 'Categoria teste' }],
+  transactions: [
+    { id: '1', account_id: 'br', category_id: 'c', amount: 100.10, type: 'receita', status: 'pago', date: '2026-10-01', description: 'Recebimento teste' },
+    { id: '2', account_id: 'br', category_id: 'c', amount: 20.05, type: 'despesa', status: 'pago', date: '2026-10-02', description: 'Despesa teste' },
+    { id: '3', account_id: 'br', category_id: 'c', amount: 30, type: 'despesa', status: 'pendente', date: '2026-10-03', description: 'Pendente teste' },
+    { id: '4', account_id: 'us', category_id: 'c', amount: 5, type: 'receita', status: 'pago', date: '2026-10-04', description: 'Receita em dólar' },
+    { id: '5', account_id: 'br', category_id: 'c', amount: 9, type: 'despesa', status: 'pago', date: '2026-11-02', description: 'Outro mês' },
+  ],
+} };
+test('backup validation rejects broken references and separates realized from pending in cents', () => {
+  const data = parseFinanceBackup(JSON.stringify(fixture));
+  expect(monthTotals(data.movements.filter(m => m.accountId === 'br' && m.date.startsWith('2026-10')))).toEqual({income:10010, expense:2005, payable:3000, receivable:0});
+  const broken = structuredClone(fixture); broken.dados.transactions[0].account_id = 'missing';
+  expect(() => parseFinanceBackup(JSON.stringify(broken))).toThrow('contas ausentes');
+  const duplicated = structuredClone(fixture); duplicated.dados.transactions.push(duplicated.dados.transactions[0]);
+  expect(() => parseFinanceBackup(JSON.stringify(duplicated))).toThrow('duplicados');
+});
+test('local backup stays in memory, filters month and currency, rejects invalid replacement', async ({page}) => {
+  await page.addInitScript(() => sessionStorage.setItem('tuudo.demo', 'true'));
+  await page.goto('/financas');
+  const outgoing: string[] = [];
+  page.on('request', r => { if (r.method() !== 'GET') outgoing.push(r.url()); });
+  await page.getByLabel('Selecionar backup financeiro').setInputFiles({name:'teste.json', mimeType:'application/json', buffer:Buffer.from(JSON.stringify(fixture))});
+  await expect(page.getByText('BACKUP LOCAL · SOMENTE LEITURA')).toBeVisible();
+  await expect(page.locator('.finance-result > strong')).toHaveText(/80,05/);
+  await expect(page.locator('.finance-movement')).toHaveCount(3);
+  await page.getByLabel('Situação', {exact:true}).selectOption('pendente');
+  await expect(page.locator('.finance-movement')).toHaveCount(1);
+  await page.getByLabel('Situação', {exact:true}).selectOption('todos');
+  await page.getByLabel('Moeda', {exact:true}).selectOption('USD');
+  await expect(page.locator('.finance-movement')).toHaveCount(1);
+  await expect(page.getByText('Receita em dólar', {exact:true})).toBeVisible();
+  await page.getByLabel('Selecionar backup financeiro').setInputFiles({name:'invalido.json', mimeType:'application/json', buffer:Buffer.from('{}')});
+  await expect(page.getByRole('alert')).toBeVisible();
+  await expect(page.getByText('Receita em dólar', {exact:true})).toBeVisible();
+  await page.getByLabel('Moeda', {exact:true}).selectOption('BRL');
+  await page.getByRole('button',{name:'Próximo mês'}).click();
+  await expect(page.getByText('Outro mês', {exact:true})).toBeVisible();
+  expect(outgoing).toEqual([]);
+  expect(await page.evaluate(() => JSON.stringify({...localStorage, ...sessionStorage}))).not.toContain('Recebimento teste');
+  await page.reload();
+  await expect(page.getByText('PRÉVIA · DADOS FICTÍCIOS')).toBeVisible();
+});
