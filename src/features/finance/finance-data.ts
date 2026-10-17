@@ -2,7 +2,8 @@ export type Account = { id: string; name: string; currency: string; balance: num
 export type Movement = { id: string; accountId: string; category: string; title: string; date: string; cents: number; type: 'receita' | 'despesa'; status: 'pago' | 'pendente' };
 export type Card = { id: string; name: string; bank: string; limit: number; closingDay: number; dueDay: number; active: boolean };
 export type CardCharge = { id: string; cardId: string; title: string; category: string; date: string; month: string; installment: number; installments: number; cents: number; status: 'aberta' | 'paga' };
-export type FinanceData = { accounts: Account[]; movements: Movement[]; cards: Card[]; charges: CardCharge[]; imported: boolean; balanceDate: string | null };
+export type Transfer = {id:string; fromId:string; toId:string; date:string; title:string; cents:number; status:'pago'|'pendente'};
+export type FinanceData = { accounts: Account[]; movements: Movement[]; transfers:Transfer[]; cards: Card[]; charges: CardCharge[]; imported: boolean; balanceDate: string | null; edited?:boolean };
 type Row = Record<string, unknown>;
 const object = (v: unknown): Row => {
   if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error('Estrutura do backup inválida.');
@@ -57,11 +58,19 @@ export function parseFinanceBackup(text: string): FinanceData {
     if (r.category_id && !categories.has(id(r.category_id))) throw new Error('Há categorias de cartão ausentes.');
     return { id: id(r.id), cardId, title: label(r.descricao) || 'Compra sem descrição', category: categories.get(label(r.category_id)) || 'Sem categoria', date, month, installment: r.parcela_atual, installments: r.parcelas, cents: cents(r.valor_parcela), status: r.status } as CardCharge;
   });
-  return { accounts, movements, cards, charges, imported: true, balanceDate };
+  const transfers=rows(data.account_transfers ?? []).map(r=>{
+    const fromId=id(r.from_account_id), toId=id(r.to_account_id), date=label(r.date);
+    if (!accountIds.has(fromId)||!accountIds.has(toId)||fromId===toId) throw new Error('Há transferências com contas inválidas.');
+    if(accounts.find(a=>a.id===fromId)?.currency!==accounts.find(a=>a.id===toId)?.currency) throw new Error('Transferências entre moedas precisam ser tratadas como câmbio.');
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||new Date(date+'T12:00:00Z').toISOString().slice(0,10)!==date) throw new Error('Há datas de transferência inválidas.');
+    return {id:id(r.id),fromId,toId,date,title:label(r.description)||'Transferência',cents:cents(r.amount),status:'pago' as const};
+  });
+  return { accounts, movements, transfers, cards, charges, imported: true, balanceDate };
 }
 export const demoFinance: FinanceData = {
   imported: false,
   balanceDate: '2026-10-17',
+  transfers: [],
   cards: [
     { id: 'card-a', name: 'Cartão do dia a dia', bank: 'Banco exemplo', limit: 800000, closingDay: 20, dueDay: 28, active: true },
     { id: 'card-b', name: 'Cartão de viagens', bank: 'Banco exemplo', limit: 1200000, closingDay: 5, dueDay: 12, active: true },
@@ -93,7 +102,10 @@ export function projectBalance(data: FinanceData, month: string, accountIds: Set
   const balance = data.accounts.filter(a => accountIds.has(a.id)).reduce((sum, a) => sum + a.balance, 0);
   const pending = data.movements.filter(m => accountIds.has(m.accountId) && m.status === 'pendente' && m.date.slice(0, 7) <= month);
   const totals = monthTotals(pending);
-  return { balance, receivable: totals.receivable, payable: totals.payable, projected: balance + totals.receivable - totals.payable };
+  const transfers=data.transfers.filter(t=>t.status==='pendente'&&t.date.slice(0,7)<=month);
+  const transferIn=transfers.filter(t=>accountIds.has(t.toId)).reduce((n,t)=>n+t.cents,0);
+  const transferOut=transfers.filter(t=>accountIds.has(t.fromId)).reduce((n,t)=>n+t.cents,0);
+  return { balance, receivable: totals.receivable, payable: totals.payable, transferIn, transferOut, projected: balance + totals.receivable - totals.payable + transferIn - transferOut };
 }
 export function invoiceTotals(charges: CardCharge[]) {
   return charges.reduce((t, c) => ({ total: t.total + c.cents, open: t.open + (c.status === 'aberta' ? c.cents : 0), paid: t.paid + (c.status === 'paga' ? c.cents : 0) }), { total: 0, open: 0, paid: 0 });

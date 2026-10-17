@@ -23,3 +23,13 @@ Próximas faturas mostram somente compras/parcelas futuras em aberto já present
 Os valores dos cartões não entram automaticamente no saldo projetado, pois pagamentos de fatura podem já existir em transactions. A conciliação será uma etapa própria para evitar dupla contagem. Cartões inativos permanecem consultáveis para preservar o histórico.
 
 Validação local do arquivo fornecido: 7 cartões e 358 registros, sem envio dos dados. Nove testes passaram, cobrindo parcela versus valor total, status misto, referências inválidas, navegação entre faturas e abas, filtro/busca e layout móvel sem transbordamento.
+
+## Lançamentos — alterações de teste na sessão
+
+A aba Lançamentos permite adicionar/editar receitas, despesas e transferências e confirmar pendências. Os dados ficam somente em memória; nenhuma alteração é enviada ao Supabase ou gravada no arquivo original. Ao trocar o backup, sair da rota ou recarregar, o estado é descartado. As menções anteriores a somente leitura descrevem as etapas iniciais; agora as alterações locais são explicitamente identificadas como testes.
+
+Saldos do backup continuam sendo a base: operações já realizadas não são reaplicadas durante a abertura. Uma edição estorna somente o efeito anterior do registro e aplica o novo efeito, uma vez. Pendências não alteram saldo até confirmação. Transferências são uma operação local única com débito/crédito em contas diferentes da mesma moeda; não viram receita/despesa. Câmbio fica fora deste formulário. A projeção inclui transferências pendentes, com entradas e saídas mostradas na memória de cálculo; para todas as contas da mesma moeda elas se compensam.
+
+A lista inclui as 16 transferências presentes no backup fornecido, sem reconstruir seus efeitos já incorporados ao saldo de referência. Formulário com valor decimal em centavos, descrição, data, conta, categoria e situação. Categorias digitadas são rótulos de teste. Filtros por mês/tipo/situação e busca por texto. Não há exclusão, recorrência, anexos nem gravação financeira em produção nesta etapa.
+
+Verificação: build/lint aprovados; 11 testes aprovados. Casos cobrem centavos, confirmação repetida sem débito duplicado, edição de pago para pendente, conservação do total em transferências, bloqueio de mesma conta/câmbio, criação/edição/confirmação no celular, cancelamento do diálogo e descarte após recarga. O arquivo original não foi modificado.

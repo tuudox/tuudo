@@ -35,7 +35,7 @@ test('local card backup supports invoices, payment statuses, future navigation a
   await expect(page.getByText('Parcela 3 de 3',{exact:true})).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await page.getByRole('button',{name:'Resumo e contas',exact:true}).click();
-  await expect(page.getByText('BACKUP LOCAL · SOMENTE LEITURA',{exact:true})).toBeVisible();
+  await expect(page.getByText('BACKUP LOCAL · TESTES NA SESSÃO',{exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Cartões e faturas',exact:true}).click();
   await expect(page.locator('.cards-invoice-summary>div>strong')).toHaveText(/100,25/);
   await page.getByRole('button',{name:'Próxima fatura',exact:true}).click();
@@ -43,3 +43,4 @@ test('local card backup supports invoices, payment statuses, future navigation a
   await page.reload();
   await expect(page.getByText('PRÉVIA · DADOS FICTÍCIOS',{exact:true})).toBeVisible();
 });
+

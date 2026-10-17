@@ -31,7 +31,7 @@ test('local backup stays in memory, filters month and currency, rejects invalid 
   const outgoing: string[] = [];
   page.on('request', r => { if (r.method() !== 'GET') outgoing.push(r.url()); });
   await page.getByLabel('Selecionar backup financeiro').setInputFiles({name:'teste.json', mimeType:'application/json', buffer:Buffer.from(JSON.stringify(fixture))});
-  await expect(page.getByText('BACKUP LOCAL · SOMENTE LEITURA')).toBeVisible();
+  await expect(page.getByText('BACKUP LOCAL · TESTES NA SESSÃO')).toBeVisible();
   await expect(page.locator('.finance-result > strong')).toHaveText(/80,05/);
   await expect(page.locator('.finance-projection strong')).toHaveText(/120,00/);
   await expect(page.locator('.finance-global-filters').getByLabel('Conta', {exact:true})).toBeVisible();
@@ -57,6 +57,7 @@ test('local backup stays in memory, filters month and currency, rejects invalid 
   await page.reload();
   await expect(page.getByText('PRÉVIA · DADOS FICTÍCIOS')).toBeVisible();
 });
+
 
 
 
