@@ -32,4 +32,5 @@ playwright-report
 test-results
 supabase/.temp/
 supabase/.branches/
+.backups/
 docs/validation/*.png
