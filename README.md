@@ -44,3 +44,7 @@ Build e análise estática; testes Playwright para demonstração, navegação m
 - [Direção visual aprovada](docs/DIRECAO-VISUAL.md)
 
 O inventário do plano original é histórico. Consulte este README para o estado atual.
+
+## Prévia hospedada
+
+Use https://tuudo-krd90h6n2-tuudox.vercel.app/ (staging). A proteção da Vercel pode solicitar login. Veja docs/OPERACAO.md para validação, URLs de retorno e integração Git pendente.

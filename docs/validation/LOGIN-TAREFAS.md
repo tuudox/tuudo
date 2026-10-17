@@ -17,3 +17,7 @@ Teste transacional revertido ao final. Teste real adicional com contas temporár
 ## Limites
 
 Confirmação/recuperação por e-mail dependem de URLs de retorno e entrega do provedor. Fluxos de tela existem; entrega real de e-mail ainda precisa ser ensaiada com o usuário. Instalação em iPhone/Android físicos e métricas de desempenho ainda não verificadas.
+
+## Ensaio hospedado
+
+Login, captura, conclusão, persistência após recarga e saída foram conferidos pelo navegador embutido na prévia Vercel staging, com confirmação adicional no banco. URLs de retorno salvas no painel Supabase. A proteção Vercel foi mantida; o Chromium externo encontrou o login da plataforma. Veja docs/OPERACAO.md.
