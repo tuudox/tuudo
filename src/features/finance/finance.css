@@ -146,3 +146,7 @@
 .entries-filters .finance-search { display:flex; align-items:center; gap:8px; }
 .entry-modal { padding:24px; }
 .entry-modal .modal-actions { position:sticky; bottom:-24px; background:var(--surface); padding:16px 0; border-top:1px solid var(--line); }
+.entry-suggestions { list-style:none; padding:4px; margin:4px 0 0; border:1px solid var(--line); border-radius:10px; background:var(--canvas); max-height:180px; overflow:auto; }
+.entry-suggestions button { display:flex; justify-content:space-between; align-items:center; gap:12px; text-align:left; width:100%; padding:10px; min-height:44px; background:none; border-radius:6px; font-size:14px; }
+.entry-suggestions button:hover { background:var(--line); }
+.entry-suggestions span { color:var(--muted); font-size:13px; }

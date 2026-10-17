@@ -1,5 +1,27 @@
 import type {FinanceData,Movement,Transfer} from './finance-data';
 export type EntryInput = {id:string;type:'receita'|'despesa'|'transferencia';title:string;date:string;cents:number;accountId:string;toId:string;category:string;status:'pago'|'pendente'};
+export function maskAmount(value:string) {
+  const digits=value.replace(/\D/g,'').replace(/^0+(?=\d)/,'');
+  if(digits.length>11) throw new Error('O valor máximo é 999.999.999,99.');
+  return digits ? new Intl.NumberFormat('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(digits)/100) : '';
+}
+export type CardPurchaseInput={id:string;cardId:string;title:string;category:string;date:string;month:string;cents:number;installments:number};
+export function saveCardPurchase(data:FinanceData,input:CardPurchaseInput):FinanceData {
+  if(!data.cards.some(c=>c.id===input.cardId&&c.active))throw new Error('Escolha um cartão ativo.');
+  const title=input.title.trim();
+  if(!title||title.length>160)throw new Error('Informe uma descrição de até 160 caracteres.');
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(input.date)||new Date(input.date+'T12:00:00Z').toISOString().slice(0,10)!==input.date)throw new Error('Informe uma data válida.');
+  if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(input.month)||input.month<input.date.slice(0,7))throw new Error('A primeira fatura deve ser no mês da compra ou depois.');
+  if(!Number.isInteger(input.installments)||input.installments<1||input.installments>120)throw new Error('Escolha de 1 a 120 parcelas.');
+  if(!Number.isSafeInteger(input.cents)||input.cents<input.installments||input.cents>99999999999)throw new Error('O valor total deve permitir parcelas de pelo menos um centavo.');
+  if(data.charges.some(c=>c.id.startsWith(`${input.id}-`)))throw new Error('Esta compra já foi registrada.');
+  const [year,month]=input.month.split('-').map(Number),base=Math.floor(input.cents/input.installments),remainder=input.cents%input.installments;
+  const charges=Array.from({length:input.installments},(_,i)=>{
+    const index=year*12+month-1+i;
+    return {id:`${input.id}-${i+1}`,cardId:input.cardId,title,category:input.category.trim()||'Sem categoria',date:input.date,month:`${Math.floor(index/12)}-${String(index%12+1).padStart(2,'0')}`,installment:i+1,installments:input.installments,cents:base+(i<remainder?1:0),status:'aberta' as const};
+  });
+  return {...data,charges:[...data.charges,...charges],edited:true};
+}
 export function readAmount(value:string) {
   if(!/^(\d+|\d{1,3}(\.\d{3})+)(,\d{1,2})?$/.test(value.trim())) throw new Error('Informe o valor em reais ou dólares usando vírgula nos centavos.');
   const [whole,fraction='']=value.trim().replaceAll('.','').split(',');

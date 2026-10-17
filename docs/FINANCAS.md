@@ -33,3 +33,13 @@ Saldos do backup continuam sendo a base: operações já realizadas não são re
 A lista inclui as 16 transferências presentes no backup fornecido, sem reconstruir seus efeitos já incorporados ao saldo de referência. Formulário com valor decimal em centavos, descrição, data, conta, categoria e situação. Categorias digitadas são rótulos de teste. Filtros por mês/tipo/situação e busca por texto. Não há exclusão, recorrência, anexos nem gravação financeira em produção nesta etapa.
 
 Verificação: build/lint aprovados; 11 testes aprovados. Casos cobrem centavos, confirmação repetida sem débito duplicado, edição de pago para pendente, conservação do total em transferências, bloqueio de mesma conta/câmbio, criação/edição/confirmação no celular, cancelamento do diálogo e descarte após recarga. O arquivo original não foi modificado.
+
+## Melhorias de entrada: valor, descrição e compra no cartão
+
+Valor agora tem máscara de centavos: apenas dígitos permanecem no campo; últimos dois dígitos são os centavos (123456 → 1.234,56). Colagem de valor monetário formatado também é normalizada. Limite de valor preservado e validado novamente ao salvar.
+
+Descrição sugere até seis combinações de descrição/categoria do histórico local correspondente ao tipo: receitas, despesas ou compras de cartão. Selecionar sugestão preenche ambos os campos, com categoria editável. Não há IA nem envio a serviços. Combinações ambíguas de categoria aparecem como opções distintas; parcelas repetidas não duplicam a mesma sugestão.
+
+Novo lançamento agora inclui Compra no cartão, para cartão ativo. Campos: valor total em BRL, data da compra, primeira fatura explícita, número de parcelas (1–120) e categoria. A soma em centavos das parcelas é exatamente o total; diferenças de um centavo são distribuídas pelas primeiras parcelas. A primeira fatura deve ser no mês da compra ou depois; a regra de fechamento não é inferida. Ao salvar, abre Cartões e faturas no mês escolhido. Os registros ficam em aberto e não afetam os saldos das contas. Nesta etapa, criação de compra não inclui edição/reparcelamento de compras antigas.
+
+13 testes aprovados, incluindo digitação com máscara, bloqueio visual de letras, sugestões e categoria editável, compra com parcelas e passagem de ano, preservação de saldo das contas e total exato. Tudo continua restrito à sessão de teste.
