@@ -178,9 +178,9 @@ function AppContent() {
             {auth.session ? "Conta pessoal" : "Modo demonstração"}
           </span>
           <p>
-            A vida acontece.
+            Seu dia,
             <br />
-            Abra espaço.
+            do seu jeito.
           </p>
           <div className="profile">
             <b>M</b>
