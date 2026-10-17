@@ -1,6 +1,6 @@
 export type Account = { id: string; name: string; currency: string; balance: number };
 export type Movement = { id: string; accountId: string; category: string; title: string; date: string; cents: number; type: 'receita' | 'despesa'; status: 'pago' | 'pendente' };
-export type FinanceData = { accounts: Account[]; movements: Movement[]; imported: boolean };
+export type FinanceData = { accounts: Account[]; movements: Movement[]; imported: boolean; balanceDate: string | null };
 type Row = Record<string, unknown>;
 const object = (v: unknown): Row => {
   if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error('Estrutura do backup inválida.');
@@ -39,10 +39,13 @@ export function parseFinanceBackup(text: string): FinanceData {
     if (amount < 0) throw new Error('Há valores negativos que precisam de revisão antes da importação.');
     return { id: id(r.id), accountId, category: categories.get(label(r.category_id)) || 'Sem categoria', title: label(r.description) || 'Sem descrição', date, cents: amount, type: r.type, status: r.status } as Movement;
   });
-  return { accounts, movements, imported: true };
+  const generated = root.metadata ? label(object(root.metadata).gerado_em) : '';
+  const balanceDate = generated && /^\d{4}-\d{2}-\d{2}/.test(generated) && Number.isFinite(Date.parse(generated)) ? generated.slice(0, 10) : null;
+  return { accounts, movements, imported: true, balanceDate };
 }
 export const demoFinance: FinanceData = {
   imported: false,
+  balanceDate: '2026-10-17',
   accounts: [{ id: 'a', name: 'Conta do dia a dia', currency: 'BRL', balance: 842050 }, { id: 'b', name: 'Reserva', currency: 'BRL', balance: 1200000 }],
   movements: [
     { id: '1', accountId: 'a', category: 'Trabalho', title: 'Salário', date: '2026-10-05', cents: 650000, type: 'receita', status: 'pago' },
@@ -57,3 +60,11 @@ export function monthTotals(movements: Movement[]) {
   const sum = (type: Movement['type'], status: Movement['status']) => movements.filter(m => m.type === type && m.status === status).reduce((n, m) => n + m.cents, 0);
   return { income: sum('receita', 'pago'), expense: sum('despesa', 'pago'), payable: sum('despesa', 'pendente'), receivable: sum('receita', 'pendente') };
 }
+export function projectBalance(data: FinanceData, month: string, accountIds: Set<string>) {
+  if (!data.balanceDate || month < data.balanceDate.slice(0, 7)) return null;
+  const balance = data.accounts.filter(a => accountIds.has(a.id)).reduce((sum, a) => sum + a.balance, 0);
+  const pending = data.movements.filter(m => accountIds.has(m.accountId) && m.status === 'pendente' && m.date.slice(0, 7) <= month);
+  const totals = monthTotals(pending);
+  return { balance, receivable: totals.receivable, payable: totals.payable, projected: balance + totals.receivable - totals.payable };
+}
+

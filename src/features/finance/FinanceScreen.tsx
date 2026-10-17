@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { ArrowDownLeft, ArrowUpRight, ChevronLeft, ChevronRight, FileUp, Search, Wallet } from 'lucide-react';
-import { demoFinance, money, monthTotals, parseFinanceBackup, type FinanceData } from './finance-data';
+import { demoFinance, money, monthTotals, projectBalance, parseFinanceBackup, type FinanceData } from './finance-data';
 import './finance.css';
 
 export function FinanceScreen() {
@@ -17,6 +17,7 @@ export function FinanceScreen() {
   const accountIds = new Set(accounts.filter(a => account === 'todas' || a.id === account).map(a => a.id));
   const monthly = data.movements.filter(m => m.date.startsWith(month) && accountIds.has(m.accountId));
   const totals = monthTotals(monthly);
+  const projection = projectBalance(data, month, accountIds);
   const filtered = monthly.filter(m => (status === 'todos' || m.status === status) && `${m.title} ${m.category}`.toLocaleLowerCase('pt-BR').includes(query.toLocaleLowerCase('pt-BR'))).sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id));
   const monthName = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' }).format(new Date(`${month}-15T12:00:00`));
   function shift(delta: number) {
@@ -48,6 +49,11 @@ export function FinanceScreen() {
       <section className="finance-result"><span className="eyebrow">RESULTADO REALIZADO DO MÊS</span><strong>{money(totals.income - totals.expense, currency)}</strong><p>Recebido menos pago nas contas selecionadas.</p><div><span><ArrowDownLeft size={18}/> Recebido<b>{money(totals.income, currency)}</b></span><span><ArrowUpRight size={18}/> Pago<b>{money(totals.expense, currency)}</b></span></div></section>
       <section className="panel finance-pending"><span className="eyebrow">AINDA NESTE MÊS</span><h3>O que está previsto</h3><dl><div><dt>A pagar</dt><dd>{money(totals.payable, currency)}</dd></div><div><dt>A receber</dt><dd>{money(totals.receivable, currency)}</dd></div></dl><p>Valores pendentes, separados do realizado.</p></section>
     </div>
+    <section className="finance-projection" aria-label="Projeção do saldo">
+      <div><span className="eyebrow">SALDO PROJETADO NO FIM DO MÊS</span>{projection ? <strong>{money(projection.projected, currency)}</strong> : <h3>Projeção indisponível para este período</h3>}<p>{projection ? `Base: saldos de ${data.balanceDate?.split('-').reverse().join('/')}. Inclui pendências atrasadas e as previstas até o fim do mês selecionado.` : 'Escolha o mês do backup ou um mês posterior. A projeção precisa da data de geração do arquivo.'}</p></div>
+      {projection && <dl><div><dt>Saldo das contas selecionadas</dt><dd>{money(projection.balance, currency)}</dd></div><div><dt>+ A receber até o fim do mês</dt><dd>{money(projection.receivable, currency)}</dd></div><div><dt>− A pagar até o fim do mês</dt><dd>{money(projection.payable, currency)}</dd></div></dl>}
+      <small>Estimativa com os lançamentos das contas. Faturas de cartão, transferências, câmbio e investimentos ainda não são considerados separadamente.</small>
+    </section>
     <section className="finance-accounts" aria-label="Saldos das contas"><div className="finance-section-title"><h2>Onde seu dinheiro está</h2><span>Saldos informados no {data.imported ? 'backup' : 'exemplo'} · não seguem o filtro mensal</span></div><div className="finance-account-grid">{accounts.map(a => <article key={a.id}><Wallet size={19}/><span>{a.name}</span><strong>{money(a.balance, a.currency)}</strong></article>)}{!accounts.length && <p>Nenhuma conta nesta moeda.</p>}</div></section>
     <section className="panel finance-ledger"><div className="finance-section-title"><h2>Movimentações</h2><span>{filtered.length} de {monthly.length} no mês</span></div><div className="finance-filters"><label className="finance-search"><Search size={17}/><input aria-label="Buscar movimentações" placeholder="Buscar descrição ou categoria" value={query} onChange={e => setQuery(e.target.value)}/></label><label>Conta<select aria-label="Conta" value={account} onChange={e => setAccount(e.target.value)}><option value="todas">Todas as contas</option>{accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label><label>Situação<select aria-label="Situação" value={status} onChange={e => setStatus(e.target.value)}><option value="todos">Todas</option><option value="pago">Pago / recebido</option><option value="pendente">Pendente</option></select></label></div>
     <p className="finance-scope">Esta etapa mostra receitas e despesas das contas. Compras de cartão, transferências, câmbio e investimentos terão telas próprias; seus valores não são somados aqui.</p>
@@ -56,4 +62,5 @@ export function FinanceScreen() {
     </section>
   </div>;
 }
+
 

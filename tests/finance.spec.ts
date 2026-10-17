@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
-import { parseFinanceBackup, monthTotals } from '../src/features/finance/finance-data';
+import { parseFinanceBackup, monthTotals, projectBalance } from '../src/features/finance/finance-data';
 
-const fixture = { dados: {
+const fixture = { metadata: {gerado_em: "2026-10-17T12:00:00Z"}, dados: {
   accounts: [{ id: 'br', nome: 'Conta teste', currency: 'BRL', saldo_atual: 100 }, { id: 'us', nome: 'Dólar teste', currency: 'USD', saldo_atual: 20 }],
   categories: [{ id: 'c', nome: 'Categoria teste' }],
   transactions: [
@@ -15,6 +15,10 @@ const fixture = { dados: {
 test('backup validation rejects broken references and separates realized from pending in cents', () => {
   const data = parseFinanceBackup(JSON.stringify(fixture));
   expect(monthTotals(data.movements.filter(m => m.accountId === 'br' && m.date.startsWith('2026-10')))).toEqual({income:10010, expense:2005, payable:3000, receivable:0});
+  expect(projectBalance(data, '2026-10', new Set(['br']))?.projected).toBe(7000);
+  expect(projectBalance(data, '2026-09', new Set(['br']))).toBeNull();
+  expect(projectBalance(data, '2026-11', new Set(['br']))?.projected).toBe(7000);
+  expect(projectBalance(data, '2026-10', new Set(['us']))?.projected).toBe(2000);
   const broken = structuredClone(fixture); broken.dados.transactions[0].account_id = 'missing';
   expect(() => parseFinanceBackup(JSON.stringify(broken))).toThrow('contas ausentes');
   const duplicated = structuredClone(fixture); duplicated.dados.transactions.push(duplicated.dados.transactions[0]);
@@ -28,6 +32,7 @@ test('local backup stays in memory, filters month and currency, rejects invalid 
   await page.getByLabel('Selecionar backup financeiro').setInputFiles({name:'teste.json', mimeType:'application/json', buffer:Buffer.from(JSON.stringify(fixture))});
   await expect(page.getByText('BACKUP LOCAL · SOMENTE LEITURA')).toBeVisible();
   await expect(page.locator('.finance-result > strong')).toHaveText(/80,05/);
+  await expect(page.locator('.finance-projection strong')).toHaveText(/70,00/);
   await expect(page.locator('.finance-movement')).toHaveCount(3);
   await page.getByLabel('Situação', {exact:true}).selectOption('pendente');
   await expect(page.locator('.finance-movement')).toHaveCount(1);
@@ -46,3 +51,4 @@ test('local backup stays in memory, filters month and currency, rejects invalid 
   await page.reload();
   await expect(page.getByText('PRÉVIA · DADOS FICTÍCIOS')).toBeVisible();
 });
+
