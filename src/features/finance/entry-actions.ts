@@ -39,6 +39,7 @@ export function readAmount(value:string) {
   return result;
 }
 export function saveEntry(data:FinanceData,input:EntryInput):FinanceData {
+  if(data.invoiceLinks?.some(l=>l.movementIds.includes(input.id)))throw new Error('Desvincule este pagamento em Cartões e faturas antes de editar. A despesa será preservada.');
   const title=input.title.trim();
   if(!title||title.length>160) throw new Error('Informe uma descrição de até 160 caracteres.');
   if(!/^\d{4}-\d{2}-\d{2}$/.test(input.date)||new Date(input.date+'T12:00:00Z').toISOString().slice(0,10)!==input.date) throw new Error('Informe uma data válida.');

@@ -163,3 +163,12 @@
 .card-invoice .card-view-hint { margin-top:16px; color:var(--mineral); font-size:13px; }
 .finance-ledger[tabindex] { scroll-margin-top:24px; }
 .finance-ledger[tabindex]:focus-visible { outline:3px solid var(--mineral); outline-offset:4px; }
+
+.invoice-reconciliation { padding:24px; display:grid; gap:16px; }
+.invoice-reconciliation>label { display:grid; gap:6px; }
+.invoice-reconciliation select,.invoice-reconciliation input { width:100%; min-width:0; min-height:44px; padding:10px; border:1px solid var(--line); border-radius:9px; background:white; color:var(--ink); }
+.invoice-reconciliation>button,.invoice-reconciliation form>button { justify-self:start; margin-top:12px; }
+.invoice-payment { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 0; border-bottom:1px solid var(--line); }
+.invoice-payment span { overflow-wrap:anywhere; }
+.invoice-reconciliation details { max-height:360px; overflow:auto; }
+@media(max-width:600px) { .invoice-payment { flex-wrap:wrap; } .invoice-reconciliation { padding:18px; } }

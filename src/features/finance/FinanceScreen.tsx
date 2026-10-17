@@ -56,8 +56,8 @@ export function FinanceScreen() {
     <div className="finance-period"><div><span className="eyebrow">SEU MÊS EM PERSPECTIVA</span><div className="finance-month"><button aria-label="Mês anterior" onClick={() => shift(-1)}><ChevronLeft size={20}/></button><h2 aria-live="polite">{monthName}</h2><button aria-label="Próximo mês" onClick={() => shift(1)}><ChevronRight size={20}/></button></div></div><div className="finance-global-filters"><label>Conta<select aria-label="Conta" value={account} onChange={e => setAccount(e.target.value)}><option value="todas">Todas as contas</option>{accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label><label>Moeda<select aria-label="Moeda" value={currency} onChange={e => {setCurrency(e.target.value);setAccount('todas');}}>{[...new Set(data.accounts.map(a => a.currency))].map(c => <option key={c}>{c}</option>)}</select></label></div></div>
     <section className="finance-projection" aria-label="Projeção do saldo">
       <div><h2>Saldo projetado no fim do mês</h2><p className="projection-context">{account === 'todas' ? 'Todas as contas' : accounts.find(a => a.id === account)?.name} · {currency}</p>{projection ? <strong>{money(projection.projected, currency)}</strong> : <h3>Projeção indisponível para este período</h3>}<p>{projection ? `Base: saldos de ${data.balanceDate?.split('-').reverse().join('/')}. Inclui pendências atrasadas e as previstas até o fim do mês selecionado.` : 'Escolha o mês do backup ou um mês posterior. A projeção precisa da data de geração do arquivo.'}</p></div>
-      {projection && <details className="projection-calculation"><summary>Como chegamos a esse saldo</summary><dl><div><dt>Saldo das contas selecionadas</dt><dd>{money(projection.balance, currency)}</dd></div><div><dt>+ A receber até o fim do mês</dt><dd>{money(projection.receivable, currency)}</dd></div><div><dt>− A pagar até o fim do mês</dt><dd>{money(projection.payable, currency)}</dd></div>{(projection.transferIn > 0 || projection.transferOut > 0) && <><div><dt>+ Transferências a receber</dt><dd>{money(projection.transferIn, currency)}</dd></div><div><dt>− Transferências a enviar</dt><dd>{money(projection.transferOut, currency)}</dd></div></>}</dl></details>}
-      <small>Estimativa com os lançamentos das contas. Inclui transferências pendentes das contas selecionadas. Faturas de cartão, câmbio e investimentos não são conciliados automaticamente.</small>
+      {projection && <details className="projection-calculation"><summary>Como chegamos a esse saldo</summary><dl><div><dt>Saldo das contas selecionadas</dt><dd>{money(projection.balance, currency)}</dd></div><div><dt>+ A receber até o fim do mês</dt><dd>{money(projection.receivable, currency)}</dd></div><div><dt>− A pagar até o fim do mês</dt><dd>{money(projection.payable, currency)}</dd></div><div><dt>− Faturas ainda sem lançamento de pagamento</dt><dd>{money(projection.cardPayable, currency)}</dd></div>{(projection.transferIn > 0 || projection.transferOut > 0) && <><div><dt>+ Transferências a receber</dt><dd>{money(projection.transferIn, currency)}</dd></div><div><dt>− Transferências a enviar</dt><dd>{money(projection.transferOut, currency)}</dd></div></>}</dl></details>}
+      {projection && <p role="status">{projection.unassignedInvoices > 0 ? `${projection.unassignedInvoices} fatura(s) em aberto sem conta definida: projeção incompleta. Defina a conta em Cartões e faturas.` : "Faturas com conta definida consideradas, sem repetir pagamentos vinculados."}</p>}<small>Inclui faturas com conta definida até o mês selecionado, descontados os pagamentos vinculados. Créditos excedentes não aumentam o saldo da conta. Câmbio e investimentos exigem revisão separada.</small>
     </section>
     <div className="finance-summary">
       <section className="finance-result"><span className="eyebrow">RESULTADO REALIZADO DO MÊS</span><strong>{money(totals.income - totals.expense, currency)}</strong><p>Recebido menos pago nas contas selecionadas.</p><div><span><ArrowDownLeft size={18}/> Recebido<b>{money(totals.income, currency)}</b></span><span><ArrowUpRight size={18}/> Pago<b>{money(totals.expense, currency)}</b></span></div></section>
@@ -72,13 +72,3 @@ export function FinanceScreen() {
     </>}
   </div>;
 }
-
-
-
-
-
-
-
-
-
-

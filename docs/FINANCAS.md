@@ -63,3 +63,8 @@ Validação: build/lint e 18 testes aprovados; inclui conta/valor recuperados, p
 Os cards de conta selecionam a conta, limpam busca/situação da lista e levam o foco para suas movimentações no mês corrente da consulta. Os cards de cartão fazem o mesmo para as compras da fatura selecionada. O título identifica o destino e há opção de voltar a todas as contas/cartões. São botões nativos com nome acessível, foco visível e acionamento por teclado; não mudam dados nem descartam a sessão de teste.
 
 Teste de navegação cobre conta e cartão, limpeza dos filtros, conteúdo correto, foco na lista, acionamento por Enter, retorno a todos e layout móvel.
+
+## Conciliação de faturas (sessão de testes)
+Abra um cartão em Cartões e faturas para definir uma conta BRL por fatura. Faturas abertas sem conta deixam a projeção explicitamente incompleta. O mês da fatura determina a previsão de vencimento; pendências antigas também entram.
+Despesas existentes podem ser vinculadas manualmente sem novo débito. Cada despesa só pode pertencer a uma fatura; valores acima do restante não são vinculáveis. Registros já pagos no backup compõem a base e não exigem novo pagamento. Vincule pagamentos apenas aos registros ainda abertos. Não há reconhecimento automático por descrição.
+Novo pagamento pode ser parcial, pago ou previsto. Pago usa o mesmo ajuste de saldo dos lançamentos; previsto é descontado uma única vez na projeção. Para editar um pagamento vinculado, desvincule, edite em Lançamentos e vincule novamente. Desvincular preserva a despesa. Estornos abertos reduzem a fatura correspondente, sem converter excedente em saldo bancário. Todos os ajustes continuam somente em memória.
