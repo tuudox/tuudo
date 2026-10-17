@@ -4,6 +4,7 @@ import { demoFinance, money, monthTotals, projectBalance, parseFinanceBackup, ty
 import './finance.css';
 import { CardsScreen } from './CardsScreen';
 import { EntriesScreen } from './EntriesScreen';
+import {materializeRecurring,shiftMonth} from './card-actions';
 
 export function FinanceScreen() {
   const [view, setView] = useState<'summary' | 'cards' | 'entries'>('summary');
@@ -23,10 +24,11 @@ export function FinanceScreen() {
   const projection = projectBalance(data, month, accountIds);
   const filtered = monthly.filter(m => (status === 'todos' || m.status === status) && `${m.title} ${m.category}`.toLocaleLowerCase('pt-BR').includes(query.toLocaleLowerCase('pt-BR'))).sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id));
   const monthName = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' }).format(new Date(`${month}-15T12:00:00`));
+  function changeMonth(next:string) {setData(current=>materializeRecurring(current,shiftMonth(next,11)));setMonth(next);}
   function shift(delta: number) {
     const date = new Date(`${month}-15T12:00:00`);
     date.setMonth(date.getMonth() + delta);
-    setMonth(`${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`);
+    changeMonth(`${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`);
   }
   async function openBackup(selected?: File) {
     if (!selected) return;
@@ -49,7 +51,7 @@ export function FinanceScreen() {
     {data.edited && <p role="status" className="entry-notice">Alterações de teste nesta sessão. Trocar o arquivo, sair ou recarregar descarta esses ajustes.</p>}
     {error && <p role="alert" className="form-error">{error} O conjunto anterior foi mantido.</p>}
     <nav className="finance-views" aria-label="Visões financeiras"><button aria-pressed={view === 'summary'} onClick={() => setView('summary')}>Resumo e contas</button><button aria-pressed={view === 'cards'} onClick={() => setView('cards')}>Cartões e faturas</button><button aria-pressed={view === 'entries'} onClick={() => setView('entries')}>Lançamentos</button></nav>
-    {view === 'entries' ? <EntriesScreen data={data} month={month} onMonthChange={setMonth} onChange={setData} onOpenCards={()=>setView('cards')}/> : view === 'cards' ? <CardsScreen key={data.cards.map(c => c.id).join(',')} data={data} month={month} onMonthChange={setMonth}/> : <>
+    {view === 'entries' ? <EntriesScreen data={data} month={month} onMonthChange={changeMonth} onChange={setData} onOpenCards={()=>setView('cards')}/> : view === 'cards' ? <CardsScreen key={data.cards.map(c => c.id).join(',')} data={data} month={month} onMonthChange={changeMonth} onChange={setData}/> : <>
     <div className="finance-period"><div><span className="eyebrow">SEU MÊS EM PERSPECTIVA</span><div className="finance-month"><button aria-label="Mês anterior" onClick={() => shift(-1)}><ChevronLeft size={20}/></button><h2 aria-live="polite">{monthName}</h2><button aria-label="Próximo mês" onClick={() => shift(1)}><ChevronRight size={20}/></button></div></div><div className="finance-global-filters"><label>Conta<select aria-label="Conta" value={account} onChange={e => setAccount(e.target.value)}><option value="todas">Todas as contas</option>{accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label><label>Moeda<select aria-label="Moeda" value={currency} onChange={e => {setCurrency(e.target.value);setAccount('todas');}}>{[...new Set(data.accounts.map(a => a.currency))].map(c => <option key={c}>{c}</option>)}</select></label></div></div>
     <section className="finance-projection" aria-label="Projeção do saldo">
       <div><h2>Saldo projetado no fim do mês</h2><p className="projection-context">{account === 'todas' ? 'Todas as contas' : accounts.find(a => a.id === account)?.name} · {currency}</p>{projection ? <strong>{money(projection.projected, currency)}</strong> : <h3>Projeção indisponível para este período</h3>}<p>{projection ? `Base: saldos de ${data.balanceDate?.split('-').reverse().join('/')}. Inclui pendências atrasadas e as previstas até o fim do mês selecionado.` : 'Escolha o mês do backup ou um mês posterior. A projeção precisa da data de geração do arquivo.'}</p></div>
@@ -69,6 +71,7 @@ export function FinanceScreen() {
     </>}
   </div>;
 }
+
 
 
 

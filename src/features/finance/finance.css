@@ -150,3 +150,8 @@
 .entry-suggestions button { display:flex; justify-content:space-between; align-items:center; gap:12px; text-align:left; width:100%; padding:10px; min-height:44px; background:none; border-radius:6px; font-size:14px; }
 .entry-suggestions button:hover { background:var(--line); }
 .entry-suggestions span { color:var(--muted); font-size:13px; }
+.card-row-actions { display:flex; flex-wrap:wrap; gap:8px; }
+.cards-screen .finance-movement { flex-wrap:wrap; }
+.cards-screen .finance-movement .finance-description { min-width:180px; }
+.card-row-actions .capture { min-height:44px; }
+@media(max-width:760px) { .card-row-actions { width:100%; } }

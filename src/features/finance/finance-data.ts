@@ -1,9 +1,10 @@
 export type Account = { id: string; name: string; currency: string; balance: number };
-export type Movement = { id: string; accountId: string; category: string; title: string; date: string; cents: number; type: 'receita' | 'despesa'; status: 'pago' | 'pendente' };
+export type Movement = { id: string; accountId: string; category: string; title: string; date: string; cents: number; type: 'receita' | 'despesa'; status: 'pago' | 'pendente'; recordedAt?:string };
 export type Card = { id: string; name: string; bank: string; limit: number; closingDay: number; dueDay: number; active: boolean };
-export type CardCharge = { id: string; cardId: string; title: string; category: string; date: string; month: string; installment: number; installments: number; cents: number; status: 'aberta' | 'paga' };
+export type CardCharge = { id: string; cardId: string; title: string; category: string; date: string; month: string; installment: number; installments: number; cents: number; status: 'aberta' | 'paga'; purchaseId?:string; recurringId?:string; occurrenceMonth?:string; refundOf?:string; recordedAt?:string };
+export type CardRecurring = {id:string;cardId:string;title:string;category:string;cents:number;startMonth:string;startDate:string;endMonth?:string;skippedMonths:string[];recordedAt?:string};
 export type Transfer = {id:string; fromId:string; toId:string; date:string; title:string; cents:number; status:'pago'|'pendente'};
-export type FinanceData = { accounts: Account[]; movements: Movement[]; transfers:Transfer[]; cards: Card[]; charges: CardCharge[]; imported: boolean; balanceDate: string | null; edited?:boolean };
+export type FinanceData = { accounts: Account[]; movements: Movement[]; transfers:Transfer[]; cards: Card[]; charges: CardCharge[]; imported: boolean; balanceDate: string | null; edited?:boolean; cardRecurring?:CardRecurring[] };
 type Row = Record<string, unknown>;
 const object = (v: unknown): Row => {
   if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error('Estrutura do backup inválida.');
@@ -40,7 +41,7 @@ export function parseFinanceBackup(text: string): FinanceData {
     if (r.category_id && !categories.has(id(r.category_id))) throw new Error('Há categorias ausentes.');
     const amount = cents(r.amount);
     if (amount < 0) throw new Error('Há valores negativos que precisam de revisão antes da importação.');
-    return { id: id(r.id), accountId, category: categories.get(label(r.category_id)) || 'Sem categoria', title: label(r.description) || 'Sem descrição', date, cents: amount, type: r.type, status: r.status } as Movement;
+    return { id: id(r.id), accountId, category: categories.get(label(r.category_id)) || 'Sem categoria', title: label(r.description) || 'Sem descrição', date, cents: amount, type: r.type, status: r.status,recordedAt:label(r.updated_at)||label(r.created_at)||undefined } as Movement;
   });
   const generated = root.metadata ? label(object(root.metadata).gerado_em) : '';
   const balanceDate = generated && /^\d{4}-\d{2}-\d{2}/.test(generated) && Number.isFinite(Date.parse(generated)) ? generated.slice(0, 10) : null;
@@ -56,7 +57,7 @@ export function parseFinanceBackup(text: string): FinanceData {
     if (r.status !== 'aberta' && r.status !== 'paga') throw new Error('Situação de cartão não reconhecida.');
     if (typeof r.parcelas !== 'number' || !Number.isInteger(r.parcelas) || r.parcelas < 1 || typeof r.parcela_atual !== 'number' || !Number.isInteger(r.parcela_atual) || r.parcela_atual < 1 || r.parcela_atual > r.parcelas) throw new Error('Há parcelas com numeração inválida.');
     if (r.category_id && !categories.has(id(r.category_id))) throw new Error('Há categorias de cartão ausentes.');
-    return { id: id(r.id), cardId, title: label(r.descricao) || 'Compra sem descrição', category: categories.get(label(r.category_id)) || 'Sem categoria', date, month, installment: r.parcela_atual, installments: r.parcelas, cents: cents(r.valor_parcela), status: r.status } as CardCharge;
+    return { id: id(r.id), cardId, title: label(r.descricao) || 'Compra sem descrição', category: categories.get(label(r.category_id)) || 'Sem categoria', date, month, installment: r.parcela_atual, installments: r.parcelas, cents: cents(r.valor_parcela), status: r.status, purchaseId:label(r.purchase_group_id)||undefined,recordedAt:label(r.created_at)||undefined } as CardCharge;
   });
   const transfers=rows(data.account_transfers ?? []).map(r=>{
     const fromId=id(r.from_account_id), toId=id(r.to_account_id), date=label(r.date);
@@ -77,10 +78,10 @@ export const demoFinance: FinanceData = {
   ],
   charges: [
     { id: 'cc1', cardId: 'card-a', title: 'Supermercado', category: 'Alimentação', date: '2026-10-10', month: '2026-10', installment: 1, installments: 1, cents: 32640, status: 'aberta' },
-    { id: 'cc2', cardId: 'card-a', title: 'Computador', category: 'Casa', date: '2026-08-10', month: '2026-10', installment: 3, installments: 6, cents: 45000, status: 'aberta' },
-    { id: 'cc3', cardId: 'card-a', title: 'Computador', category: 'Casa', date: '2026-08-10', month: '2026-11', installment: 4, installments: 6, cents: 45000, status: 'aberta' },
-    { id: 'cc4', cardId: 'card-a', title: 'Computador', category: 'Casa', date: '2026-08-10', month: '2026-12', installment: 5, installments: 6, cents: 45000, status: 'aberta' },
-    { id: 'cc5', cardId: 'card-a', title: 'Computador', category: 'Casa', date: '2026-08-10', month: '2027-01', installment: 6, installments: 6, cents: 45000, status: 'aberta' },
+    { purchaseId:'demo-computer', id: 'cc2', cardId: 'card-a', title: 'Computador', category: 'Casa', date: '2026-08-10', month: '2026-10', installment: 3, installments: 6, cents: 45000, status: 'aberta' },
+    { purchaseId:'demo-computer', id: 'cc3', cardId: 'card-a', title: 'Computador', category: 'Casa', date: '2026-08-10', month: '2026-11', installment: 4, installments: 6, cents: 45000, status: 'aberta' },
+    { purchaseId:'demo-computer', id: 'cc4', cardId: 'card-a', title: 'Computador', category: 'Casa', date: '2026-08-10', month: '2026-12', installment: 5, installments: 6, cents: 45000, status: 'aberta' },
+    { purchaseId:'demo-computer', id: 'cc5', cardId: 'card-a', title: 'Computador', category: 'Casa', date: '2026-08-10', month: '2027-01', installment: 6, installments: 6, cents: 45000, status: 'aberta' },
     { id: 'cc6', cardId: 'card-b', title: 'Hospedagem', category: 'Viagens', date: '2026-09-20', month: '2026-10', installment: 1, installments: 1, cents: 68000, status: 'paga' },
   ],
   accounts: [{ id: 'a', name: 'Conta do dia a dia', currency: 'BRL', balance: 842050 }, { id: 'b', name: 'Reserva', currency: 'BRL', balance: 1200000 }],
@@ -110,4 +111,5 @@ export function projectBalance(data: FinanceData, month: string, accountIds: Set
 export function invoiceTotals(charges: CardCharge[]) {
   return charges.reduce((t, c) => ({ total: t.total + c.cents, open: t.open + (c.status === 'aberta' ? c.cents : 0), paid: t.paid + (c.status === 'paga' ? c.cents : 0) }), { total: 0, open: 0, paid: 0 });
 }
+
 
