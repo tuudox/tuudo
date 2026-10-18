@@ -1,0 +1,119 @@
+import type { FinanceData } from '../finance/finance-data';
+
+export type BackupTask = { id: string; title: string; done: boolean; version: number; created_at: string; updated_at: string };
+export type BackupBudget = { id: string; month: string; category: string; limit_cents: number; created_at: string; updated_at: string };
+export type AppBackup = {
+  format: 'tuudo.app.backup';
+  version: 1;
+  exported_at: string;
+  tables: {
+    tasks: BackupTask[];
+    category_budgets: BackupBudget[];
+    finance_snapshot: { schema_version: 1; state: FinanceData; updated_at: string } | null;
+  };
+};
+
+type Row = Record<string, unknown>;
+const row = (value: unknown): Row => {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('A estrutura do arquivo não é válida.');
+  return value as Row;
+};
+const text = (value: unknown, max = 2000): string => {
+  if (typeof value !== 'string' || value.length > max) throw new Error('Há textos inválidos no arquivo.');
+  return value;
+};
+const uuid = (value: unknown) => {
+  const valueText = text(value, 80);
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(valueText)) throw new Error('Há identificadores inválidos no arquivo.');
+  return valueText;
+};
+const dateTime = (value: unknown) => {
+  const result = text(value, 80);
+  if (!Number.isFinite(Date.parse(result))) throw new Error('Há datas inválidas no arquivo.');
+  return result;
+};
+function validateFinance(state: Row): FinanceData {
+  const list = (value: unknown, name: string): Row[] => {
+    if (!Array.isArray(value) || value.length > 50000) throw new Error(`A lista de ${name} está incompleta.`);
+    return value.map(row);
+  };
+  const requiredText = (value: unknown) => {
+    const result = text(value, 2000).trim();
+    if (!result) throw new Error('Há informações financeiras sem descrição.');
+    return result;
+  };
+  const amount = (value: unknown) => {
+    if (!Number.isSafeInteger(value)) throw new Error('Há valores financeiros inválidos.');
+    return Number(value);
+  };
+  const date = (value: unknown) => {
+    const result = text(value, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(result) || new Date(`${result}T12:00:00Z`).toISOString().slice(0, 10) !== result) throw new Error('Há datas financeiras inválidas.');
+    return result;
+  };
+  const unique = (values: Row[]) => {
+    const ids = values.map(item => text(item.id, 200));
+    if (ids.some(id => !id) || new Set(ids).size !== ids.length) throw new Error('Há identificadores financeiros ausentes ou repetidos.');
+  };
+  const accounts = list(state.accounts, 'contas').map(item => {
+    if (item.currency !== 'BRL' && item.currency !== 'USD') throw new Error('Há uma moeda financeira inválida.');
+    if (item.archived !== undefined && typeof item.archived !== 'boolean') throw new Error('Há uma situação de conta inválida.');
+    return { id: requiredText(item.id), name: requiredText(item.name), currency: item.currency, balance: amount(item.balance), archived: item.archived as boolean | undefined };
+  });
+  unique(accounts);
+  const accountIds = new Set(accounts.map(item => item.id));
+  const movements = list(state.movements, 'lançamentos').map(item => {
+    if (!accountIds.has(text(item.accountId, 200)) || !['receita', 'despesa'].includes(String(item.type)) || !['pago', 'pendente'].includes(String(item.status))) throw new Error('Há lançamentos sem vínculo ou com situação inválida.');
+    return { ...item, id: requiredText(item.id), accountId: requiredText(item.accountId), title: requiredText(item.title), category: requiredText(item.category), date: date(item.date), cents: amount(item.cents) };
+  });
+  unique(movements);
+  const transfers = list(state.transfers, 'transferências').map(item => {
+    if (!accountIds.has(text(item.fromId, 200)) || !accountIds.has(text(item.toId, 200)) || item.fromId === item.toId || !['pago', 'pendente'].includes(String(item.status))) throw new Error('Há transferências sem vínculo ou com situação inválida.');
+    return { ...item, id: requiredText(item.id), fromId: requiredText(item.fromId), toId: requiredText(item.toId), title: requiredText(item.title), date: date(item.date), cents: amount(item.cents) };
+  });
+  unique(transfers);
+  const cards = list(state.cards, 'cartões').map(item => {
+    if (typeof item.active !== 'boolean' || !Number.isInteger(item.closingDay) || Number(item.closingDay) < 1 || Number(item.closingDay) > 31 || !Number.isInteger(item.dueDay) || Number(item.dueDay) < 1 || Number(item.dueDay) > 31) throw new Error('Há cartões com dados inválidos.');
+    return { ...item, id: requiredText(item.id), name: requiredText(item.name), bank: text(item.bank, 200), limit: amount(item.limit), active: item.active, closingDay: Number(item.closingDay), dueDay: Number(item.dueDay) };
+  });
+  unique(cards);
+  const cardIds = new Set(cards.map(item => item.id));
+  const charges = list(state.charges, 'compras de cartão').map(item => {
+    const month = text(item.month, 7), installment = Number(item.installment), installments = Number(item.installments);
+    if (!cardIds.has(text(item.cardId, 200)) || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month) || !Number.isInteger(installments) || installments < 1 || !Number.isInteger(installment) || installment < 1 || installment > installments || !['aberta', 'paga'].includes(String(item.status))) throw new Error('Há compras de cartão com dados inválidos.');
+    return { ...item, id: requiredText(item.id), cardId: requiredText(item.cardId), title: requiredText(item.title), category: requiredText(item.category), date: date(item.date), cents: amount(item.cents), month, installment, installments };
+  });
+  unique(charges);
+  if (state.balanceDate !== null && state.balanceDate !== undefined) date(state.balanceDate);
+  for (const key of ['cardRecurring', 'invoiceLinks', 'investments', 'exchanges']) if (state[key] !== undefined && !Array.isArray(state[key])) throw new Error(`A lista ${key} está inválida.`);
+  return { ...state, accounts, movements, transfers, cards, charges, imported: true } as unknown as FinanceData;
+}
+
+export function parseAppBackup(raw: string): AppBackup {
+  const root = row(JSON.parse(raw));
+  if (root.format !== 'tuudo.app.backup' || root.version !== 1) throw new Error('Este arquivo não é um backup completo do TUUDO compatível.');
+  const tables = row(root.tables);
+  if (!Array.isArray(tables.tasks) || !Array.isArray(tables.category_budgets) || tables.tasks.length > 50000 || tables.category_budgets.length > 50000) throw new Error('O arquivo não contém todas as tabelas esperadas.');
+  const tasks = tables.tasks.map(value => {
+    const item = row(value);
+    const title = text(item.title, 160).trim();
+    if (!title || typeof item.done !== 'boolean' || !Number.isSafeInteger(item.version) || Number(item.version) < 0) throw new Error('Há tarefas inválidas no arquivo.');
+    return { id: uuid(item.id), title, done: item.done, version: Number(item.version), created_at: dateTime(item.created_at), updated_at: dateTime(item.updated_at) };
+  });
+  if (new Set(tasks.map(item => item.id)).size !== tasks.length) throw new Error('Há tarefas duplicadas no arquivo.');
+  const budgets = tables.category_budgets.map(value => {
+    const item = row(value);
+    const month = text(item.month, 10), category = text(item.category, 120).trim();
+    if (!/^\d{4}-(0[1-9]|1[0-2])-01$/.test(month) || !category || !Number.isSafeInteger(item.limit_cents) || Number(item.limit_cents) < 0 || Number(item.limit_cents) > 100000000000) throw new Error('Há limites de orçamento inválidos no arquivo.');
+    return { id: uuid(item.id), month, category, limit_cents: Number(item.limit_cents), created_at: dateTime(item.created_at), updated_at: dateTime(item.updated_at) };
+  });
+  if (new Set(budgets.map(item => item.id)).size !== budgets.length) throw new Error('Há limites duplicados no arquivo.');
+  let finance_snapshot: AppBackup['tables']['finance_snapshot'] = null;
+  if (tables.finance_snapshot !== null) {
+    const snapshot = row(tables.finance_snapshot);
+    if (snapshot.schema_version !== 1) throw new Error('A versão dos dados financeiros não é compatível.');
+    const state = validateFinance(row(snapshot.state));
+    finance_snapshot = { schema_version: 1, state, updated_at: dateTime(snapshot.updated_at) };
+  }
+  return { format: 'tuudo.app.backup', version: 1, exported_at: dateTime(root.exported_at), tables: { tasks, category_budgets: budgets, finance_snapshot } };
+}

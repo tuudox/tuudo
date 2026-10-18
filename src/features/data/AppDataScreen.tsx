@@ -1,0 +1,116 @@
+import { useRef, useState } from 'react';
+import { Download, FileUp, RefreshCw, ShieldCheck } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { useAuth } from '../auth/auth-state';
+import { supabase } from '../../lib/supabase';
+import { parseAppBackup, type AppBackup } from './backup';
+import type { FinanceData } from '../finance/finance-data';
+import type { Database } from '../../lib/database.types';
+import './data.css';
+
+const MAX_FILE_SIZE = 20 * 1024 * 1024;
+
+export function AppDataScreen() {
+  const auth = useAuth();
+  const input = useRef<HTMLInputElement>(null);
+  const [working, setWorking] = useState(false);
+  const [backup, setBackup] = useState<AppBackup | null>(null);
+  const [error, setError] = useState('');
+  const [message, setMessage] = useState('');
+  const [reloadReady, setReloadReady] = useState(false);
+
+  async function download() {
+    if (!supabase || !auth.session) return;
+    setWorking(true); setError(''); setMessage('');
+    try {
+      const userId = auth.session.user.id;
+      type TaskRow = Pick<Database['public']['Tables']['tasks']['Row'], 'id' | 'title' | 'done' | 'version' | 'created_at' | 'updated_at'>;
+      type BudgetRow = Pick<Database['public']['Tables']['category_budgets']['Row'], 'id' | 'month' | 'category' | 'limit_cents' | 'created_at' | 'updated_at'>;
+      const [tasks, budgets, financeResult] = await Promise.all([
+        (async () => {
+          const rows: TaskRow[] = [];
+          for (let offset = 0; offset < 50000; offset += 1000) {
+            const { data, error } = await supabase.from('tasks').select('id,title,done,version,created_at,updated_at').eq('user_id', userId).order('created_at').range(offset, offset + 999);
+            if (error) throw error;
+            const page = data ?? []; rows.push(...page);
+            if (page.length < 1000) return rows;
+          }
+          throw new Error('O número de tarefas ultrapassa o limite de uma cópia completa.');
+        })(),
+        (async () => {
+          const rows: BudgetRow[] = [];
+          for (let offset = 0; offset < 50000; offset += 1000) {
+            const { data, error } = await supabase.from('category_budgets').select('id,month,category,limit_cents,created_at,updated_at').eq('user_id', userId).order('month').range(offset, offset + 999);
+            if (error) throw error;
+            const page = data ?? []; rows.push(...page);
+            if (page.length < 1000) return rows;
+          }
+          throw new Error('O número de limites ultrapassa o limite de uma cópia completa.');
+        })(),
+        supabase.from('finance_snapshots').select('schema_version,state,updated_at').eq('user_id', userId).maybeSingle(),
+      ]);
+      if (financeResult.error) throw new Error('Não foi possível reunir todos os dados. Tente novamente.');
+      const payload: AppBackup = {
+        format: 'tuudo.app.backup', version: 1, exported_at: new Date().toISOString(),
+        tables: {
+          tasks: tasks.map(({ id, title, done, version, created_at, updated_at }) => ({ id, title, done, version, created_at, updated_at })),
+          category_budgets: budgets.map(({ id, month, category, limit_cents, created_at, updated_at }) => ({ id, month, category, limit_cents, created_at, updated_at })),
+          finance_snapshot: financeResult.data ? {
+            schema_version: 1,
+            state: { ...(financeResult.data.state as Record<string, unknown>), imported: true } as FinanceData,
+            updated_at: financeResult.data.updated_at,
+          } : null,
+        },
+      };
+      const stamp = new Date().toLocaleString('sv-SE', { timeZone: 'America/Sao_Paulo' }).replace(/[: ]/g, '-');
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url; anchor.download = `tuudo-backup-${stamp}.json`; anchor.click();
+      URL.revokeObjectURL(url);
+      setMessage(`Cópia completa criada com ${payload.tables.tasks.length} tarefas, ${payload.tables.category_budgets.length} limites e ${payload.tables.finance_snapshot ? 'dados financeiros' : 'sem base financeira'}.`);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Não foi possível criar o arquivo.');
+    } finally { setWorking(false); }
+  }
+
+  async function readFile(file?: File) {
+    if (!file) return;
+    setError(''); setMessage(''); setBackup(null);
+    try {
+      if (file.size > MAX_FILE_SIZE) throw new Error('Escolha um arquivo de até 20 MB.');
+      setBackup(parseAppBackup(await file.text()));
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Não foi possível ler o arquivo.');
+    } finally { if (input.current) input.current.value = ''; }
+  }
+
+  async function restore() {
+    if (!backup || !supabase || !auth.session) return;
+    if (!window.confirm('A restauração vai substituir todas as tarefas, os limites por categoria e os dados financeiros salvos nesta conta. Deseja continuar?')) return;
+    setWorking(true); setError(''); setMessage('');
+    try {
+      const { error: restoreError } = await supabase.rpc('replace_tuudo_app_backup', { p_backup: backup as unknown as import('../../lib/database.types').Json });
+      if (restoreError) throw restoreError;
+      setBackup(null);
+      setMessage('Todos os dados do arquivo foram restaurados para esta conta. Recarregue para atualizar as telas.');
+      setReloadReady(true);
+    } catch {
+      setError('A restauração não foi concluída. Os dados anteriores foram preservados. Confira se o app está atualizado e tente novamente.');
+    } finally { setWorking(false); }
+  }
+
+  return <section className="app-data-screen" aria-labelledby="app-data-title">
+    <div className="app-data-hero"><div><span className="eyebrow">SEU ESPAÇO TUUDO</span><h2 id="app-data-title">Dados e backup</h2><p>Guarde uma cópia completa do seu espaço ou restaure seus dados a partir de um arquivo.</p></div><ShieldCheck size={38} aria-hidden="true"/></div>
+    {!auth.session ? <div className="app-data-panel"><h3>Entre na sua conta para continuar</h3><p>O arquivo reúne os dados pessoais salvos no seu espaço TUUDO.</p><button className="primary" onClick={() => auth.setDemo(false)}>Entrar na conta</button></div> : <>
+      <div className="app-data-grid">
+        <article className="app-data-panel"><span className="eyebrow">CRIAR CÓPIA</span><h3>Baixar todos os dados</h3><p>Inclui tarefas, limites de orçamento e a base financeira, quando cadastrados.</p><button className="primary" disabled={working} onClick={() => void download()}><Download size={18}/>{working ? 'Preparando…' : 'Baixar arquivo completo'}</button></article>
+        <article className="app-data-panel"><span className="eyebrow">RESTAURAR CÓPIA</span><h3>Importar arquivo</h3><p>O arquivo será conferido antes de qualquer alteração. A restauração substitui os dados atuais da conta.</p><input ref={input} className="app-data-file" type="file" accept=".json,application/json" aria-label="Selecionar arquivo de dados TUUDO" onChange={event => void readFile(event.target.files?.[0])}/><button className="capture" disabled={working} onClick={() => input.current?.click()}><FileUp size={18}/>Selecionar arquivo</button></article>
+      </div>
+      {backup && <section className="app-data-preview" aria-live="polite"><h3>Arquivo conferido</h3><p>Exportado em {new Date(backup.exported_at).toLocaleString('pt-BR')} · {backup.tables.tasks.length} tarefas · {backup.tables.category_budgets.length} limites de orçamento · {backup.tables.finance_snapshot ? 'dados financeiros incluídos' : 'sem dados financeiros'}.</p><button className="primary" disabled={working} onClick={() => void restore()}><RefreshCw size={17}/>{working ? 'Restaurando…' : 'Restaurar todos os dados'}</button></section>}
+      {error && <p className="form-error" role="alert">{error}</p>}{message && <p className="app-data-message" role="status">{message} {reloadReady && <button className="finance-link" onClick={() => window.location.reload()}>Atualizar agora</button>}</p>}
+      <details className="app-data-scope"><summary>O que entra no arquivo</summary><p>O arquivo contém apenas dados do TUUDO: tarefas, limites por categoria e a base financeira. Ele não inclui senha, sessão da conta, credenciais ou eventos da agenda consultados diretamente no Google.</p></details>
+    </>}
+    <Link className="app-data-back" to="/mais">Voltar para Mais</Link>
+  </section>;
+}

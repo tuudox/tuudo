@@ -25,6 +25,7 @@ import { AuthScreen } from "./features/auth/AuthScreen";
 import { useTasks } from "./features/tasks/useTasks";
 import { supabase } from "./lib/supabase";
 import { money } from "./features/finance/finance-data";
+import { AppDataScreen } from "./features/data/AppDataScreen";
 const modules = [
   { path: "/", title: "Hoje", icon: House },
   { path: "/financas", title: "Finanças", icon: Wallet },
@@ -38,15 +39,12 @@ function AppContent() {
   const calendar = useGoogleCalendar(auth.session?.user.id);
   const currentPath = useLocation().pathname;
   const financePage = currentPath === "/financas";
-  const moreActive = ["/mais", "/metas", "/assistente"].includes(currentPath);
-  const dateLabel = financePage ? "Consulta financeira" : auth.session && ["/","/agenda"].includes(currentPath)
-    ? new Intl.DateTimeFormat("pt-BR", { dateStyle: "full", timeZone: "America/Sao_Paulo" }).format(new Date(calendar.date+'T12:00:00Z'))
-    : "Demonstração · 17 de outubro de 2026";
+  const moreActive = ["/mais", "/metas", "/assistente", "/dados"].includes(currentPath);
+  const dateLabel = financePage ? "Consulta financeira" : new Intl.DateTimeFormat("pt-BR", { dateStyle: "full", timeZone: "America/Sao_Paulo" }).format(new Date());
   const { tasks, loading, busy, error, status, add, toggle, retry } = useTasks(
     auth.session?.user.id,
   );
   const [capture, setCapture] = useState(false);
-  const [training, setTraining] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [accountError, setAccountError] = useState("");
   const [financeBalance, setFinanceBalance] = useState<number | null>(null);
@@ -207,12 +205,6 @@ function AppContent() {
               {accountError}
             </p>
           )}
-          {auth.session && !financePage && (
-            <p className="account-notice">
-              Suas tarefas são salvas na sua conta. Finanças abre backups locais; metas e
-              treinos ainda exibem exemplos. Conecte o Google para consultar sua agenda.
-            </p>
-          )}
           <div className="heading">
             <div>
               <span className="eyebrow">{dateLabel}</span>
@@ -236,12 +228,13 @@ function AppContent() {
                     />
                   ))}
                   <Route path="/mais" element="Mais do seu espaço" />
+                  <Route path="/dados" element="Dados e backup" />
                   <Route path="*" element="Página não encontrada" />
                 </Routes>
               </h1>
               <p>{financePage ? "Seu dinheiro, com clareza para decidir." : "Dinheiro, movimento e tempo. Tudo encontra seu lugar."}</p>
             </div>
-            <span className="badge">{financePage ? "Prévia financeira" : auth.session ? "Seu espaço · módulos em prévia" : "Dados fictícios"}</span>
+            <span className="badge">{financePage ? "Finanças" : currentPath === "/dados" ? "Dados da sua conta" : auth.session ? "Seu espaço pessoal" : "Demonstração"}</span>
           </div>
           <Routes>
             <Route
@@ -257,13 +250,13 @@ function AppContent() {
                         <Wallet size={21} />
                       </div>
                       <p>Saldo disponível</p>
-                      {financeBalanceLoading ? <p className="amount-unavailable" role="status">Consultando seu backup…</p> : financeBalance === null ? <p className="amount-unavailable">Abra um backup financeiro em Finanças para ver os saldos cadastrados.</p> : <strong className="amount">{money(financeBalance)}</strong>}
+                      {financeBalanceLoading ? <p className="amount-unavailable" role="status">Consultando suas finanças…</p> : financeBalance === null ? <p className="amount-unavailable">Nenhum saldo registrado em Finanças.</p> : <strong className="amount">{money(financeBalance)}</strong>}
                       <div className="budget">
                         <span>Base do saldo</span>
-                        <b>{financeBalance === null ? "Sem backup" : "Backup financeiro"}</b>
+                        <b>{financeBalance === null ? "Sem saldo" : "Saldo cadastrado"}</b>
                       </div>
                       <p className="budget-note">
-                        Valores informados no backup; não são atualizados automaticamente pelo banco.
+                        O saldo reflete os valores registrados no TUUDO e pode diferir do atualizado pela instituição.
                       </p>
                       <NavLink className="text-link" to="/financas">
                         Cuidar das finanças ↗
@@ -297,7 +290,7 @@ function AppContent() {
                           <br />
                           Mova-se um tanto.
                         </h3>
-                        <p>Treino A · 18:30 · 50 min</p>
+                        <p>Organize sua rotina de movimento.</p>
                       </div>
                       <NavLink to="/treinos" aria-label="Abrir treino">
                         <ArrowUpRight />
@@ -311,7 +304,8 @@ function AppContent() {
               path="/financas"
               element={<Suspense fallback={<p role="status" className="task-feedback">Abrindo Finanças…</p>}><FinanceScreen /></Suspense>}
             />
-            <Route path="/mais" element={<section className="more-destinations" aria-label="Outros módulos"><NavLink to="/metas"><Target size={26}/><div><h2>Metas</h2><p>Acompanhe seus objetivos e próximos passos.</p></div><ArrowUpRight/></NavLink><NavLink to="/assistente"><Sparkles size={26}/><div><h2>Assistente</h2><p>Guarde ideias e organize suas tarefas.</p></div><ArrowUpRight/></NavLink></section>}/>
+            <Route path="/mais" element={<section className="more-destinations" aria-label="Outros módulos"><NavLink to="/metas"><Target size={26}/><div><h2>Metas</h2><p>Acompanhe seus objetivos e próximos passos.</p></div><ArrowUpRight/></NavLink><NavLink to="/assistente"><Sparkles size={26}/><div><h2>Assistente</h2><p>Guarde ideias e organize suas tarefas.</p></div><ArrowUpRight/></NavLink><NavLink to="/dados"><Wallet size={26}/><div><h2>Dados e backup</h2><p>Baixe ou restaure os dados do seu espaço.</p></div><ArrowUpRight/></NavLink></section>}/>
+            <Route path="/dados" element={<AppDataScreen/>}/>
             <Route
               path="/agenda"
               element={
@@ -323,66 +317,20 @@ function AppContent() {
               element={
                 <section className="panel module workout">
                   <Dumbbell size={40} />
-                  <span className="eyebrow">TREINO A · FORÇA</span>
+                  <span className="eyebrow">SEU MOVIMENTO</span>
                   <h2>Um passo de cada vez.</h2>
-                  <p>
-                    Peito, ombros e tríceps
-                    <br />6 exercícios · cerca de 50 minutos
-                  </p>
-                  <button
-                    className="primary"
-                    onClick={() => setTraining(!training)}
-                  >
-                    {training ? "Encerrar demonstração" : "Começar treino"}{" "}
-                    <ArrowUpRight size={18} />
-                  </button>
-                  {training && (
-                    <div className="session" role="status">
-                      <b>Sessão demonstrativa iniciada</b>
-                      <p>Supino reto · 3 séries de 12 repetições</p>
-                      <p>
-                        O registro de séries será implementado na etapa de
-                        treinos.
-                      </p>
-                    </div>
-                  )}
+                  <p>Seus treinos e registros aparecerão aqui.</p>
                 </section>
               }
             />
             <Route
               path="/metas"
               element={
-                <div className="goals">
-                  {[
-                    {
-                      title: "Reserva de tranquilidade",
-                      detail: "R$ 6.000 de R$ 10.000",
-                      value: 60,
-                    },
-                    {
-                      title: "Movimento na rotina",
-                      detail: "8 de 12 treinos no mês",
-                      value: 67,
-                    },
-                    {
-                      title: "Mais histórias para ler",
-                      detail: "3 de 6 livros no ano",
-                      value: 50,
-                    },
-                  ].map((g) => (
-                    <article className="panel goal" key={g.title}>
-                      <Target />
-                      <h2>{g.title}</h2>
-                      <p>{g.detail}</p>
-                      <progress
-                        value={g.value}
-                        max="100"
-                        aria-label={g.title}
-                      />
-                      <small>{g.value}% do caminho</small>
-                    </article>
-                  ))}
-                </div>
+                <section className="panel module goals-empty">
+                  <Target />
+                  <h2>Suas metas</h2>
+                  <p>Nenhuma meta cadastrada.</p>
+                </section>
               }
             />
             <Route
@@ -391,10 +339,7 @@ function AppContent() {
                 <section className="panel module">
                   <Sparkles size={30} />
                   <h2>Um lugar para tirar as ideias da cabeça.</h2>
-                  <p>
-                    Capture uma tarefa e volte a ela no seu tempo. Esta
-                    demonstração organiza sua lista sem IA.
-                  </p>
+                  <p>Capture uma tarefa e organize suas ideias no seu tempo.</p>
                   <button className="primary" onClick={() => setCapture(true)}>
                     <Plus size={18} /> Capturar uma ideia
                   </button>
