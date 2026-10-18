@@ -24,7 +24,10 @@ test('desktop sidebar exposes Mais and the Dados e backup page', async ({ page }
 
   const navigation = page.getByRole('navigation', { name: 'Navegação principal' });
   await expect(navigation.getByRole('link', { name: 'Mais', exact: true })).toBeVisible();
+  await expect(navigation.getByRole('link', { name: 'Metas', exact: true })).toHaveCount(0);
+  await expect(navigation.getByRole('link', { name: 'Assistente', exact: true })).toHaveCount(0);
   await navigation.getByRole('link', { name: 'Mais', exact: true }).click();
+  await expect(page.locator('.more-destinations a:visible')).toHaveCount(3);
   await page.getByRole('link', { name: /Dados e backup/ }).click();
   await expect(page.locator('.app-data-screen').getByRole('heading', { name: 'Dados e backup' })).toBeVisible();
 });

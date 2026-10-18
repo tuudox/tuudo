@@ -152,7 +152,7 @@ function AppContent() {
         </NavLink>
         <p className="tagline">Seu espaço pessoal</p>
         <nav aria-label="Navegação principal">
-          {modules.map(({ path, title, icon: Icon }) => (
+          {modules.filter(({ path }) => !["/metas", "/assistente"].includes(path)).map(({ path, title, icon: Icon }) => (
             <NavLink key={path} to={path} end={path === "/"} className={({isActive}) => `${isActive ? "active " : ""}${["/metas", "/assistente"].includes(path) ? "nav-secondary" : ""}`}>
               <Icon size={21} />
               <span>{title}</span>
@@ -308,7 +308,11 @@ function AppContent() {
               path="/financas"
               element={<Suspense fallback={<p role="status" className="task-feedback">Abrindo Finanças…</p>}><FinanceScreen /></Suspense>}
             />
-            <Route path="/mais" element={<section className="more-destinations" aria-label="Outros módulos"><NavLink to="/metas"><Target size={26}/><div><h2>Metas</h2><p>Acompanhe seus objetivos e próximos passos.</p></div><ArrowUpRight/></NavLink><NavLink to="/assistente"><Sparkles size={26}/><div><h2>Assistente</h2><p>Guarde ideias e organize suas tarefas.</p></div><ArrowUpRight/></NavLink><NavLink to="/dados"><Wallet size={26}/><div><h2>Dados e backup</h2><p>Baixe ou restaure os dados do seu espaço.</p></div><ArrowUpRight/></NavLink></section>}/>
+            <Route path="/mais" element={<section className="more-destinations" aria-label="Outros módulos">
+              <NavLink className="more-destination-secondary" to="/metas"><Target size={26}/><div><h2>Metas</h2><p>Acompanhe seus objetivos e próximos passos.</p></div><ArrowUpRight/></NavLink>
+              <NavLink className="more-destination-secondary" to="/assistente"><Sparkles size={26}/><div><h2>Assistente</h2><p>Guarde ideias e organize suas tarefas.</p></div><ArrowUpRight/></NavLink>
+              <NavLink to="/dados"><Wallet size={26}/><div><h2>Dados e backup</h2><p>Baixe ou restaure os dados do seu espaço.</p></div><ArrowUpRight/></NavLink>
+            </section>}/>
             <Route path="/dados" element={<AppDataScreen/>}/>
             <Route
               path="/agenda"
