@@ -123,7 +123,7 @@ Deno.serve(async (request: Request) => {
     const { data: { user }, error: authError } = await admin.auth.getUser(jwt);
     if (authError || !user) return response({ error: "unauthorized" }, 401, origin);
 
-    const body = await request.json().catch(() => null) as { action?: Action; code?: string; force?: boolean } | null;
+    const body = await request.json().catch(() => null) as { action?: Action; code?: string; clientId?: string; force?: boolean } | null;
     const action = body?.action;
     if (action !== "exchange" && action !== "access" && action !== "disconnect") {
       return response({ error: "invalid_request" }, 400, origin);
@@ -136,11 +136,18 @@ Deno.serve(async (request: Request) => {
       if (request.headers.get("X-Requested-With") !== "XmlHttpRequest" || typeof body?.code !== "string" || body.code.length < 8 || body.code.length > 4096) {
         return response({ error: "invalid_request" }, 400, origin);
       }
+      if (body.clientId !== googleClientId) return response({ error: "google_oauth_client_mismatch" }, 400, origin);
       const tokenResponse = await exchangeCode(body.code, origin);
-      const tokens = await tokenResponse.json().catch(() => ({})) as { access_token?: string; refresh_token?: string; expires_in?: number };
-      if (!tokenResponse.ok || !tokens.access_token || !tokens.refresh_token) {
-        return response({ error: "google_authorization_failed" }, 400, origin);
+      const tokens = await tokenResponse.json().catch(() => ({})) as { access_token?: string; refresh_token?: string; expires_in?: number; error?: string };
+      if (!tokenResponse.ok) {
+        const oauthError = tokens.error === "invalid_client" || tokens.error === "invalid_grant"
+          ? `google_oauth_${tokens.error}`
+          : "google_authorization_failed";
+        console.warn("Google Calendar OAuth code exchange rejected", { status: tokenResponse.status, error: tokens.error ?? "unknown" });
+        return response({ error: oauthError }, 400, origin);
       }
+      if (!tokens.access_token) return response({ error: "google_authorization_failed" }, 400, origin);
+      if (!tokens.refresh_token) return response({ error: "google_refresh_token_missing" }, 400, origin);
       const expiresAt = new Date(Date.now() + Math.max(60, Number(tokens.expires_in) || 3600) * 1000).toISOString();
       const { error } = await admin.from("google_calendar_connections").upsert({
         user_id: user.id,

@@ -205,7 +205,7 @@ export function useGoogleCalendar(userId?: string) {
         client_id: clientId,
         scope: CALENDAR_SCOPE,
         ux_mode: "popup",
-        redirect_uri: window.location.origin,
+        select_account: true,
         callback: (result) => {
           if (!mounted.current || generation !== authGeneration.current) return;
           if (result.error || !result.code) {
@@ -215,7 +215,7 @@ export function useGoogleCalendar(userId?: string) {
           }
           void (async () => {
             try {
-              await requestCalendarConnection("exchange", result.code);
+              await requestCalendarConnection("exchange", result.code, false, clientId);
               const response = await requestCalendarConnection("access");
               if (!mounted.current || generation !== authGeneration.current) return;
               setToken(readAccessToken(response));
@@ -238,7 +238,7 @@ export function useGoogleCalendar(userId?: string) {
             : "O navegador bloqueou a janela do Google. Permita a abertura e tente novamente.");
         },
       });
-      client.requestCode({ prompt: "consent select_account" });
+      client.requestCode();
     } catch {
       setConnecting(false);
       setError("Não foi possível abrir a conexão Google. Tente novamente.");

@@ -27,7 +27,7 @@ test('calendar reads every page with bearer header, excludes cancelled and sorts
   await expect(listCalendars('test-only',undefined,async()=>new Response('',{status:401}))).rejects.toThrow('expirou');
 });
 
-async function setup(page:Page,scenario:'success'|'denied'='success'){
+async function setup(page:Page,scenario:'success'|'denied'|'oauth-invalid-client'='success'){
   await page.clock.install({time:new Date('2026-10-18T12:00:00Z')});
   await page.addInitScript(()=>{
     const user={id:'11111111-1111-4111-8111-111111111111',aud:'authenticated',role:'authenticated',email:'test@example.invalid',app_metadata:{provider:'email'},user_metadata:{},created_at:'2026-10-01T00:00:00Z'};
@@ -45,6 +45,7 @@ async function setup(page:Page,scenario:'success'|'denied'='success'){
     if(body.action==='exchange'){
       expect(route.request().headers()['x-requested-with']).toBe('XmlHttpRequest');
       expect(body.code).toBe('google-one-time-test-code');
+      if(scenario==='oauth-invalid-client')return route.fulfill({status:400,json:{error:'google_oauth_invalid_client'}});
       authorized=true;return route.fulfill({json:{connected:true}});
     }
     if(body.action==='disconnect'){authorized=false;return route.fulfill({json:{connected:false}});}
@@ -99,6 +100,13 @@ test('denied consent leaves events hidden and offers another attempt',async({pag
   await expect(page.getByRole('alert')).toContainText('O Google não concluiu a autorização');
   await expect(page.getByRole('button',{name:'Conectar Google Agenda',exact:true})).toBeEnabled();
   await expect(page.getByRole('heading',{name:'Compromisso de teste',exact:true})).toHaveCount(0);
+});
+
+test('shows a safe, specific message when Google rejects the OAuth client secret',async({page})=>{
+  await setup(page,'oauth-invalid-client');await page.goto('/agenda');
+  await page.getByRole('button',{name:'Conectar Google Agenda',exact:true}).click();
+  await expect(page.getByRole('alert')).toContainText('Confira se o segredo pertence ao mesmo cliente OAuth Web');
+  await expect(page.getByRole('button',{name:'Conectar Google Agenda',exact:true})).toBeEnabled();
 });
 
 test('calendar restores a valid token after reload without requesting Google authorization',async({page})=>{

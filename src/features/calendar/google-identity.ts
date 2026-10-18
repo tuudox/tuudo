@@ -3,13 +3,13 @@ type CodeClientConfig = {
   client_id: string;
   scope: string;
   ux_mode: "popup";
-  redirect_uri: string;
+  select_account?: boolean;
   callback: (response: GoogleCodeResponse) => void;
   error_callback: (error: { type: string }) => void;
 };
 type GoogleOAuth = {
   initCodeClient: (config: CodeClientConfig) => {
-    requestCode: (config: { prompt: string }) => void;
+    requestCode: () => void;
   };
 };
 

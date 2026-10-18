@@ -15,6 +15,14 @@ export class CalendarConnectionError extends Error {
       ? "A autorização do Google expirou. Conecte a agenda novamente para continuar."
       : code === "calendar_connection_not_configured"
         ? "A conexão segura com o Google ainda precisa ser configurada."
+        : code === "google_oauth_client_mismatch"
+          ? "O ID do cliente OAuth salvo no Supabase não corresponde ao usado pelo TUUDO."
+          : code === "google_oauth_invalid_client"
+            ? "O Google recusou as credenciais OAuth do Supabase. Confira se o segredo pertence ao mesmo cliente OAuth Web usado pelo TUUDO."
+            : code === "google_oauth_invalid_grant"
+              ? "O Google recusou o código de autorização. Confira a origem autorizada do TUUDO no cliente OAuth e tente novamente."
+              : code === "google_refresh_token_missing"
+                ? "O Google não enviou a autorização renovável necessária. Remova o acesso do TUUDO na sua Conta Google e conecte novamente."
         : code === "google_authorization_failed"
           ? "O Google não concluiu a autorização. Tente conectar novamente."
           : "Não foi possível atualizar a conexão da agenda. Tente novamente.";
@@ -28,6 +36,7 @@ export async function requestCalendarConnection(
   action: CalendarAuthAction,
   code?: string,
   force = false,
+  clientId?: string,
 ): Promise<CalendarAuthResponse> {
   if (!supabase) throw new CalendarConnectionError("calendar_connection_not_configured");
   const { data, error: sessionError } = await supabase.auth.getSession();
@@ -43,7 +52,7 @@ export async function requestCalendarConnection(
       "Content-Type": "application/json",
       ...(action === "exchange" ? { "X-Requested-With": "XmlHttpRequest" } : {}),
     },
-    body: JSON.stringify({ action, ...(code ? { code } : {}), ...(force ? { force: true } : {}) }),
+    body: JSON.stringify({ action, ...(code ? { code } : {}), ...(force ? { force: true } : {}), ...(clientId ? { clientId } : {}) }),
     cache: "no-store",
     credentials: "omit",
   });
