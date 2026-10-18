@@ -3,9 +3,10 @@ export type Movement = { id: string; accountId: string; category: string; title:
 export type Card = { id: string; name: string; bank: string; limit: number; closingDay: number; dueDay: number; active: boolean; defaultAccountId?:string };
 export type CardCharge = { id: string; cardId: string; title: string; category: string; date: string; month: string; installment: number; installments: number; cents: number; status: 'aberta' | 'paga'; purchaseId?:string; recurringId?:string; occurrenceMonth?:string; refundOf?:string; recordedAt?:string };
 export type CardRecurring = {id:string;cardId:string;title:string;category:string;cents:number;startMonth:string;startDate:string;endMonth?:string;skippedMonths:string[];recordedAt?:string};
+export type Investment = {id:string;ticker:string;name:string;type:string;quantity:number;currency:string;broker:string;currentValueBrl:number;costValueBrl:number;active:boolean};
 export type Transfer = {id:string; fromId:string; toId:string; date:string; title:string; cents:number; status:'pago'|'pendente'};
 export type InvoiceLink = {cardId:string;month:string;accountId:string;movementIds:string[];adjustments?:{id:string;cents:number;reason:string;recordedAt:string}[]};
-export type FinanceData = { accounts: Account[]; movements: Movement[]; transfers:Transfer[]; cards: Card[]; charges: CardCharge[]; imported: boolean; balanceDate: string | null; edited?:boolean; cardRecurring?:CardRecurring[]; invoiceLinks?:InvoiceLink[] };
+export type FinanceData = { accounts: Account[]; movements: Movement[]; transfers:Transfer[]; cards: Card[]; charges: CardCharge[]; imported: boolean; balanceDate: string | null; edited?:boolean; cardRecurring?:CardRecurring[]; invoiceLinks?:InvoiceLink[]; investments?:Investment[] };
 type Row = Record<string, unknown>;
 const object = (v: unknown): Row => {
   if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error('Estrutura do backup inválida.');
@@ -67,7 +68,8 @@ export function parseFinanceBackup(text: string): FinanceData {
     if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||new Date(date+'T12:00:00Z').toISOString().slice(0,10)!==date) throw new Error('Há datas de transferência inválidas.');
     return {id:id(r.id),fromId,toId,date,title:label(r.description)||'Transferência',cents:cents(r.amount),status:'pago' as const};
   });
-  return { accounts, movements, transfers, cards, charges, imported: true, balanceDate };
+  const investments = rows(data.investments ?? []).map(r => ({ id:id(r.id), ticker:label(r.ticker)||'—', name:label(r.nome)||label(r.ticker)||'Investimento', type:label(r.tipo)||'Outros', quantity:typeof r.quantidade==='number'&&Number.isFinite(r.quantidade)?r.quantidade:0, currency:r.moeda==='USD'?'USD':'BRL', broker:label(r.corretora)||'Sem corretora', currentValueBrl:cents(r.valor_atual_brl ?? 0), costValueBrl:cents(r.valor_aplicado_brl ?? ((typeof r.quantidade==='number'?r.quantidade:0)*(typeof r.preco_medio==='number'?r.preco_medio:0)*(r.moeda==='USD'&&typeof r.exchange_rate==='number'?r.exchange_rate:1))), active:r.ativo!==false }));
+  return { accounts, movements, transfers, cards, charges, imported: true, balanceDate, investments };
 }
 export const demoFinance: FinanceData = {
   imported: false,
@@ -93,6 +95,7 @@ export const demoFinance: FinanceData = {
     { id: '4', accountId: 'a', category: 'Serviços', title: 'Internet', date: '2026-10-22', cents: 12990, type: 'despesa', status: 'pendente' },
     { id: '5', accountId: 'a', category: 'Saúde', title: 'Consulta', date: '2026-10-28', cents: 25000, type: 'despesa', status: 'pendente' },
   ],
+  investments: [],
 };
 export const money = (value: number, currency = 'BRL') => new Intl.NumberFormat('pt-BR', { style: 'currency', currency }).format(value / 100);
 export function monthTotals(movements: Movement[]) {
