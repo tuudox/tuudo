@@ -57,7 +57,7 @@ export function AppDataScreen() {
           category_budgets: budgets.map(({ id, month, category, limit_cents, created_at, updated_at }) => ({ id, month, category, limit_cents, created_at, updated_at })),
           finance_snapshot: financeResult.data ? {
             schema_version: 1,
-            state: { ...(financeResult.data.state as Record<string, unknown>), imported: true } as FinanceData,
+            state: financeResult.data.state as FinanceData,
             updated_at: financeResult.data.updated_at,
           } : null,
         },
@@ -87,7 +87,7 @@ export function AppDataScreen() {
 
   async function restore() {
     if (!backup || !supabase || !auth.session) return;
-    if (!window.confirm('A restauração vai substituir todas as tarefas, os limites por categoria e os dados financeiros salvos nesta conta. Deseja continuar?')) return;
+    if (!window.confirm('A restauração vai substituir todos os dados do TUUDO salvos nesta conta: tarefas, orçamentos e dados financeiros. Deseja continuar?')) return;
     setWorking(true); setError(''); setMessage('');
     try {
       const { error: restoreError } = await supabase.rpc('replace_tuudo_app_backup', { p_backup: backup as unknown as import('../../lib/database.types').Json });
@@ -101,15 +101,15 @@ export function AppDataScreen() {
   }
 
   return <section className="app-data-screen" aria-labelledby="app-data-title">
-    <div className="app-data-hero"><div><span className="eyebrow">SEU ESPAÇO TUUDO</span><h2 id="app-data-title">Dados e backup</h2><p>Guarde uma cópia completa do seu espaço ou restaure seus dados a partir de um arquivo.</p></div><ShieldCheck size={38} aria-hidden="true"/></div>
+    <div className="app-data-hero"><div><span className="eyebrow">SEU ESPAÇO TUUDO</span><h2 id="app-data-title">Dados e backup</h2><p>Guarde uma cópia de todos os dados do TUUDO salvos na sua conta ou restaure-os a partir de um arquivo.</p></div><ShieldCheck size={38} aria-hidden="true"/></div>
     {!auth.session ? <div className="app-data-panel"><h3>Entre na sua conta para continuar</h3><p>O arquivo reúne os dados pessoais salvos no seu espaço TUUDO.</p><button className="primary" onClick={() => auth.setDemo(false)}>Entrar na conta</button></div> : <>
       <div className="app-data-grid">
-        <article className="app-data-panel"><span className="eyebrow">CRIAR CÓPIA</span><h3>Baixar todos os dados</h3><p>Inclui tarefas, limites de orçamento e a base financeira, quando cadastrados.</p><button className="primary" disabled={working} onClick={() => void download()}><Download size={18}/>{working ? 'Preparando…' : 'Baixar arquivo completo'}</button></article>
+        <article className="app-data-panel"><span className="eyebrow">CRIAR CÓPIA</span><h3>Baixar todos os dados</h3><p>Inclui tarefas, orçamentos e tudo que está salvo em Finanças: contas, lançamentos, cartões, faturas, investimentos e câmbio.</p><button className="primary" disabled={working} onClick={() => void download()}><Download size={18}/>{working ? 'Preparando…' : 'Baixar arquivo completo'}</button></article>
         <article className="app-data-panel"><span className="eyebrow">RESTAURAR CÓPIA</span><h3>Importar arquivo</h3><p>O arquivo será conferido antes de qualquer alteração. A restauração substitui os dados atuais da conta.</p><input ref={input} className="app-data-file" type="file" accept=".json,application/json" aria-label="Selecionar arquivo de dados TUUDO" onChange={event => void readFile(event.target.files?.[0])}/><button className="capture" disabled={working} onClick={() => input.current?.click()}><FileUp size={18}/>Selecionar arquivo</button></article>
       </div>
       {backup && <section className="app-data-preview" aria-live="polite"><h3>Arquivo conferido</h3><p>Exportado em {new Date(backup.exported_at).toLocaleString('pt-BR')} · {backup.tables.tasks.length} tarefas · {backup.tables.category_budgets.length} limites de orçamento · {backup.tables.finance_snapshot ? 'dados financeiros incluídos' : 'sem dados financeiros'}.</p><button className="primary" disabled={working} onClick={() => void restore()}><RefreshCw size={17}/>{working ? 'Restaurando…' : 'Restaurar todos os dados'}</button></section>}
       {error && <p className="form-error" role="alert">{error}</p>}{message && <p className="app-data-message" role="status">{message} {reloadReady && <button className="finance-link" onClick={() => window.location.reload()}>Atualizar agora</button>}</p>}
-      <details className="app-data-scope"><summary>O que entra no arquivo</summary><p>O arquivo contém apenas dados do TUUDO: tarefas, limites por categoria e a base financeira. Ele não inclui senha, sessão da conta, credenciais ou eventos da agenda consultados diretamente no Google.</p></details>
+      <details className="app-data-scope"><summary>O que entra no arquivo</summary><p>O arquivo reúne todos os dados do TUUDO atualmente salvos na sua conta: tarefas, orçamentos e dados financeiros. Não inclui senha, sessão, credenciais de conexão ou eventos consultados diretamente no Google Agenda.</p></details>
     </>}
     <Link className="app-data-back" to="/mais">Voltar para Mais</Link>
   </section>;

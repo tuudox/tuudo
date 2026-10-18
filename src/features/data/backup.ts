@@ -86,7 +86,7 @@ function validateFinance(state: Row): FinanceData {
   unique(charges);
   if (state.balanceDate !== null && state.balanceDate !== undefined) date(state.balanceDate);
   for (const key of ['cardRecurring', 'invoiceLinks', 'investments', 'exchanges']) if (state[key] !== undefined && !Array.isArray(state[key])) throw new Error(`A lista ${key} está inválida.`);
-  return { ...state, accounts, movements, transfers, cards, charges, imported: true } as unknown as FinanceData;
+  return { ...state, accounts, movements, transfers, cards, charges, imported: typeof state.imported === 'boolean' ? state.imported : true } as unknown as FinanceData;
 }
 
 export function parseAppBackup(raw: string): AppBackup {
