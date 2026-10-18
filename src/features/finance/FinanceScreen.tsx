@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowDownLeft, ArrowUpRight, ChevronLeft, ChevronRight, FileUp, Search, Wallet } from 'lucide-react';
 import { demoFinance, money, monthTotals, projectBalance, parseFinanceBackup, type FinanceData } from './finance-data';
 import './finance.css';
@@ -8,6 +8,7 @@ import { AccountManagement } from './AccountManagement';
 import {materializeRecurring,shiftMonth} from './card-actions';
 import { BudgetScreen } from './BudgetScreen';
 import { useAuth } from '../auth/auth-state';
+import { supabase } from '../../lib/supabase';
 
 export function FinanceScreen() {
   const auth = useAuth();
@@ -20,8 +21,39 @@ export function FinanceScreen() {
   const [account, setAccount] = useState('todas');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [financeSync, setFinanceSync] = useState<'idle' | 'loading' | 'saving' | 'saved' | 'error'>('idle');
+  const loadedSnapshot = useRef(false);
   const file = useRef<HTMLInputElement>(null);
   const ledger = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const client = supabase;
+    if (!auth.session?.user.id || !client) return;
+    let active = true;
+    setFinanceSync('loading');
+    void Promise.resolve(client.from('finance_snapshots').select('state').eq('user_id', auth.session.user.id).maybeSingle())
+      .then(({ data: row, error }) => {
+        if (!active) return;
+        if (error) { setFinanceSync('error'); return; }
+        const snapshot = row?.state as Partial<FinanceData> | undefined;
+        if (snapshot && Array.isArray(snapshot.accounts) && Array.isArray(snapshot.movements) && Array.isArray(snapshot.cards) && Array.isArray(snapshot.charges)) {
+          setData({ ...snapshot, imported: true, balanceDate: typeof snapshot.balanceDate === 'string' ? snapshot.balanceDate : null } as FinanceData);
+        }
+        loadedSnapshot.current = true;
+        setFinanceSync('saved');
+      }).catch(() => active && setFinanceSync('error'));
+    return () => { active = false; };
+  }, [auth.session?.user.id]);
+  useEffect(() => {
+    const client = supabase;
+    if (!auth.session?.user.id || !client || !loadedSnapshot.current || !data.imported) return;
+    const timer = window.setTimeout(() => {
+      setFinanceSync('saving');
+      void Promise.resolve(client.from('finance_snapshots').upsert({ user_id: auth.session!.user.id, schema_version: 1, state: data as unknown as Record<string, unknown> }, { onConflict: 'user_id' }))
+        .then(({ error }) => setFinanceSync(error ? 'error' : 'saved'))
+        .catch(() => setFinanceSync('error'));
+    }, 650);
+    return () => window.clearTimeout(timer);
+  }, [auth.session?.user.id, data]);
   const accounts = data.accounts.filter(a => a.currency === currency);
   const accountIds = new Set(accounts.filter(a => account === 'todas' || a.id === account).map(a => a.id));
   const monthly = data.movements.filter(m => m.date.startsWith(month) && accountIds.has(m.accountId));
@@ -49,9 +81,9 @@ export function FinanceScreen() {
   }
   return <div className="finance-screen" aria-busy={loading}>
     <section className="finance-source" aria-label="Origem dos dados">
-      <div><span className="eyebrow">{data.imported ? 'BACKUP LOCAL · TESTES NA SESSÃO' : 'PRÉVIA · DADOS FICTÍCIOS'}</span><p>{data.imported ? `${data.accounts.length} contas e ${data.movements.length} movimentações abertas nesta sessão.` : 'Explore a tela ou abra seu backup para conferir suas movimentações.'}</p><details><summary>Privacidade e uso do arquivo</summary><p>O arquivo fica apenas na memória desta tela. Ao sair ou recarregar, abra-o novamente. Nenhum dado é enviado. O arquivo original não é modificado; alterações de teste são descartadas ao sair.</p></details></div>
+      <div><span className="eyebrow">{data.imported ? auth.session ? 'BACKUP TUUDO · TESTES DA SUA CONTA' : 'BACKUP LOCAL · TESTES NA SESSÃO' : 'PRÉVIA · DADOS FICTÍCIOS'}</span><p>{data.imported ? `${data.accounts.length} contas e ${data.movements.length} movimentações ${auth.session ? 'salvas na sua conta TUUDO.' : 'abertas nesta sessão.'}` : 'Explore a tela ou abra seu backup para conferir suas movimentações.'}</p><details><summary>Privacidade e uso do arquivo</summary><p>O arquivo é validado antes de entrar no app. {auth.session && data.imported ? 'Como você está conectado, os dados financeiros tratados ficam no banco exclusivo da sua conta TUUDO.' : 'Sem login, ele fica apenas na memória desta tela e não é enviado.'} O arquivo original não é modificado.</p></details></div>
       <input ref={file} id="finance-backup" className="finance-file" type="file" accept=".json,application/json" aria-label="Selecionar backup financeiro" onChange={e => void openBackup(e.target.files?.[0])} />
-      <div className="finance-source-actions"><button className="capture" disabled={loading} onClick={() => file.current?.click()}><FileUp size={17}/>{loading ? 'Abrindo…' : data.imported ? 'Trocar backup' : 'Abrir backup'}</button>{data.imported && <button className="finance-link" onClick={() => {setData(demoFinance); setCurrency('BRL'); setAccount('todas'); setError('');}}>Fechar dados pessoais</button>}</div>
+      <div className="finance-source-actions"><button className="capture" disabled={loading} onClick={() => file.current?.click()}><FileUp size={17}/>{loading ? 'Abrindo…' : data.imported ? 'Trocar backup' : 'Abrir backup'}</button>{data.imported && <button className="finance-link" onClick={() => {setData(demoFinance); setCurrency('BRL'); setAccount('todas'); setError('');}}>Fechar dados pessoais</button>}{auth.session && data.imported && <small className={`finance-sync finance-sync-${financeSync}`} role="status">{financeSync === 'saving' ? 'Salvando…' : financeSync === 'error' ? 'Não foi possível salvar' : 'Salvo na conta'}</small>}</div>
     </section>
     {data.edited && <p role="status" className="entry-notice">Alterações de teste nesta sessão. Trocar o arquivo, sair ou recarregar descarta esses ajustes.</p>}
     {error && <p role="alert" className="form-error">{error} O conjunto anterior foi mantido.</p>}
