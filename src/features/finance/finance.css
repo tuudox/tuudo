@@ -205,3 +205,4 @@
 @media (max-width:720px) { .budget-hero { padding:21px; }.budget-hero-mark { min-width:80px; }.budget-overview,.budget-list { grid-template-columns:1fr; }.budget-head { align-items:stretch; flex-direction:column; }.budget-add input { flex:1; width:auto; } }
 .budget-sync-error { margin:0; padding:11px 14px; border-radius:10px; color:#8e3f39; background:#fff1ef; border:1px solid #f0c3bd; font-size:.88rem; }
 .finance-sync { align-self:center; color:var(--mineral); font-size:.78rem; }.finance-sync-error { color:#b94b45; }
+.entry-delete { color:#a64943; border-color:#e9c5c0; }.entry-delete:hover { background:#fff1ef; }

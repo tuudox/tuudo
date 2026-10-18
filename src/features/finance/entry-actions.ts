@@ -68,3 +68,20 @@ export function saveEntry(data:FinanceData,input:EntryInput):FinanceData {
   const accounts=data.accounts.map(a=>{const balance=a.balance+(deltas.get(a.id)||0);if(!Number.isSafeInteger(balance))throw new Error('O saldo excede o limite suportado.');return {...a,balance};});
   return {...data,accounts,movements,transfers,edited:true};
 }
+
+export function removeEntry(data: FinanceData, id: string): FinanceData {
+  if (data.invoiceLinks?.some(l => l.movementIds.includes(id))) throw new Error('Desvincule este pagamento em Faturas antes de excluir. A despesa será preservada.');
+  const movement = data.movements.find(m => m.id === id);
+  const transfer = data.transfers.find(t => t.id === id);
+  if (!movement && !transfer) throw new Error('Esse lançamento já não está disponível.');
+  const accounts = data.accounts.map(account => {
+    let delta = 0;
+    if (movement && movement.status === 'pago' && movement.accountId === account.id) delta = movement.type === 'receita' ? -movement.cents : movement.cents;
+    if (transfer && transfer.status === 'pago') {
+      if (transfer.fromId === account.id) delta += transfer.cents;
+      if (transfer.toId === account.id) delta -= transfer.cents;
+    }
+    return { ...account, balance: account.balance + delta };
+  });
+  return { ...data, accounts, movements: data.movements.filter(item => item.id !== id), transfers: data.transfers.filter(item => item.id !== id), edited: true };
+}
