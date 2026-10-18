@@ -147,7 +147,11 @@ test('finance screen opens the selected card invoice from a due alert', async ({
   await page.route('**/rest/v1/finance_snapshots**', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ state: snapshot, schema_version: 1, updated_at: '2026-10-17T12:00:00.000Z' }) }));
   await page.route('**/rest/v1/category_budgets**', route => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
   await page.goto('/financas');
-  await expect(page.getByRole('region', { name: 'Contas e faturas a vencer' })).toContainText('Aluguel');
+  const dueAlerts = page.getByRole('region', { name: 'Contas e faturas a vencer' });
+  await expect(dueAlerts).toContainText('Aluguel');
+  const summaryBottom = await page.locator('.finance-summary').evaluate(element => element.getBoundingClientRect().bottom + window.scrollY);
+  const alertsTop = await dueAlerts.evaluate(element => element.getBoundingClientRect().top + window.scrollY);
+  expect(alertsTop).toBeGreaterThanOrEqual(summaryBottom);
   await page.getByRole('button', { name: 'Abrir Fatura Cartão Azul' }).click();
   await expect(page.getByRole('heading', { name: 'Fatura · Cartão Azul' })).toBeVisible();
   await expect(page.getByRole('heading', { name: /Saldo em aberto/ })).toBeVisible();
