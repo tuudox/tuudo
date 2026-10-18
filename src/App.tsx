@@ -43,7 +43,7 @@ function AppContent() {
     window.scrollTo(0, 0);
   }, [location.pathname]);
   const financePage = currentPath === "/financas";
-  const moreActive = ["/mais", "/metas", "/assistente", "/dados"].includes(currentPath);
+  const moreActive = ["/mais", "/metas", "/dados"].includes(currentPath);
   const dateLabel = financePage ? "Consulta financeira" : new Intl.DateTimeFormat("pt-BR", { dateStyle: "full", timeZone: "America/Sao_Paulo" }).format(new Date());
   const { tasks, loading, busy, error, status, add, toggle, retry } = useTasks(
     auth.session?.user.id,
@@ -152,7 +152,7 @@ function AppContent() {
         </NavLink>
         <p className="tagline">Seu espaço pessoal</p>
         <nav aria-label="Navegação principal">
-          {modules.filter(({ path }) => !["/metas", "/assistente"].includes(path)).map(({ path, title, icon: Icon }) => (
+          {modules.filter(({ path }) => path !== "/metas").map(({ path, title, icon: Icon }) => (
             <NavLink key={path} to={path} end={path === "/"} className={({isActive}) => `${isActive ? "active " : ""}${["/metas", "/assistente"].includes(path) ? "nav-secondary" : ""}`}>
               <Icon size={21} />
               <span>{title}</span>
@@ -231,7 +231,7 @@ function AppContent() {
                       }
                     />
                   ))}
-                  <Route path="/mais" element="Mais do seu espaço" />
+                  <Route path="/mais" element="Organizar e configurar" />
                   <Route path="/dados" element="Dados e backup" />
                   <Route path="*" element="Página não encontrada" />
                 </Routes>
@@ -310,8 +310,9 @@ function AppContent() {
             />
             <Route path="/mais" element={<section className="more-destinations" aria-label="Outros módulos">
               <NavLink className="more-destination-secondary" to="/metas"><Target size={26}/><div><h2>Metas</h2><p>Acompanhe seus objetivos e próximos passos.</p></div><ArrowUpRight/></NavLink>
-              <NavLink className="more-destination-secondary" to="/assistente"><Sparkles size={26}/><div><h2>Assistente</h2><p>Guarde ideias e organize suas tarefas.</p></div><ArrowUpRight/></NavLink>
-              <NavLink to="/dados"><Wallet size={26}/><div><h2>Dados e backup</h2><p>Baixe ou restaure os dados do seu espaço.</p></div><ArrowUpRight/></NavLink>
+              <NavLink to="/agenda"><CalendarDays size={26}/><div><h2>Agenda e calendários</h2><p>Conecte sua agenda e escolha os calendários exibidos.</p></div><ArrowUpRight/></NavLink>
+              <NavLink to="/financas?view=manage"><Wallet size={26}/><div><h2>Cadastros financeiros</h2><p>Gerencie as contas e os cartões do TUUDO.</p></div><ArrowUpRight/></NavLink>
+              <NavLink to="/dados"><Wallet size={26}/><div><h2>Dados e backup</h2><p>Baixe ou restaure todos os dados do seu espaço.</p></div><ArrowUpRight/></NavLink>
             </section>}/>
             <Route path="/dados" element={<AppDataScreen/>}/>
             <Route

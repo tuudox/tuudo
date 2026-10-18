@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { ArrowDownLeft, ArrowUpRight, ChevronLeft, ChevronRight, Search, Wallet } from 'lucide-react';
 import { emptyFinance, money, monthTotals, projectBalance, type FinanceData } from './finance-data';
 import './finance.css';
@@ -15,7 +16,11 @@ import { ExchangeScreen } from './ExchangeScreen';
 
 export function FinanceScreen() {
   const auth = useAuth();
-  const [view, setView] = useState<'summary' | 'budget' | 'reports' | 'investments' | 'exchange' | 'cards' | 'entries' | 'manage'>('summary');
+  const [searchParams] = useSearchParams();
+  const initialView = searchParams.get('view');
+  const [view, setView] = useState<'summary' | 'budget' | 'reports' | 'investments' | 'exchange' | 'cards' | 'entries' | 'manage'>(
+    initialView === 'manage' ? 'manage' : 'summary',
+  );
   const [data, setData] = useState<FinanceData>(emptyFinance);
   const [month, setMonth] = useState('2026-10');
   const [currency, setCurrency] = useState('BRL');
