@@ -14,6 +14,7 @@ const data: FinanceData = {
     { id: 'cash', accountId: 'brl', category: 'Mercado', title: 'Mercado', date: '2026-10-03', cents: 40000, type: 'despesa', status: 'pago' },
     { id: 'invoice-payment', accountId: 'brl', category: 'Fatura', title: 'Pagamento da fatura', date: '2026-10-05', cents: 10000, type: 'despesa', status: 'pago' },
     { id: 'pending', accountId: 'brl', category: 'Moradia', title: 'Aluguel', date: '2026-10-07', cents: 120000, type: 'despesa', status: 'pendente' },
+    { id: 'pending-income', accountId: 'brl', category: 'Freelance', title: 'Projeto', date: '2026-10-08', cents: 25000, type: 'receita', status: 'pendente' },
     { id: 'dollar-income', accountId: 'usd', category: 'Receita USD', title: 'Pagamento', date: '2026-10-08', cents: 70000, type: 'receita', status: 'pago' },
   ],
   transfers: [],
@@ -32,7 +33,7 @@ const data: FinanceData = {
 
 test('financial analysis separates currencies, counts card purchases once and reports pending values', () => {
   const report = analyzeMonth(data, '2026-10', 'BRL');
-  expect(report).toMatchObject({ income: 505000, expenses: 245000, accountIncome: 500000, accountExpenses: 160000, cardExpenses: 85000, dividends: 5000, pendingExpenses: 135000, pendingCardExpenses: 15000 });
+  expect(report).toMatchObject({ income: 530000, expenses: 245000, accountIncome: 525000, accountExpenses: 160000, cardExpenses: 85000, dividends: 5000, pendingExpenses: 135000, pendingCardExpenses: 15000, pendingIncome: 25000, pendingNet: -110000 });
   expect(report.byCategory).toEqual([['Mercado', 125000], ['Moradia', 120000]]);
   expect(analyzeMonth(data, '2026-10', 'USD')).toMatchObject({ income: 70000, expenses: 0, cardExpenses: 0, pendingExpenses: 0, dividends: 0 });
   expect(shiftReportMonth('2026-01', -1)).toBe('2025-12');

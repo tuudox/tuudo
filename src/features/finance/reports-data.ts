@@ -14,6 +14,7 @@ export type ReportMonth = {
   pendingExpenses: number;
   pendingCardExpenses: number;
   pendingIncome: number;
+  pendingNet: number;
   byCategory: [string, number][];
 };
 
@@ -65,6 +66,7 @@ export function analyzeMonth(data: FinanceData, month: string, currency: string)
     pendingExpenses,
     pendingCardExpenses,
     pendingIncome,
+    pendingNet: pendingIncome - pendingExpenses,
     byCategory: [...categoryTotals.entries()].sort((a, b) => b[1] - a[1]),
   };
 }

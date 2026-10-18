@@ -23,7 +23,6 @@ export function ReportsScreen({ data, month: initialMonth, currency: initialCurr
   const expenseChangePercent = previous.expenses ? Math.round(expenseChange / previous.expenses * 100) : null;
   const topCategory = current.byCategory[0];
   const categorySpend = current.byCategory.reduce((sum, [, value]) => sum + value, 0);
-  const pending = current.pendingExpenses + current.pendingIncome;
   const hasTransactions = current.income !== 0 || current.expenses !== 0 || current.investmentBuys !== 0 || current.investmentSales !== 0;
   const budgetKey = `${userId || ''}:${month}`;
   const budgets = budgetState.key === budgetKey ? budgetState.rows : {};
@@ -68,7 +67,7 @@ export function ReportsScreen({ data, month: initialMonth, currency: initialCurr
       <article><span><ArrowDownLeft size={16}/> Entradas analisadas</span><strong>{money(current.income, currency)}</strong><small>{money(current.accountIncome, currency)} lançados em contas{current.dividends ? ` · ${money(current.dividends)} em proventos` : ''}</small></article>
       <article><span><ArrowUpRight size={16}/> Despesas e cartões</span><strong>{money(current.expenses, currency)}</strong><small>{money(current.accountExpenses, currency)} em contas{currency === 'BRL' ? ` · ${money(current.cardExpenses)} em compras no cartão` : ''}</small></article>
       <article className={net < 0 ? 'reports-negative' : 'reports-positive'}><span>{net < 0 ? <TrendingDown size={16}/> : <TrendingUp size={16}/>} Resultado do período</span><strong>{money(net, currency)}</strong><small>Entradas analisadas menos despesas</small></article>
-      <article><span><WalletCards size={16}/> Ainda previsto</span><strong>{money(pending, currency)}</strong><small>{money(current.pendingExpenses - current.pendingCardExpenses, currency)} em contas · {money(current.pendingCardExpenses, currency)} em faturas · {money(current.pendingIncome, currency)} a receber</small></article>
+      <article><span><WalletCards size={16}/> Impacto pendente</span><strong>{money(current.pendingNet, currency)}</strong><small>{money(current.pendingExpenses - current.pendingCardExpenses, currency)} a pagar em contas · {money(current.pendingCardExpenses, currency)} em faturas · {money(current.pendingIncome, currency)} a receber</small></article>
     </div>
 
     <section className="reports-projection" aria-label="Saldo projetado no fim do mês"><div><span className="eyebrow">PROJEÇÃO DE CAIXA</span><h3>Saldo estimado no fim de {monthLabel(month)}</h3><p>Saldo atual das contas selecionadas, com entradas, despesas e faturas previstas até o fim do mês.</p></div>{projection ? <div className="reports-projection-value"><strong>{money(projection.projected, currency)}</strong>{projection.unassignedInvoices > 0 && <small>{projection.unassignedInvoices} fatura(s) sem conta de pagamento; projeção incompleta.</small>}</div> : <div className="reports-projection-value"><strong>—</strong><small>Registre uma data-base dos saldos em Resumo e contas para calcular.</small></div>}</section>
