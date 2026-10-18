@@ -29,6 +29,15 @@ export function useGoogleCalendar(userId?:string){
     return()=>{active=false;};
   },[userId,configured,sdkAttempt]);
   useEffect(()=>{
+    if(!userId||!sdkReady||!window.google)return;
+    let active=true;
+    try{const sdk=window.google.accounts.oauth2;const generation=++authGeneration.current;const client=sdk.initTokenClient({client_id:clientId,scope:CALENDAR_SCOPE,include_granted_scopes:false,callback:response=>{
+      if(!active||!mounted.current||generation!==authGeneration.current||response.error||!response.access_token||!sdk.hasGrantedAllScopes(response,...CALENDAR_SCOPE.split(' ')))return;
+      setError('');setEvents([]);setCalendars([]);setSelected([]);setLoadingCalendars(true);setToken({value:response.access_token,expiresAt:Date.now()+Math.max(1,Math.min(Number(response.expires_in)||3600,86400)-30)*1000});
+    },error_callback:()=>{}});client.requestAccessToken({prompt:''});}catch{/* Silent renewal is best effort; the visible button remains available. */}
+    return()=>{active=false;};
+  },[userId,sdkReady]);
+  useEffect(()=>{
     const update=()=>setNow(Date.now());
     const interval=window.setInterval(update,60000);window.addEventListener('focus',update);
     return()=>{window.clearInterval(interval);window.removeEventListener('focus',update);};
