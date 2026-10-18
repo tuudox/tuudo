@@ -128,6 +128,31 @@ test('due alerts include overdue and next 14 days, skip paid/reserved values, an
   expect(dueStatus(-1)).toBe('Vencida há 1 dia');
   expect(dueStatus(0)).toBe('Vence hoje');
   expect(dueStatus(14)).toBe('Vence em 14 dias');
+  expect(buildDueAlerts(dueData, '2026-10-18', 'BRL', new Set(['checking']), 30, new Set(['checking'])).map(alert => alert.kind)).toEqual(['card']);
+  expect(buildDueAlerts(dueData, '2026-10-18', 'BRL', new Set(['checking']), 30, new Set(), new Set(['card'])).map(alert => alert.kind)).toEqual(['account', 'account', 'account', 'account']);
+});
+
+test('due alert settings filter accounts and cards and persist after reload', async ({ page }) => {
+  const userId = '550e8400-e29b-41d4-a716-446655440034';
+  await page.addInitScript(id => localStorage.setItem('tuudo.auth.v1', JSON.stringify({ access_token: 'test.test.test', token_type: 'bearer', expires_in: 3600, expires_at: 4102444800, refresh_token: 'test-refresh', user: { id, aud: 'authenticated', role: 'authenticated', email: 'test@example.com', app_metadata: { provider: 'email', providers: ['email'] }, user_metadata: {}, created_at: '2026-10-17T12:00:00.000Z' } })), userId);
+  await page.clock.install({ time: new Date('2026-10-18T12:00:00-03:00') });
+  const snapshot = { imported: true, balanceDate: '2026-10-17', accounts: [{ id: 'checking', name: 'Conta principal', currency: 'BRL', balance: 100000 }], movements: [{ id: 'rent', accountId: 'checking', title: 'Aluguel', category: 'Moradia', date: '2026-10-17', cents: 120000, type: 'despesa', status: 'pendente' }], transfers: [], cards: [{ id: 'card', name: 'Cartão Azul', bank: 'Banco', limit: 500000, closingDay: 10, dueDay: 20, active: true, defaultAccountId: 'checking' }], charges: [{ id: 'charge', cardId: 'card', title: 'Compra', category: 'Casa', date: '2026-10-02', month: '2026-10', installment: 1, installments: 1, cents: 10000, status: 'aberta' }], invoiceLinks: [], investments: [], investmentOperations: [] };
+  await page.route('**/rest/v1/finance_snapshots**', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ state: snapshot, schema_version: 1, updated_at: '2026-10-17T12:00:00.000Z' }) }));
+  await page.route('**/rest/v1/category_budgets**', route => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
+  await page.goto('/financas');
+  const panel = page.getByRole('region', { name: 'Contas e faturas a vencer' });
+  await expect(panel).toContainText('Aluguel');
+  await page.getByRole('button', { name: 'Configurar' }).click();
+  await page.getByLabel('Antecedência dos lembretes').selectOption('3');
+  await page.getByRole('checkbox', { name: 'Conta principal' }).uncheck();
+  await page.getByRole('checkbox', { name: 'Cartão Azul' }).uncheck();
+  await expect(panel).toContainText('Tudo em dia');
+  await page.reload();
+  await page.getByRole('button', { name: 'Configurar' }).click();
+  await expect(page.getByLabel('Antecedência dos lembretes')).toHaveValue('3');
+  await expect(page.getByRole('checkbox', { name: 'Conta principal' })).not.toBeChecked();
+  await expect(page.getByRole('checkbox', { name: 'Cartão Azul' })).not.toBeChecked();
+  await expect(panel).toContainText('Tudo em dia');
 });
 
 test('confirming an account bill marks it paid and debits the account exactly once', () => {

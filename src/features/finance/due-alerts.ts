@@ -32,14 +32,14 @@ function daysBetween(today: string, dueDate: string) {
   return Math.round((utc(dueDate) - utc(today)) / 86_400_000);
 }
 
-export function buildDueAlerts(data: FinanceData, today: string, currency: string, accountIds: Set<string>, horizonDays = 14): DueAlert[] {
+export function buildDueAlerts(data: FinanceData, today: string, currency: string, accountIds: Set<string>, horizonDays = 14, excludedAccountIds: ReadonlySet<string> = new Set(), excludedCardIds: ReadonlySet<string> = new Set()): DueAlert[] {
   const alerts: DueAlert[] = [];
   const linkedPaymentIds = new Set((data.invoiceLinks || []).flatMap(link => link.movementIds));
 
   for (const movement of data.movements) {
     if (movement.type !== 'despesa' || movement.status !== 'pendente' || movement.cents <= 0 || linkedPaymentIds.has(movement.id)) continue;
     const account = data.accounts.find(item => item.id === movement.accountId);
-    if (!account || account.currency !== currency || !accountIds.has(account.id)) continue;
+    if (!account || account.currency !== currency || !accountIds.has(account.id) || excludedAccountIds.has(account.id)) continue;
     const daysUntilDue = daysBetween(today, movement.date);
     if (daysUntilDue > horizonDays) continue;
     alerts.push({ id: `movement:${movement.id}`, kind: 'account', title: movement.title, detail: account.name, dueDate: movement.date, daysUntilDue, cents: movement.cents, currency: account.currency, accountId: account.id, movementId: movement.id });
@@ -47,6 +47,7 @@ export function buildDueAlerts(data: FinanceData, today: string, currency: strin
 
   if (currency === 'BRL') {
     for (const card of data.cards) {
+      if (excludedCardIds.has(card.id)) continue;
       const months = new Set(data.charges.filter(charge => charge.cardId === card.id && charge.status === 'aberta').map(charge => charge.month));
       for (const month of months) {
         const outstanding = invoiceOutstanding(data, card.id, month);

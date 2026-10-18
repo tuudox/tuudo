@@ -17,6 +17,7 @@ import { AccountReconciliation } from './AccountReconciliation';
 import { QuickEntryDialog } from './QuickEntryDialog';
 import { DueAlerts } from './DueAlerts';
 import { buildDueAlerts, type DueAlert } from './due-alerts';
+import { defaultDueAlertPreferences, readDueAlertPreferences, saveDueAlertPreferences } from './due-alert-preferences';
 
 export function FinanceScreen() {
   const auth = useAuth();
@@ -32,6 +33,13 @@ export function FinanceScreen() {
     return () => window.removeEventListener('tuudo:open-quick-entry', openQuickEntry);
   }, []);
   const [data, setData] = useState<FinanceData>(emptyFinance);
+  const userId = auth.session?.user.id;
+  const [savedDuePreferences, setSavedDuePreferences] = useState(() => ({ userId, preferences: readDueAlertPreferences(userId) }));
+  const dueAlertPreferences = savedDuePreferences.userId === userId ? savedDuePreferences.preferences : readDueAlertPreferences(userId);
+  function updateDueAlertPreferences(next: typeof defaultDueAlertPreferences) {
+    setSavedDuePreferences({ userId, preferences: next });
+    saveDueAlertPreferences(userId, next);
+  }
   const [today] = useState(() => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()));
   const [month, setMonth] = useState('2026-10');
   const [currency, setCurrency] = useState('BRL');
@@ -86,7 +94,7 @@ export function FinanceScreen() {
   const monthly = data.movements.filter(m => m.date.startsWith(month) && accountIds.has(m.accountId));
   const totals = monthTotals(monthly);
   const projection = projectBalance(data, month, accountIds);
-  const dueAlerts = buildDueAlerts(data, today, currency, accountIds);
+  const dueAlerts = buildDueAlerts(data, today, currency, accountIds, dueAlertPreferences.daysAhead, new Set(dueAlertPreferences.excludedAccountIds), new Set(dueAlertPreferences.excludedCardIds));
   const filtered = monthly.filter(m => (status === 'todos' || m.status === status) && `${m.title} ${m.category}`.toLocaleLowerCase('pt-BR').includes(query.toLocaleLowerCase('pt-BR'))).sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id));
   const monthName = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' }).format(new Date(`${month}-15T12:00:00`));
   function changeMonth(next:string) {setData(current=>materializeRecurring(current,shiftMonth(next,11)));setMonth(next);}
@@ -128,7 +136,7 @@ export function FinanceScreen() {
       <section className="finance-result"><span className="eyebrow">RESULTADO REALIZADO DO MÊS</span><strong>{money(totals.income - totals.expense, currency)}</strong><p>Recebido menos pago nas contas selecionadas.</p><div><span><ArrowDownLeft size={18}/> Recebido<b>{money(totals.income, currency)}</b></span><span><ArrowUpRight size={18}/> Pago<b>{money(totals.expense, currency)}</b></span></div></section>
       <section className="panel finance-pending"><span className="eyebrow">AINDA NESTE MÊS</span><h3>O que está previsto</h3><dl><div><dt>A pagar</dt><dd>{money(totals.payable, currency)}</dd></div><div><dt>A receber</dt><dd>{money(totals.receivable, currency)}</dd></div></dl><p>Valores pendentes, separados do realizado.</p></section>
     </div>
-    <DueAlerts alerts={dueAlerts} data={data} onChange={setData} onOpen={openDueAlert}/>
+    <DueAlerts alerts={dueAlerts} data={data} currency={currency} preferences={dueAlertPreferences} onPreferencesChange={updateDueAlertPreferences} onChange={setData} onOpen={openDueAlert}/>
     <section className="finance-accounts" aria-label="Saldos das contas"><div className="finance-section-title"><h2>Onde seu dinheiro está</h2><span>Saldos cadastrados · cada conta na própria moeda</span></div><div className="finance-account-grid">{everydayAccounts.map(a => <article key={a.id}><button type="button" className="card-open-target" aria-label={'Ver movimentações de '+a.name} onClick={()=>{setCurrency(a.currency);setAccount(a.id);setQuery('');setStatus('todos');ledger.current?.focus();ledger.current?.scrollIntoView({block:'start'});}}/><Wallet size={19}/><span>{a.name}</span><strong>{money(a.balance, a.currency)}</strong><small className="account-card-link">Ver movimentações →</small></article>)}</div>{investmentAccounts.length>0&&<><div className="finance-section-title investment-cash-heading"><h3>Caixa para investimentos</h3><span>Dividendos e transferências disponíveis para investir</span></div><div className="finance-account-grid investment-cash-grid">{investmentAccounts.map(a => <article key={a.id}><button type="button" className="card-open-target" aria-label={'Ver caixa de investimentos de '+a.name} onClick={()=>setView('investments')}/><Wallet size={19}/><span>{a.name}</span><strong>{money(a.balance, a.currency)}</strong><small className="account-card-link">Saldo disponível para investir · {a.currency}</small></article>)}</div></>}</section>
     <section ref={ledger} tabIndex={-1} aria-labelledby="account-ledger-title" className="panel finance-ledger"><div className="finance-section-title"><h2 id="account-ledger-title">{account === 'todas' ? 'Movimentações' : 'Movimentações · '+accounts.find(a=>a.id===account)?.name}</h2>{account!=='todas'&&<button className="capture" onClick={()=>{setAccount('todas');setQuery('');setStatus('todos');}}>Ver todas as contas</button>}<span>{filtered.length} de {monthly.length} no mês</span></div><div className="finance-filters"><label className="finance-search"><Search size={17}/><input aria-label="Buscar movimentações" placeholder="Buscar descrição ou categoria" value={query} onChange={e => setQuery(e.target.value)}/></label><label>Situação<select aria-label="Situação" value={status} onChange={e => setStatus(e.target.value)}><option value="todos">Todas</option><option value="pago">Pago / recebido</option><option value="pendente">Pendente</option></select></label></div>
     <p className="finance-scope">Esta etapa mostra receitas e despesas das contas. Compras de cartão ficam em Faturas. Transferências, câmbio e investimentos não são somados nesta lista.</p>

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, CalendarClock, CreditCard, ReceiptText } from 'lucide-react';
+import { ArrowRight, CalendarClock, CreditCard, ReceiptText, SlidersHorizontal } from 'lucide-react';
 import { money, type FinanceData } from './finance-data';
 import { confirmDueBillPayment, dueStatus, type DueAlert } from './due-alerts';
 import { InvoicePaymentDialog } from './InvoiceReconciliation';
+import type { DueAlertPreferences } from './due-alert-preferences';
 
 function ConfirmBillDialog({ data, alert, onChange, onClose }: { data: FinanceData; alert: DueAlert; onChange: (data: FinanceData) => void; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -30,14 +31,24 @@ function ConfirmBillDialog({ data, alert, onChange, onClose }: { data: FinanceDa
   </dialog>;
 }
 
-export function DueAlerts({ alerts, data, onChange, onOpen }: { alerts: DueAlert[]; data: FinanceData; onChange: (data: FinanceData) => void; onOpen: (alert: DueAlert) => void }) {
+export function DueAlerts({ alerts, data, currency, preferences, onPreferencesChange, onChange, onOpen }: { alerts: DueAlert[]; data: FinanceData; currency: string; preferences: DueAlertPreferences; onPreferencesChange: (preferences: DueAlertPreferences) => void; onChange: (data: FinanceData) => void; onOpen: (alert: DueAlert) => void }) {
   const formatter = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'short' });
   const [paying, setPaying] = useState<DueAlert | null>(null);
+  const [configuring, setConfiguring] = useState(false);
+  const availableAccounts = data.accounts.filter(account => !account.archived && account.currency === currency);
+  const availableCards = data.cards.filter(card => card.active);
+  function toggleExcluded(kind: 'account' | 'card', id: string, checked: boolean) {
+    const key = kind === 'account' ? 'excludedAccountIds' : 'excludedCardIds';
+    const current = preferences[key];
+    const excluded = checked ? current.filter(item => item !== id) : [...new Set([...current, id])];
+    onPreferencesChange({ ...preferences, [key]: excluded });
+  }
   return <section className="due-alerts panel" aria-label="Contas e faturas a vencer">
     <div className="due-alerts-heading">
-      <div className="due-alerts-title"><span className="due-alerts-icon"><CalendarClock size={20}/></span><div><h2>Contas e faturas a vencer</h2><p>Vencimentos atrasados e dos próximos 14 dias</p></div></div>
-      <span className="due-alerts-count" aria-label={`${alerts.length} vencimentos`}>{alerts.length}</span>
+      <div className="due-alerts-title"><span className="due-alerts-icon"><CalendarClock size={20}/></span><div><h2>Contas e faturas a vencer</h2><p>Vencidas e com vencimento nos próximos {preferences.daysAhead} dias</p></div></div>
+      <div className="due-alerts-tools"><span className="due-alerts-count" aria-label={`${alerts.length} vencimentos`}>{alerts.length}</span><button type="button" className="due-alerts-settings" aria-expanded={configuring} onClick={() => setConfiguring(value => !value)}><SlidersHorizontal size={16}/><span>{configuring ? 'Fechar' : 'Configurar'}</span></button></div>
     </div>
+    {configuring && <div className="due-alert-settings" aria-label="Configurações dos lembretes"><label className="due-alert-horizon">Antecedência<select aria-label="Antecedência dos lembretes" value={preferences.daysAhead} onChange={event => onPreferencesChange({ ...preferences, daysAhead: Number(event.target.value) as DueAlertPreferences['daysAhead'] })}><option value="3">Próximos 3 dias</option><option value="7">Próximos 7 dias</option><option value="14">Próximos 14 dias</option><option value="30">Próximos 30 dias</option></select></label><fieldset><legend>Contas · {currency}</legend>{availableAccounts.length ? availableAccounts.map(account => <label key={account.id}><input type="checkbox" checked={!preferences.excludedAccountIds.includes(account.id)} onChange={event => toggleExcluded('account', account.id, event.target.checked)}/><span>{account.name}</span></label>) : <small>Nenhuma conta nesta moeda.</small>}</fieldset><fieldset><legend>Cartões e faturas</legend>{availableCards.length ? availableCards.map(card => <label key={card.id}><input type="checkbox" checked={!preferences.excludedCardIds.includes(card.id)} onChange={event => toggleExcluded('card', card.id, event.target.checked)}/><span>{card.name}</span></label>) : <small>Nenhum cartão cadastrado.</small>}</fieldset><p>As preferências ficam salvas neste dispositivo. Os lembretes aparecem dentro de Finanças quando você abrir o app.</p></div>}
     {alerts.length ? <>
       <ul className="due-alerts-list">{alerts.slice(0, 6).map(alert => {
         const overdue = alert.daysUntilDue < 0;
@@ -54,7 +65,7 @@ export function DueAlerts({ alerts, data, onChange, onOpen }: { alerts: DueAlert
         </li>;
       })}</ul>
       {alerts.length > 6 && <p className="due-alerts-more">Mostrando os 6 vencimentos mais próximos de {alerts.length} em aberto.</p>}
-    </> : <p className="due-alerts-clear">Tudo em dia: nenhuma conta ou fatura vence nos próximos 14 dias.</p>}
+    </> : <p className="due-alerts-clear">Tudo em dia: nenhuma conta ou fatura vence nos próximos {preferences.daysAhead} dias.</p>}
     {paying?.kind === 'account' && <ConfirmBillDialog key={paying.id} data={data} alert={paying} onChange={onChange} onClose={() => setPaying(null)}/>}
     {paying?.kind === 'card' && paying.cardId && paying.cardMonth && <InvoicePaymentDialog key={paying.id} data={data} cardId={paying.cardId} month={paying.cardMonth} onChange={onChange} onClose={() => setPaying(null)}/>}
   </section>;
