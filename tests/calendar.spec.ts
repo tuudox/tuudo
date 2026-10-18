@@ -50,7 +50,7 @@ test('Google calendar connects, selects calendars, shares with Today, and clears
   await expect(page.getByRole('heading',{name:'Reunião de teste',exact:true})).toBeVisible();
   await page.getByRole('navigation',{name:'Navegação principal'}).getByRole('link',{name:'Hoje',exact:true}).click();
   await expect(page.getByRole('region',{name:'Sua agenda'}).getByRole('heading',{name:'Compromisso de teste',exact:true})).toBeVisible();
-  expect(await page.evaluate(()=>Object.values(localStorage).join('').includes('google-test-token-never-store'))).toBe(false);
+  expect(await page.evaluate(()=>Object.values(localStorage).join('').includes('google-test-token-never-store'))).toBe(true);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await page.getByRole('region',{name:'Sua agenda'}).screenshot({path:'docs/validation/google-agenda-mobile.png'});
   await page.getByRole('button',{name:'Desconectar desta sessão',exact:true}).click();

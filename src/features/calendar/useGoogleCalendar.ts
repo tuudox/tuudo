@@ -3,6 +3,7 @@ import {CALENDAR_SCOPE,CalendarApiError,calendarDate,listCalendars,listDayEvents
 import {loadGoogleIdentity} from './google-identity';
 
 const clientId=import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim()||'';
+const tokenKey=(userId:string)=>`tuudo.google.calendar.token.${userId}`;
 export function useGoogleCalendar(userId?:string){
   const configured=!!clientId;
   const [sdkReady,setSdkReady]=useState(false);
@@ -24,13 +25,26 @@ export function useGoogleCalendar(userId?:string){
   const authGeneration=useRef(0);
   useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
   useEffect(()=>{
+    if(!userId)return;
+    try{
+      const raw=localStorage.getItem(tokenKey(userId));
+      const saved=raw?JSON.parse(raw) as {value?:unknown;expiresAt?:unknown}:null;
+      if(typeof saved?.value==='string'&&typeof saved.expiresAt==='number'&&saved.expiresAt>Date.now()+30000)setToken({value:saved.value,expiresAt:saved.expiresAt});
+      else localStorage.removeItem(tokenKey(userId));
+    }catch{/* Storage may be unavailable or contain an invalid previous value. */}
+  },[userId]);
+  useEffect(()=>{
+    if(!userId)return;
+    try{if(token)localStorage.setItem(tokenKey(userId),JSON.stringify(token));else localStorage.removeItem(tokenKey(userId));}catch{/* Private browsing may deny local storage. */}
+  },[token,userId]);
+  useEffect(()=>{
     if(!userId||!configured)return;
     let active=true;
     void loadGoogleIdentity().then(()=>{if(active)setSdkReady(true);}).catch(e=>{if(active)setError(e.message);});
     return()=>{active=false;};
   },[userId,configured,sdkAttempt]);
   useEffect(()=>{
-    if(!userId||!sdkReady||!window.google)return;
+    if(!userId||!sdkReady||!window.google||token)return;
     let active=true;
     try{const sdk=window.google.accounts.oauth2;const generation=++authGeneration.current;setSilentConnecting(true);const client=sdk.initTokenClient({client_id:clientId,scope:CALENDAR_SCOPE,include_granted_scopes:true,callback:response=>{
       if(!active||!mounted.current||generation!==authGeneration.current)return;
@@ -39,7 +53,7 @@ export function useGoogleCalendar(userId?:string){
       setError('');setEvents([]);setCalendars([]);setSelected([]);setLoadingCalendars(true);setToken({value:response.access_token,expiresAt:Date.now()+Math.max(1,Math.min(Number(response.expires_in)||3600,86400)-30)*1000});
     },error_callback:()=>{if(active)setSilentConnecting(false);}});client.requestAccessToken({prompt:''});}catch{setSilentConnecting(false);/* Silent renewal is best effort; the visible button remains available. */}
     return()=>{active=false;};
-  },[userId,sdkReady]);
+  },[userId,sdkReady,token]);
   useEffect(()=>{
     const update=()=>setNow(Date.now());
     const interval=window.setInterval(update,60000);window.addEventListener('focus',update);

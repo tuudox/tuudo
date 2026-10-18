@@ -20,7 +20,7 @@ Consulta paginada de eventos de hoje em America/Sao_Paulo, expandindo recorrênc
 
 ## Dados e duração da sessão
 
-Autorização de curta duração, somente em memória do navegador. Não há refresh token, gravação em localStorage/sessionStorage, consulta no servidor, nova tabela Supabase ou cache offline de eventos. Reabrir/recarregar o app ou expirar a autorização requer conectar novamente por ação do usuário. A expiração limpa eventos; a saída do TUUDO desmonta o estado e cancela consultas pendentes. Trocar seleção cancela consultas antigas.
+O access token de curta duração fica salvo no localStorage do navegador por usuário para sobreviver a recarregamentos. Ele não é enviado ao banco nem ao servidor do TUUDO. Ao expirar, os eventos são limpos e a autorização precisa ser refeita. A saída do TUUDO desmonta o estado e cancela consultas pendentes. Trocar seleção cancela consultas antigas.
 
 Desconectar desta sessão remove os dados locais em memória; não revoga o consentimento Google. A interface explica como revogar nas conexões da Conta Google. Os eventos são buscados diretamente do Google, usando Authorization no cabeçalho, nunca token na URL. Respostas recebem cache: no-store; o service worker não tem regra de cache para APIs externas.
 
@@ -28,7 +28,7 @@ O backup diário continua restrito a public.tasks. Esta integração não adicio
 
 ## Validação e limites
 
-Testes com dados fictícios cobrem fuso horário, paginação, recorrências consultadas com singleEvents, cancelamento/recusa, URLs de eventos, seleção de calendários, estado compartilhado entre páginas, ausência do token Google no armazenamento persistente, desconexão, expiração, consentimento negado e layout móvel. Captura local ignorada pelo Git: docs/validation/google-agenda-mobile.png.
+Testes com dados fictícios cobrem fuso horário, paginação, recorrências consultadas com singleEvents, cancelamento/recusa, URLs de eventos, seleção de calendários, estado compartilhado entre páginas, persistência local do access token, desconexão, expiração, consentimento negado e layout móvel. Captura local ignorada pelo Git: docs/validation/google-agenda-mobile.png.
 
 Build, lint e 30 testes aprovados. A CI usa um identificador fictício para habilitar a interface e intercepta biblioteca Google, autenticação e APIs com respostas sintéticas; não concede permissões nem acessa agendas reais. Localmente, configurar VITE_GOOGLE_CLIENT_ID antes do build para executar o mesmo fluxo de interface. O identificador da CI não deve ser usado na publicação da Vercel.
 
