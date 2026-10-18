@@ -1,11 +1,34 @@
+import { useEffect, useRef } from "react";
 import { useRegisterSW } from "virtual:pwa-register/react";
 
 export function PwaStatus() {
+  const registration = useRef<ServiceWorkerRegistration | null>(null);
   const {
     needRefresh: [needRefresh, setNeedRefresh],
     offlineReady: [offlineReady, setOfflineReady],
     updateServiceWorker,
-  } = useRegisterSW();
+  } = useRegisterSW({
+    onRegisteredSW: (_url, swRegistration) => {
+      registration.current = swRegistration ?? null;
+      void swRegistration?.update().catch(() => {});
+    },
+  });
+
+  useEffect(() => {
+    const checkForUpdate = () => {
+      if (document.visibilityState === "visible") {
+        void registration.current?.update().catch(() => {});
+      }
+    };
+    window.addEventListener("focus", checkForUpdate);
+    window.addEventListener("online", checkForUpdate);
+    document.addEventListener("visibilitychange", checkForUpdate);
+    return () => {
+      window.removeEventListener("focus", checkForUpdate);
+      window.removeEventListener("online", checkForUpdate);
+      document.removeEventListener("visibilitychange", checkForUpdate);
+    };
+  }, []);
   if (!needRefresh && !offlineReady) return null;
   return (
     <aside className={`pwa-notice ${needRefresh ? "" : "offline-confirmation"}`} aria-label="Aplicativo" role="status">
