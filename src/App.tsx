@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { BrowserRouter, NavLink, Route, Routes, useLocation } from "react-router-dom";
 import {
   ArrowUpRight,
@@ -37,7 +37,11 @@ const modules = [
 function AppContent() {
   const auth = useAuth();
   const calendar = useGoogleCalendar(auth.session?.user.id);
-  const currentPath = useLocation().pathname;
+  const location = useLocation();
+  const currentPath = location.pathname;
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+  }, [location.pathname]);
   const financePage = currentPath === "/financas";
   const moreActive = ["/mais", "/metas", "/assistente", "/dados"].includes(currentPath);
   const dateLabel = financePage ? "Consulta financeira" : new Intl.DateTimeFormat("pt-BR", { dateStyle: "full", timeZone: "America/Sao_Paulo" }).format(new Date());
