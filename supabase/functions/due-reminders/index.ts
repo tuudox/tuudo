@@ -15,6 +15,7 @@ const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
 const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const vapidPrivateKey = Deno.env.get("VAPID_PRIVATE_KEY") ?? "";
 const publicKey = "BNMNI3XGZQbj2GMDSBkv3x4wcPRcnaifMh2cEVYAygaXh-yB5LTo_2tp0acTIekThpIvz_pBvAUl72oQNMD-KOA";
+const defaultPreferences: Preferences = { days_ahead: 14, excluded_account_ids: [], excluded_card_ids: [] };
 const admin = supabaseUrl && serviceRoleKey
   ? createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } })
   : null;
@@ -117,10 +118,10 @@ Deno.serve(async (request: Request) => {
     let sent = 0;
     let removed = 0;
     for (const snapshotRow of snapshotsResult.data || []) {
-      const preferences = preferencesByUser.get(snapshotRow.user_id);
+      const preferences = preferencesByUser.get(snapshotRow.user_id) || defaultPreferences;
       const subscriptions = subscriptionsByUser.get(snapshotRow.user_id) || [];
       const state = stateFrom(snapshotRow.state);
-      if (!preferences || !state || subscriptions.length === 0) continue;
+      if (!state || subscriptions.length === 0) continue;
       const reminders = buildReminders(state, preferences, today);
       if (reminders.length === 0) continue;
 
