@@ -213,10 +213,11 @@
 .investments-screen { display:grid; gap:18px; }.investments-hero { display:flex; justify-content:space-between; align-items:center; gap:20px; padding:26px 28px; border-radius:24px; background:#174e69; color:#f6f9fa; }.investments-hero h2 { margin:7px 0 5px; font-family:var(--font-display,Sora,sans-serif); letter-spacing:-.04em; font-size:clamp(1.45rem,3vw,2.2rem); }.investments-hero p { margin:0; color:rgba(246,249,250,.76); }.investments-hero .eyebrow { color:#f2ce63; }.investment-panel { padding:22px; }.investment-panel h3 { margin:0 0 3px; color:#142f3d; font-family:var(--font-display,Sora,sans-serif); }.investment-panel p { margin:0; color:#637985; }.investment-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-top:20px; }.investment-list article { display:grid; grid-template-columns:1fr auto; gap:6px 14px; padding:15px; border:1px solid var(--line,#d9e3e8); border-radius:14px; }.investment-list article div { display:grid; gap:3px; }.investment-list article b { color:#174e69; }.investment-list article span,.investment-list article small { color:#637985; font-size:.82rem; }.investment-list article strong { color:#142f3d; }.investment-list article small { grid-column:1/-1; }
 .reports-cards article,.investment-account-grid article,.investment-list article { min-width:0; }
 .reports-cards strong,.investment-account-grid strong,.investment-list article strong { min-width:0; overflow-wrap:anywhere; }
-.reports-hero { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:18px 28px; }
+.reports-hero { display:grid; grid-template-columns:minmax(0,1fr) auto; grid-template-rows:auto auto; align-items:center; gap:18px 28px; }
+.reports-screen>.reports-hero { height:auto; min-height:0; border:0; font-size:inherit; }
 .reports-hero>div:first-child { grid-column:1; grid-row:1; }
-.reports-hero>svg { grid-column:2; grid-row:1; }
-.reports-hero-controls { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-top:8px; }
+.reports-hero>svg { grid-column:2; grid-row:1; align-self:start; }
+.reports-hero-controls { grid-column:1/-1; grid-row:2; display:flex; align-items:center; justify-content:space-between; gap:16px; margin-top:0; }
 .reports-hero-controls .finance-month { gap:8px; }
 .reports-hero-controls .finance-month h3 { margin:0; min-width:145px; text-align:center; font:500 1rem Sora,sans-serif; text-transform:capitalize; }
 .reports-hero-controls .finance-month button { width:36px; height:36px; color:#103b50; background:rgba(255,255,255,.45); border-color:rgba(16,59,80,.15); }

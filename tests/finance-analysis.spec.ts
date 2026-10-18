@@ -37,3 +37,32 @@ test('financial analysis separates currencies, counts card purchases once and re
   expect(analyzeMonth(data, '2026-10', 'USD')).toMatchObject({ income: 70000, expenses: 0, cardExpenses: 0, pendingExpenses: 0, dividends: 0 });
   expect(shiftReportMonth('2026-01', -1)).toBe('2025-12');
 });
+
+test('mobile analysis header keeps its title and period controls inside the yellow hero', async ({ page }) => {
+  const userId = '550e8400-e29b-41d4-a716-446655440020';
+  await page.addInitScript(id => localStorage.setItem('tuudo.auth.v1', JSON.stringify({ access_token: 'test.test.test', token_type: 'bearer', expires_in: 3600, expires_at: 4102444800, refresh_token: 'test-refresh', user: { id, aud: 'authenticated', role: 'authenticated', email: 'test@example.com', app_metadata: { provider: 'email', providers: ['email'] }, user_metadata: {}, created_at: '2026-10-17T12:00:00.000Z' } })), userId);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const snapshot = { imported: true, balanceDate: '2026-10-17', accounts: [{ id: 'brl', name: 'Conta BRL', currency: 'BRL', balance: 100000 }], movements: [], transfers: [], cards: [], charges: [], invoiceLinks: [], investments: [], investmentOperations: [] };
+  await page.route('**/rest/v1/finance_snapshots**', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ state: snapshot, schema_version: 1, updated_at: '2026-10-17T12:00:00.000Z' }) }));
+  await page.route('**/rest/v1/category_budgets**', route => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
+  await page.goto('/financas');
+  await page.locator('.finance-mobile-menu summary').click();
+  await page.locator('.finance-mobile-menu-list').getByRole('button', { name: 'Análises' }).click();
+  const hero = page.locator('.reports-hero');
+  await expect(page.getByRole('heading', { name: 'Entenda seus movimentos' })).toBeVisible();
+  const layout = await page.evaluate(() => {
+    const heroElement = document.querySelector<HTMLElement>('.reports-hero')!;
+    const title = heroElement.querySelector('h2')!.getBoundingClientRect();
+    const period = heroElement.querySelector('.reports-hero-controls')!.getBoundingClientRect();
+    const icon = heroElement.querySelector(':scope > svg')!.getBoundingClientRect();
+    const cards = document.querySelector('.reports-overview')!.getBoundingClientRect();
+    const frame = heroElement.getBoundingClientRect();
+    return { titleBottom: title.bottom, periodBottom: period.bottom, iconBottom: icon.bottom, heroBottom: frame.bottom, cardsTop: cards.top, pageWidth: document.documentElement.scrollWidth, viewport: innerWidth };
+  });
+  expect(layout.titleBottom).toBeLessThan(layout.heroBottom);
+  expect(layout.periodBottom).toBeLessThan(layout.heroBottom);
+  expect(layout.iconBottom).toBeLessThan(layout.heroBottom);
+  expect(layout.cardsTop).toBeGreaterThanOrEqual(layout.heroBottom);
+  expect(layout.pageWidth).toBeLessThanOrEqual(layout.viewport);
+  await expect(hero).toBeVisible();
+});
