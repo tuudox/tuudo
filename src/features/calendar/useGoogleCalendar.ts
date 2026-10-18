@@ -14,6 +14,7 @@ export function useGoogleCalendar(userId?:string){
   const [loadedDate,setLoadedDate]=useState('');
   const [error,setError]=useState('');
   const [connecting,setConnecting]=useState(false);
+  const [silentConnecting,setSilentConnecting]=useState(false);
   const [loadingCalendars,setLoadingCalendars]=useState(false);
   const [loadingEvents,setLoadingEvents]=useState(false);
   const [refreshCount,setRefreshCount]=useState(0);
@@ -31,10 +32,12 @@ export function useGoogleCalendar(userId?:string){
   useEffect(()=>{
     if(!userId||!sdkReady||!window.google)return;
     let active=true;
-    try{const sdk=window.google.accounts.oauth2;const generation=++authGeneration.current;const client=sdk.initTokenClient({client_id:clientId,scope:CALENDAR_SCOPE,include_granted_scopes:false,callback:response=>{
-      if(!active||!mounted.current||generation!==authGeneration.current||response.error||!response.access_token||!sdk.hasGrantedAllScopes(response,...CALENDAR_SCOPE.split(' ')))return;
+    try{const sdk=window.google.accounts.oauth2;const generation=++authGeneration.current;setSilentConnecting(true);const client=sdk.initTokenClient({client_id:clientId,scope:CALENDAR_SCOPE,include_granted_scopes:true,callback:response=>{
+      if(!active||!mounted.current||generation!==authGeneration.current)return;
+      setSilentConnecting(false);
+      if(response.error||!response.access_token||!sdk.hasGrantedAllScopes(response,...CALENDAR_SCOPE.split(' ')))return;
       setError('');setEvents([]);setCalendars([]);setSelected([]);setLoadingCalendars(true);setToken({value:response.access_token,expiresAt:Date.now()+Math.max(1,Math.min(Number(response.expires_in)||3600,86400)-30)*1000});
-    },error_callback:()=>{}});client.requestAccessToken({prompt:''});}catch{/* Silent renewal is best effort; the visible button remains available. */}
+    },error_callback:()=>{if(active)setSilentConnecting(false);}});client.requestAccessToken({prompt:''});}catch{setSilentConnecting(false);/* Silent renewal is best effort; the visible button remains available. */}
     return()=>{active=false;};
   },[userId,sdkReady]);
   useEffect(()=>{
@@ -69,7 +72,7 @@ export function useGoogleCalendar(userId?:string){
     const generation=++authGeneration.current;
     setConnecting(true);setError('');
     try{const sdk=window.google.accounts.oauth2;
-      const client=sdk.initTokenClient({client_id:clientId,scope:CALENDAR_SCOPE,include_granted_scopes:false,callback:response=>{
+      const client=sdk.initTokenClient({client_id:clientId,scope:CALENDAR_SCOPE,include_granted_scopes:true,callback:response=>{
         if(!mounted.current||generation!==authGeneration.current)return;
         setConnecting(false);
         if(response.error||!response.access_token||!sdk.hasGrantedAllScopes(response,...CALENDAR_SCOPE.split(' '))){setError('A leitura da agenda não foi autorizada. Você pode tentar novamente e permitir a consulta.');return;}
@@ -80,7 +83,7 @@ export function useGoogleCalendar(userId?:string){
     }catch{setConnecting(false);setError('Não foi possível abrir a conexão Google. Tente novamente.');}
   }
   function disconnect(){authGeneration.current++;setToken(null);setEvents([]);setCalendars([]);setSelected([]);setConnecting(false);setLoadingCalendars(false);setLoadingEvents(false);setError('');}
-  return {configured,sdkReady,connected:!!token,connecting,loading:!!token&&(loadingCalendars||loadingEvents||!error&&calendars.length>0&&loadedDate!==date),calendars,selected,events:loadedDate===date?events:[],error,date,now,connect,disconnect,
+  return {configured,sdkReady,connected:!!token,connecting,silentConnecting,loading:!!token&&(loadingCalendars||loadingEvents||!error&&calendars.length>0&&loadedDate!==date),calendars,selected,events:loadedDate===date?events:[],error,date,now,connect,disconnect,
     select:(ids:string[])=>{setEvents([]);setError('');setLoadingEvents(true);setSelected(ids.filter(id=>calendars.some(c=>c.id===id)));},
     refresh:()=>{if(!sdkReady){setError('');setSdkAttempt(n=>n+1);}else if(!token)connect();else if(!calendars.length){setLoadingCalendars(true);setError('');setToken({...token});}else{setLoadingEvents(true);setEvents([]);setError('');setRefreshCount(n=>n+1);}},
   };

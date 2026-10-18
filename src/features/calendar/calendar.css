@@ -22,3 +22,4 @@
 @media(max-width:600px){.calendar-connect { padding:16px; }.calendar-panel .panel-heading { align-items:flex-start; }.calendar-panel .panel-heading h2 { min-width:0; }.calendar-panel .event { gap:8px; grid-template-columns:65px 10px minmax(0,1fr); }}
 
 .calendar-panel .entry-notice { font-size:14px; color:var(--muted); line-height:1.5; }
+.calendar-reconnecting { padding:22px; color:var(--muted); }
