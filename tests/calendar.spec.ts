@@ -41,7 +41,7 @@ async function setup(page:Page,scenario:'success'|'denied'='success'){
     return route.fulfill({json:{items:url.pathname.includes('/main/')?[{id:'one',summary:'Compromisso de teste',start:{dateTime:'2026-10-18T14:00:00-03:00'},end:{dateTime:'2026-10-18T15:00:00-03:00'},htmlLink:'https://calendar.google.com/calendar/event?eid=test'}]:[{id:'two',summary:'Reunião de teste',start:{dateTime:'2026-10-18T16:00:00-03:00'},end:{dateTime:'2026-10-18T16:30:00-03:00'}}]}});
   });
 }
-test('Google calendar connects, selects calendars, shares with Today, and clears private events on disconnect and expiry',async({page})=>{
+test('Google calendar keeps Today focused on events and puts connection controls in Agenda',async({page})=>{
   await setup(page);await page.setViewportSize({width:390,height:844});await page.goto('/agenda');
   await page.getByRole('button',{name:'Conectar Google Agenda',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Compromisso de teste',exact:true})).toBeVisible();
@@ -49,10 +49,19 @@ test('Google calendar connects, selects calendars, shares with Today, and clears
   await page.getByLabel('Trabalho',{exact:true}).check();
   await expect(page.getByRole('heading',{name:'Reunião de teste',exact:true})).toBeVisible();
   await page.getByRole('navigation',{name:'Navegação principal'}).getByRole('link',{name:'Hoje',exact:true}).click();
-  await expect(page.getByRole('region',{name:'Sua agenda'}).getByRole('heading',{name:'Compromisso de teste',exact:true})).toBeVisible();
+  await expect(page.getByRole('region',{name:'Sua agenda'}).getByRole('heading',{name:'Reunião de teste',exact:true})).toBeVisible();
+  const todayAgenda=page.getByRole('region',{name:'Sua agenda'});
+  await expect(todayAgenda.getByRole('button',{name:'Atualizar agenda'})).toHaveCount(0);
+  await expect(todayAgenda.getByRole('button',{name:'Desconectar desta sessão'})).toHaveCount(0);
+  await expect(todayAgenda.getByText(/Calendários exibidos/)).toHaveCount(0);
+  await expect(todayAgenda.getByText('Privacidade da agenda')).toHaveCount(0);
   expect(await page.evaluate(()=>Object.values(localStorage).join('').includes('google-test-token-never-store'))).toBe(true);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
-  await page.getByRole('region',{name:'Sua agenda'}).screenshot({path:'docs/validation/google-agenda-mobile.png'});
+  await todayAgenda.screenshot({path:'docs/validation/google-agenda-mobile.png'});
+  await page.getByRole('navigation',{name:'Navegação principal'}).getByRole('link',{name:'Agenda',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Atualizar agenda'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Desconectar desta sessão'})).toBeVisible();
+  await expect(page.getByText('Calendários exibidos · 1',{exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Desconectar desta sessão',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Compromisso de teste',exact:true})).toHaveCount(0);
   await page.getByRole('button',{name:'Conectar Google Agenda',exact:true}).click();
