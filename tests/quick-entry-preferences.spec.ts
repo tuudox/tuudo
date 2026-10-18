@@ -32,6 +32,7 @@ test('mobile quick shortcut saves a paid expense after choosing an account', asy
   await page.getByRole('button', { name: 'Fazer lançamento rápido' }).click();
   const dialog = page.getByRole('dialog', { name: 'Lançamento rápido' });
   await expect(dialog).toBeVisible();
+  await expect(dialog.getByLabel('Descrição do lançamento')).toHaveCSS('font-size', '16px');
   await dialog.getByLabel('Valor do lançamento').pressSequentially('2549');
   await expect(dialog.getByLabel('Valor do lançamento')).toHaveValue('25,49');
   await dialog.getByLabel('Descrição do lançamento').fill('Café na rua');
