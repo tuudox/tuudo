@@ -28,6 +28,7 @@ export function FinanceScreen() {
   const loadedSnapshot = useRef(false);
   const file = useRef<HTMLInputElement>(null);
   const ledger = useRef<HTMLElement>(null);
+  const mobileMenu = useRef<HTMLDetailsElement>(null);
   const viewLabels: Record<typeof view, string> = { summary: 'Resumo e contas', budget: 'Orçamento', reports: 'Análises', investments: 'Patrimônio', exchange: 'Câmbio', cards: 'Faturas', entries: 'Lançamentos', manage: 'Cadastros' };
   useEffect(() => {
     const client = supabase;
@@ -71,6 +72,10 @@ export function FinanceScreen() {
     date.setMonth(date.getMonth() + delta);
     changeMonth(`${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`);
   }
+  function selectView(next: typeof view) {
+    setView(next);
+    if (mobileMenu.current) mobileMenu.current.open = false;
+  }
   async function openBackup(selected?: File) {
     if (!selected) return;
     setLoading(true); setError('');
@@ -91,7 +96,7 @@ export function FinanceScreen() {
     </section>
     {data.edited && <p role="status" className="entry-notice">Alterações de teste nesta sessão. Trocar o arquivo, sair ou recarregar descarta esses ajustes.</p>}
     {error && <p role="alert" className="form-error">{error} O conjunto anterior foi mantido.</p>}
-    <nav className="finance-views" aria-label="Visões financeiras"><button aria-pressed={view === 'summary'} onClick={() => setView('summary')}>Resumo e contas</button><button aria-pressed={view === 'budget'} onClick={() => setView('budget')}>Orçamento</button><button aria-pressed={view === 'reports'} onClick={() => setView('reports')}>Análises</button><button aria-pressed={view === 'investments'} onClick={() => setView('investments')}>Patrimônio</button><button aria-pressed={view === 'exchange'} onClick={() => setView('exchange')}>Câmbio</button><button aria-pressed={view === 'cards'} onClick={() => setView('cards')}>Faturas</button><button aria-pressed={view === 'entries'} onClick={() => setView('entries')}>Lançamentos</button><button aria-pressed={view === 'manage'} onClick={() => setView('manage')}>Cadastros</button></nav><details className="finance-mobile-menu"><summary><span>Finanças</span><b>{viewLabels[view]}</b><span aria-hidden="true">⌄</span></summary><div className="finance-mobile-menu-list">{(Object.keys(viewLabels) as Array<typeof view>).map(key => <button key={key} type="button" className={view === key ? 'active' : ''} onClick={() => setView(key)}>{viewLabels[key]}</button>)}</div></details>
+    <nav className="finance-views" aria-label="Visões financeiras"><button aria-pressed={view === 'summary'} onClick={() => setView('summary')}>Resumo e contas</button><button aria-pressed={view === 'budget'} onClick={() => setView('budget')}>Orçamento</button><button aria-pressed={view === 'reports'} onClick={() => setView('reports')}>Análises</button><button aria-pressed={view === 'investments'} onClick={() => setView('investments')}>Patrimônio</button><button aria-pressed={view === 'exchange'} onClick={() => setView('exchange')}>Câmbio</button><button aria-pressed={view === 'cards'} onClick={() => setView('cards')}>Faturas</button><button aria-pressed={view === 'entries'} onClick={() => setView('entries')}>Lançamentos</button><button aria-pressed={view === 'manage'} onClick={() => setView('manage')}>Cadastros</button></nav><details ref={mobileMenu} className="finance-mobile-menu"><summary><span>Finanças</span><b>{viewLabels[view]}</b><span aria-hidden="true">⌄</span></summary><div className="finance-mobile-menu-list">{(Object.keys(viewLabels) as Array<typeof view>).map(key => <button key={key} type="button" className={view === key ? 'active' : ''} onClick={() => selectView(key)}>{viewLabels[key]}</button>)}</div></details>
     {view === 'manage' ? <AccountManagement data={data} onChange={setData}/> : view === 'budget' ? <BudgetScreen data={data} month={month} currency={currency} userId={auth.session?.user.id}/> : view === 'reports' ? <ReportsScreen data={data} month={month} currency={currency}/> : view === 'investments' ? <InvestmentsScreen data={data}/> : view === 'exchange' ? <ExchangeScreen data={data}/> : view === 'entries' ? <EntriesScreen data={data} month={month} onMonthChange={changeMonth} onChange={setData} onOpenCards={()=>setView('cards')}/> : view === 'cards' ? <CardsScreen key={data.cards.map(c => c.id).join(',')} data={data} month={month} onMonthChange={changeMonth} onChange={setData}/> : <>
     <div className="finance-period"><div><span className="eyebrow">SEU MÊS EM PERSPECTIVA</span><div className="finance-month"><button aria-label="Mês anterior" onClick={() => shift(-1)}><ChevronLeft size={20}/></button><h2 aria-live="polite">{monthName}</h2><button aria-label="Próximo mês" onClick={() => shift(1)}><ChevronRight size={20}/></button></div></div><div className="finance-global-filters"><label>Conta<select aria-label="Conta" value={account} onChange={e => setAccount(e.target.value)}><option value="todas">Todas as contas</option>{accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label><label>Moeda<select aria-label="Moeda" value={currency} onChange={e => {setCurrency(e.target.value);setAccount('todas');}}>{[...new Set(data.accounts.map(a => a.currency))].map(c => <option key={c}>{c}</option>)}</select></label></div></div>
     <section className="finance-projection" aria-label="Projeção do saldo">
