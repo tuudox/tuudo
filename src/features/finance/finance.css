@@ -187,3 +187,5 @@
 .payment-difference { padding:12px; background:var(--canvas); color:var(--mineral); border-radius:8px; }
 .finance-views { flex-wrap:wrap; }
 @media(max-width:700px) { .management-row,.invoice-payment-heading { align-items:stretch; flex-direction:column; } .management-editor { padding:18px; } .finance-views button { flex:1 1 42%; } }
+
+.management-editor { scroll-margin-top:24px; }

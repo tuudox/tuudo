@@ -38,7 +38,7 @@ test('account and card tiles open their own ledgers, reset list filters and supp
   await expect(page.locator('.finance-movement')).toHaveCount(5);
   await page.getByRole('button',{name:'Ver todas as contas',exact:true}).click();
   await expect(page.getByLabel('Conta',{exact:true})).toHaveValue('todas');
-  await page.getByRole('button',{name:'Cartões e faturas',exact:true}).click();
+  await page.getByRole('button',{name:'Faturas',exact:true}).click();
   await page.getByLabel('Buscar compras').fill('sem correspondência');
   const tile=page.getByRole('button',{name:'Ver fatura de Cartão de viagens',exact:true});
   await tile.focus();await page.keyboard.press('Enter');
@@ -52,4 +52,29 @@ test('account and card tiles open their own ledgers, reset list filters and supp
   await expect(page.getByLabel('Cartão',{exact:true})).toHaveValue('todos');
   await expect(page.locator('.finance-movement')).toHaveCount(3);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
+
+
+test('editing a registration brings its form into view and focuses the name on desktop and mobile',async({page})=>{
+  await page.addInitScript(()=>sessionStorage.setItem('tuudo.demo','true'));
+  for(const width of [390,1280]){
+    await page.setViewportSize({width,height:844});
+    await page.goto('/financas');
+    const views=page.getByRole('navigation',{name:'Visões financeiras'});
+    await expect(views.getByRole('button',{name:'Faturas',exact:true})).toBeVisible();
+    await views.getByRole('button',{name:'Cadastros',exact:true}).click();
+    const editor=page.getByRole('region',{name:'Editar cartão',exact:true});
+    const edit=page.getByRole('button',{name:'Editar cartão Cartão de viagens',exact:true});
+    await edit.click();
+    await expect(editor.getByLabel('Nome',{exact:true})).toBeFocused();
+    await expect(editor.getByRole('heading',{name:'Editar cartão',exact:true})).toBeInViewport();
+    await edit.click();
+    await expect(editor.getByLabel('Nome',{exact:true})).toBeFocused();
+    await expect(editor.getByRole('heading',{name:'Editar cartão',exact:true})).toBeInViewport();
+    await page.getByRole('button',{name:'Editar conta Reserva',exact:true}).click();
+    await expect(page.getByRole('region',{name:'Editar conta',exact:true}).getByLabel('Nome',{exact:true})).toBeFocused();
+    await page.getByRole('button',{name:'Novo cartão',exact:true}).click();
+    await expect(page.getByRole('region',{name:'Cadastrar cartão',exact:true}).getByLabel('Nome',{exact:true})).toBeFocused();
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  }
 });

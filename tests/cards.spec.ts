@@ -20,7 +20,7 @@ test('local card backup supports invoices, payment statuses, future navigation a
   await page.setViewportSize({width:390,height:844});
   await page.goto('/financas');
   await page.getByLabel('Selecionar backup financeiro').setInputFiles({name:'cartoes-teste.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(backup))});
-  await page.getByRole('button',{name:'Cartões e faturas',exact:true}).click();
+  await page.getByRole('button',{name:'Faturas',exact:true}).click();
   await expect(page.locator('.cards-invoice-summary>div>strong')).toHaveText(/150,25/);
   await expect(page.getByText('Registros mistos',{exact:true})).toBeVisible();
   await expect(page.getByText('Parcela 2 de 3',{exact:true})).toBeVisible();
@@ -36,11 +36,10 @@ test('local card backup supports invoices, payment statuses, future navigation a
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await page.getByRole('button',{name:'Resumo e contas',exact:true}).click();
   await expect(page.getByText('BACKUP LOCAL · TESTES NA SESSÃO',{exact:true})).toBeVisible();
-  await page.getByRole('button',{name:'Cartões e faturas',exact:true}).click();
+  await page.getByRole('button',{name:'Faturas',exact:true}).click();
   await expect(page.locator('.cards-invoice-summary>div>strong')).toHaveText(/100,25/);
   await page.getByRole('button',{name:'Próxima fatura',exact:true}).click();
   await expect(page.getByText('Nenhuma compra com esses filtros.',{exact:false})).toBeVisible();
   await page.reload();
   await expect(page.getByText('PRÉVIA · DADOS FICTÍCIOS',{exact:true})).toBeVisible();
 });
-

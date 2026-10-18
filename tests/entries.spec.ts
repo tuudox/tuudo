@@ -108,7 +108,7 @@ test('description suggestions fill editable categories and card purchase opens i
   await dialog.getByLabel('Parcelas',{exact:true}).fill('3');
   await dialog.getByRole('button',{name:'Salvar teste'}).click();
   await expect(dialog).toHaveCount(0);
-  await expect(page.getByRole('button',{name:'Cartões e faturas',exact:true})).toHaveAttribute('aria-pressed','true');
+  await expect(page.getByRole('button',{name:'Faturas',exact:true})).toHaveAttribute('aria-pressed','true');
   await expect(page.locator('.finance-movement').filter({hasText:'Compra teste no cartão'})).toContainText('33,34');
   await expect(page.locator('.finance-movement').filter({hasText:'Compra teste no cartão'})).toContainText('Parcela 1 de 3');
   await page.getByRole('button',{name:'Próxima fatura',exact:true}).click();

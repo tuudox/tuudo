@@ -75,3 +75,7 @@ Ao abrir um cartão, o foco e a rolagem levam ao pagamento no topo, antes das co
 As opções são Total (saldo ainda sem pagamento), Parcial (valor informado) e Quitar com ajuste do valor cobrado. Esta última registra a diferença positiva ou negativa com motivo e data separadamente das compras. Valores são calculados em centavos. Não há débito real: a despesa paga ajusta o saldo da sessão; a prevista reserva o valor na projeção e pode ser marcada como paga depois, debitando uma única vez.
 Desvincular preserva a despesa e o ajuste; não é estorno de pagamento. Estornos bancários ou desfazer pagamento requerem revisão separada. O saldo conciliado aparece no topo e a fatura quitada na sessão é identificada no cartão; a lista de compras mantém a situação original dos registros do backup.
 Validação: testes de pagamentos com diferenças para mais e menos, preservação das compras e da conta padrão, previsão seguida de confirmação sem duplicidade, exclusão protegida, cadastro e fluxo completo em celular. Captura visual local em docs/validation/pagamento-fatura-mobile.png (dados fictícios, não versionada).
+
+## Navegação dos cadastros — 18/10/2026
+As abas financeiras agora usam Cadastros e Faturas para distinguir manutenção de contas/cartões da consulta e pagamento de faturas. Ao editar conta/cartão ou abrir novo cadastro, a tela rola até o formulário e o foco vai ao campo Nome, inclusive ao clicar novamente no mesmo cadastro. Teste cobre computador e celular. Suíte completa: 26 testes aprovados; build e lint aprovados.
+

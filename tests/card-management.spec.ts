@@ -50,7 +50,7 @@ test('card row actions edit, refund and explicitly confirm deletion in the test 
   await page.addInitScript(()=>sessionStorage.setItem('tuudo.demo','true'));
   await page.setViewportSize({width:390,height:844});
   await page.goto('/financas');
-  await page.getByRole('button',{name:'Cartões e faturas',exact:true}).click();
+  await page.getByRole('button',{name:'Faturas',exact:true}).click();
   await page.getByRole('button',{name:'Editar compra Supermercado',exact:true}).click();
   const dialog=page.getByRole('dialog');
   await dialog.getByLabel('Valor por lançamento').fill('30000');

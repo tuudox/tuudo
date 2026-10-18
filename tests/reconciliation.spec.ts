@@ -27,7 +27,7 @@ test('reconcile a card, record partial payment and verify balance and mobile lay
   await page.addInitScript(()=>sessionStorage.setItem('tuudo.demo','true'));
   await page.setViewportSize({width:390,height:844});
   await page.goto('/financas');
-  await page.getByRole('button',{name:'Cartões e faturas',exact:true}).click();
+  await page.getByRole('button',{name:'Faturas',exact:true}).click();
   await page.getByRole('button',{name:'Ver fatura de Cartão do dia a dia',exact:true}).click();
   await page.getByRole('button',{name:'Pagar fatura',exact:true}).click();
   await page.getByLabel('Conta de pagamento',{exact:true}).selectOption('a');
