@@ -15,6 +15,12 @@ export type Database = {
         Update: { title?: string; done?: boolean };
         Relationships: [];
       };
+      category_budgets: {
+        Row: { id: string; user_id: string; month: string; category: string; limit_cents: number; created_at: string; updated_at: string };
+        Insert: { id?: string; user_id: string; month: string; category: string; limit_cents: number };
+        Update: { month?: string; category?: string; limit_cents?: number };
+        Relationships: [];
+      };
     };
     Views: { [_ in never]: never };
     Functions: { [_ in never]: never };

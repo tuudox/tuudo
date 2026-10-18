@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Check, Pencil, Plus, Target } from 'lucide-react';
 import { money, type FinanceData } from './finance-data';
+import { supabase } from '../../lib/supabase';
 
-type BudgetScreenProps = { data: FinanceData; month: string; currency: string };
+type BudgetScreenProps = { data: FinanceData; month: string; currency: string; userId?: string };
 type BudgetMap = Record<string, number>;
 
 const starterBudgets: BudgetMap = {
@@ -15,11 +16,28 @@ const starterBudgets: BudgetMap = {
   Casa: 80000,
 };
 
-export function BudgetScreen({ data, month, currency }: BudgetScreenProps) {
+export function BudgetScreen({ data, month, currency, userId }: BudgetScreenProps) {
   const [budgets, setBudgets] = useState<BudgetMap>(starterBudgets);
+  const [syncing, setSyncing] = useState(false);
+  const [syncError, setSyncError] = useState('');
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
   const [newCategory, setNewCategory] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    if (!userId || !supabase) return () => { active = false; };
+    setSyncing(true); setSyncError('');
+    void Promise.resolve(supabase.from('category_budgets').select('category,limit_cents').eq('user_id', userId).eq('month', `${month}-01`))
+      .then(({ data: rows, error }) => {
+        if (!active) return;
+        if (error) { setSyncError('Não foi possível carregar seus limites.'); return; }
+        const next = Object.fromEntries((rows ?? []).map(row => [row.category, Number(row.limit_cents)]));
+        setBudgets(current => ({ ...current, ...next }));
+      }).catch(() => active && setSyncError('Não foi possível carregar seus limites.'))
+      .finally(() => active && setSyncing(false));
+    return () => { active = false; };
+  }, [month, userId]);
 
   const rows = useMemo(() => {
     const categories = new Set(Object.keys(budgets));
@@ -41,6 +59,13 @@ export function BudgetScreen({ data, month, currency }: BudgetScreenProps) {
     const cents = Math.round(Number(draft.replace(',', '.')) * 100);
     if (!Number.isFinite(cents) || cents < 0) return;
     setBudgets(current => ({ ...current, [category]: cents }));
+    if (userId && supabase) {
+      setSyncing(true); setSyncError('');
+      void Promise.resolve(supabase.from('category_budgets').upsert({ user_id: userId, month: `${month}-01`, category, limit_cents: cents }, { onConflict: 'user_id,month,category' }))
+        .then(({ error }) => { if (error) setSyncError('O limite foi alterado nesta sessão, mas não foi salvo na conta.'); })
+        .catch(() => setSyncError('O limite foi alterado nesta sessão, mas não foi salvo na conta.'))
+        .finally(() => setSyncing(false));
+    }
     setEditing(null);
   }
   function addCategory() {
@@ -58,6 +83,7 @@ export function BudgetScreen({ data, month, currency }: BudgetScreenProps) {
     <div className="budget-overview"><div><span>Planejado</span><strong>{money(totalLimit, currency)}</strong></div><div><span>Comprometido</span><strong>{money(totalSpent, currency)}</strong></div><div><span>Disponível</span><strong className={totalLimit - totalSpent < 0 ? 'budget-negative' : ''}>{money(totalLimit - totalSpent, currency)}</strong></div></div>
     <div className="budget-head"><div><h3>Limites por categoria</h3><p>Cartão e conta entram juntos para você não contar o mesmo gasto duas vezes.</p></div><label className="budget-add"><input aria-label="Nova categoria" placeholder="Nova categoria" value={newCategory} onChange={e => setNewCategory(e.target.value)} onKeyDown={e => e.key === 'Enter' && addCategory()}/><button type="button" onClick={addCategory} aria-label="Adicionar categoria"><Plus size={18}/></button></label></div>
     <div className="budget-list">{rows.map(row => <article className="budget-row" key={row.category}><div className="budget-row-top"><div><h4>{row.category}</h4><span>{row.limit ? `${money(row.spent, currency)} de ${money(row.limit, currency)}` : 'Defina um limite para acompanhar'}</span></div>{editing === row.category ? <div className="budget-edit"><label><span className="sr-only">Limite de {row.category}</span><input autoFocus inputMode="decimal" value={draft} onChange={e => setDraft(e.target.value)} onKeyDown={e => e.key === 'Enter' && save(row.category)} placeholder="0,00"/></label><button type="button" onClick={() => save(row.category)} aria-label={`Salvar limite de ${row.category}`}><Check size={16}/></button></div> : <button type="button" className="budget-pencil" onClick={() => { setEditing(row.category); setDraft(row.limit ? (row.limit / 100).toFixed(2).replace('.', ',') : ''); }} aria-label={`Editar limite de ${row.category}`}><Pencil size={16}/></button>}</div><div className="budget-track" aria-label={`${row.percent}% utilizado`}><span className={row.percent >= 100 ? 'over' : row.percent >= 80 ? 'near' : ''} style={{ width: `${row.percent}%` }}/></div><div className="budget-row-bottom"><span>{row.limit === 0 ? 'Sem limite' : row.remaining < 0 ? `Acima em ${money(Math.abs(row.remaining), currency)}` : `Restam ${money(row.remaining, currency)}`}</span><b>{row.percent}%</b></div></article>)}</div>
-    <p className="budget-note"><Target size={16}/> O orçamento é uma visão de planejamento. Ele não altera lançamentos, faturas ou saldos.</p>
+    {syncError && <p className="budget-sync-error" role="alert">{syncError}</p>}
+    <p className="budget-note"><Target size={16}/> {userId ? (syncing ? 'Salvando seus limites…' : 'Seus limites ficam salvos na sua conta TUUDO.') : 'Entre para salvar seus limites; no modo demonstração eles ficam apenas nesta sessão.'} O orçamento não altera lançamentos, faturas ou saldos.</p>
   </section>;
 }
