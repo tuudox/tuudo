@@ -64,12 +64,12 @@ function validateFinance(state: Row): FinanceData {
   const accountIds = new Set(accounts.map(item => item.id));
   const movements = list(state.movements, 'lançamentos').map(item => {
     if (!accountIds.has(text(item.accountId, 200)) || !['receita', 'despesa'].includes(String(item.type)) || !['pago', 'pendente'].includes(String(item.status))) throw new Error('Há lançamentos sem vínculo ou com situação inválida.');
-    return { ...item, id: requiredText(item.id), accountId: requiredText(item.accountId), title: requiredText(item.title), category: requiredText(item.category), date: date(item.date), cents: amount(item.cents) };
+    return { ...item, id: requiredText(item.id), accountId: requiredText(item.accountId), title: requiredText(item.title), category: requiredText(item.category), date: date(item.date), cents: amount(item.cents), type:item.type as 'receita'|'despesa', status:item.status as 'pago'|'pendente' };
   });
   unique(movements);
   const transfers = list(state.transfers, 'transferências').map(item => {
     if (!accountIds.has(text(item.fromId, 200)) || !accountIds.has(text(item.toId, 200)) || item.fromId === item.toId || !['pago', 'pendente'].includes(String(item.status))) throw new Error('Há transferências sem vínculo ou com situação inválida.');
-    return { ...item, id: requiredText(item.id), fromId: requiredText(item.fromId), toId: requiredText(item.toId), title: requiredText(item.title), date: date(item.date), cents: amount(item.cents) };
+    return { ...item, id: requiredText(item.id), fromId: requiredText(item.fromId), toId: requiredText(item.toId), title: requiredText(item.title), date: date(item.date), cents: amount(item.cents), status:item.status as 'pago'|'pendente' };
   });
   unique(transfers);
   const cards = list(state.cards, 'cartões').map(item => {
@@ -99,7 +99,27 @@ function validateFinance(state: Row): FinanceData {
     return {id:requiredText(item.id),kind,date:operationDate,broker:requiredText(item.broker),accountId,ticker:requiredText(item.ticker).toLocaleUpperCase('pt-BR'),name:requiredText(item.name),assetType:requiredText(item.assetType),quantity,amountCents,feeCents,currency:item.currency,fxRateToBrl,dividendType:item.dividendType as 'dividendo'|'jcp'|'rendimento'|'outro'|undefined,notes:item.notes===undefined?undefined:text(item.notes,200),cashApplied:item.cashApplied===true};
   });
   unique(investmentOperations);
-  return { ...state, accounts, movements, transfers, cards, charges, investmentOperations, imported: typeof state.imported === 'boolean' ? state.imported : true } as unknown as FinanceData;
+  const statementImports=list(state.statementImports??[],'extratos importados').map(batch=>{
+    const accountId=requiredText(batch.accountId);if(!accountIds.has(accountId))throw new Error('Há extratos vinculados a contas ausentes.');
+    if(!Array.isArray(batch.rows)||batch.rows.length>5000)throw new Error('Há um extrato com quantidade de linhas inválida.');
+    const importedAt=dateTime(batch.importedAt);const startDate=date(batch.startDate);const endDate=date(batch.endDate);
+    const lines=batch.rows.map(value=>{
+      const line=row(value);const signedCents=amount(line.signedCents);if(signedCents===0)throw new Error('Há um lançamento de extrato com valor zero.');
+      const matchedMovementId=line.matchedMovementId===undefined?undefined:requiredText(line.matchedMovementId);
+      const matchedTransferId=line.matchedTransferId===undefined?undefined:requiredText(line.matchedTransferId);
+      if(matchedMovementId&&matchedTransferId)throw new Error('Há um item do extrato vinculado duas vezes.');
+      return {id:requiredText(line.id),date:date(line.date),description:requiredText(line.description),signedCents,matchedMovementId,matchedTransferId};
+    });
+    unique(lines);
+    return {id:requiredText(batch.id),accountId,sourceName:requiredText(batch.sourceName),fingerprint:requiredText(batch.fingerprint),importedAt,startDate,endDate,rows:lines};
+  });
+  unique(statementImports);
+  const reconciledTargets=new Set<string>();
+  for(const batch of statementImports)for(const line of batch.rows){
+    if(line.matchedMovementId){const movement=movements.find(item=>item.id===line.matchedMovementId);if(!movement||movement.accountId!==batch.accountId||movement.status!=='pago')throw new Error('Há itens de extrato vinculados a lançamentos inválidos.');const key=`movement:${movement.id}`;if(reconciledTargets.has(key))throw new Error('Um lançamento foi conciliado mais de uma vez.');reconciledTargets.add(key);}
+    if(line.matchedTransferId){const transfer=transfers.find(item=>item.id===line.matchedTransferId);if(!transfer||transfer.status!=='pago'||transfer.fromId!==batch.accountId&&transfer.toId!==batch.accountId)throw new Error('Há itens de extrato vinculados a transferências inválidas.');const key=`transfer:${transfer.id}:${batch.accountId}`;if(reconciledTargets.has(key))throw new Error('Uma transferência foi conciliada mais de uma vez na mesma conta.');reconciledTargets.add(key);}
+  }
+  return { ...state, accounts, movements, transfers, cards, charges, investmentOperations, statementImports, imported: typeof state.imported === 'boolean' ? state.imported : true } as unknown as FinanceData;
 }
 
 export function parseAppBackup(raw: string): AppBackup {
