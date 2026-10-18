@@ -23,4 +23,4 @@ Confirmação pelas capturas posteriores: o calendário padrão selecionado é �
 4. Construir orçamento por categoria usando as categorias e os orçamentos do backup, diferenciando consumo de cartão do pagamento da fatura para evitar contar a mesma despesa duas vezes.
 5. Depois da validação do núcleo financeiro, avançar para investimentos, câmbio e patrimônio, conforme a prioridade do usuário.
 
-Base anterior: cadastro de contas e cartões, conta padrão por cartão, exceção por fatura e pagamento total/parcial/com ajuste. A integração Google Agenda e a persistência financeira permanecem pendentes; não considerar essas etapas concluídas.
+Base anterior: cadastro de contas e cartões, conta padrão por cartão, exceção por fatura e pagamento total/parcial/com ajuste. Google Agenda: implementação inicial somente leitura e configuração Google preparadas em 18/10/2026; a autorização real e a conferência dos eventos pelo usuário permanecem pendentes (ver AGENDA.md). A persistência financeira permanece pendente.

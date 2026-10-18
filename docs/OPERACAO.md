@@ -31,3 +31,6 @@ Automação Backup diário TUUDO: todos os dias às 22h, America/Sao_Paulo, com 
 Build, lint e quatro testes Playwright aprovados. Login, captura, conclusão, recarga, saída e isolamento entre duas contas foram validados com contas temporárias removidas depois do teste. RLS por operação e acesso anônimo negado passaram em teste transacional. Finanças, Treinos, Agenda, Metas e Assistente ainda usam exemplos.
 
 FinZen e GymVym permanecem preservados e não compartilham recursos com este projeto.
+
+## Agenda Google — 18/10/2026
+Integração inicial somente leitura nas páginas Hoje e Agenda, por autorização Google independente do login Supabase. Projeto Google exclusivo TUUDO (tuudo-512004), sem faturamento vinculado. Configuração e limites em AGENDA.md. A autorização é temporária e os eventos ficam em memória; não foram criadas tabelas nem ampliado o escopo do backup. A autorização real pelo titular ainda precisa ser concluída após publicar.

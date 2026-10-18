@@ -3,6 +3,11 @@ on: [push, pull_request]
 jobs:
   verify:
     runs-on: ubuntu-latest
+    env:
+      # Only fictitious Google responses are used by browser tests.
+      VITE_GOOGLE_CLIENT_ID: tuudo-tests.apps.googleusercontent.com
+      VITE_SUPABASE_URL: https://iqsuankjqwpklwvlnfgy.supabase.co
+      VITE_SUPABASE_PUBLISHABLE_KEY: tuudo-tests-public-key
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

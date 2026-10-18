@@ -16,6 +16,8 @@ import "./App.css";
 const FinanceScreen = lazy(() => import("./features/finance/FinanceScreen").then(m => ({ default: m.FinanceScreen })));
 import { CaptureDialog } from "./components/CaptureDialog";
 import { PwaStatus } from "./components/PwaStatus";
+import { CalendarPanel } from "./features/calendar/CalendarPanel";
+import { useGoogleCalendar } from "./features/calendar/useGoogleCalendar";
 import { BrandMark, DayOverview } from "./components/DayOverview";
 import { AuthProvider } from "./features/auth/AuthContext";
 import { useAuth } from "./features/auth/auth-state";
@@ -30,51 +32,14 @@ const modules = [
   { path: "/metas", title: "Metas", icon: Target },
   { path: "/assistente", title: "Assistente", icon: Sparkles },
 ];
-const events = [
-  {
-    time: "09:00",
-    title: "Um tempo para planejar",
-    detail: "Organizar a semana · 30 min",
-    category: "PESSOAL",
-  },
-  {
-    time: "14:00",
-    title: "Revisão do projeto",
-    detail: "Ideias para a próxima etapa · 1 h",
-    category: "TRABALHO",
-  },
-  {
-    time: "18:30",
-    title: "Treino de força",
-    detail: "Peito, ombros e tríceps · 50 min",
-    category: "MOVIMENTO",
-  },
-];
-function Timeline() {
-  return (
-    <div className="timeline">
-      {events.map((e) => (
-        <article className="event" key={e.time}>
-          <time>{e.time}</time>
-          <i />
-          <div>
-            <span className="eyebrow">{e.category}</span>
-            <h3>{e.title}</h3>
-            <p>{e.detail}</p>
-          </div>
-        </article>
-      ))}
-    </div>
-  );
-}
 function AppContent() {
   const auth = useAuth();
+  const calendar = useGoogleCalendar(auth.session?.user.id);
   const currentPath = useLocation().pathname;
   const financePage = currentPath === "/financas";
   const moreActive = ["/mais", "/metas", "/assistente"].includes(currentPath);
-  const [today] = useState(() => new Date());
-  const dateLabel = financePage ? "Consulta financeira" : auth.session && currentPath === "/"
-    ? new Intl.DateTimeFormat("pt-BR", { dateStyle: "full", timeZone: "America/Sao_Paulo" }).format(today)
+  const dateLabel = financePage ? "Consulta financeira" : auth.session && ["/","/agenda"].includes(currentPath)
+    ? new Intl.DateTimeFormat("pt-BR", { dateStyle: "full", timeZone: "America/Sao_Paulo" }).format(new Date(calendar.date+'T12:00:00Z'))
     : "Demonstração · 17 de outubro de 2026";
   const { tasks, loading, busy, error, status, add, toggle, retry } = useTasks(
     auth.session?.user.id,
@@ -206,8 +171,8 @@ function AppContent() {
           )}
           {auth.session && !financePage && (
             <p className="account-notice">
-              Suas tarefas são salvas na sua conta. Finanças abre backups locais; agenda, metas e
-              treinos ainda exibem exemplos.
+              Suas tarefas são salvas na sua conta. Finanças abre backups locais; metas e
+              treinos ainda exibem exemplos. Conecte o Google para consultar sua agenda.
             </p>
           )}
           <div className="heading">
@@ -238,25 +203,16 @@ function AppContent() {
               </h1>
               <p>{financePage ? "Seu dinheiro, com clareza para decidir." : "Dinheiro, movimento e tempo. Tudo encontra seu lugar."}</p>
             </div>
-            <span className="badge">{financePage ? "Prévia financeira" : "Dados fictícios"}</span>
+            <span className="badge">{financePage ? "Prévia financeira" : auth.session ? "Seu espaço · módulos em prévia" : "Dados fictícios"}</span>
           </div>
           <Routes>
             <Route
               path="/"
               element={
                 <>
-                  <DayOverview pending={tasks.filter((t) => !t.done).length} />
+                  <DayOverview pending={tasks.filter((t) => !t.done).length} demo={!auth.session} calendar={calendar} />
                   <div className="dashboard">
-                    <section className="panel today-agenda">
-                      <div className="panel-heading">
-                        <h2>
-                          O ritmo de hoje
-                          <span className="section-count">3 compromissos</span>
-                        </h2>
-                        <NavLink to="/agenda">Ver agenda ↗</NavLink>
-                      </div>
-                      <Timeline />
-                    </section>
+                    <CalendarPanel calendar={calendar} demo={!auth.session} onEnter={()=>auth.setDemo(false)}/>
                     <section className="panel today-finance">
                       <div className="panel-heading">
                         <h2>Seu dinheiro</h2>
@@ -328,13 +284,7 @@ function AppContent() {
             <Route
               path="/agenda"
               element={
-                <section className="panel module">
-                  <div className="panel-heading">
-                    <h2>Sábado, 17 de outubro</h2>
-                    <CalendarDays />
-                  </div>
-                  <Timeline />
-                </section>
+                <CalendarPanel calendar={calendar} demo={!auth.session} full onEnter={()=>auth.setDemo(false)}/>
               }
             />
             <Route
@@ -468,4 +418,3 @@ export default function App() {
     </BrowserRouter>
   );
 }
-

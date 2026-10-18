@@ -1,5 +1,7 @@
 import { ArrowUpRight } from "lucide-react";
 import { NavLink } from "react-router-dom";
+import {eventTime} from '../features/calendar/google-calendar';
+import type {GoogleCalendarState} from '../features/calendar/useGoogleCalendar';
 
 export function BrandMark() {
   return (
@@ -19,9 +21,14 @@ export function BrandMark() {
   );
 }
 
-export function DayOverview({ pending }: { pending: number }) {
+export function DayOverview({ pending,demo=true,calendar }: { pending: number;demo?:boolean;calendar?:GoogleCalendarState }) {
+  const date=new Date(`${calendar?.date||'2026-10-17'}T12:00:00Z`);
+  const weekday=(date.getUTCDay()+6)%7;
+  const weekStart=new Date(date);weekStart.setUTCDate(date.getUTCDate()-weekday);
+  const next=calendar?.events.find(e=>e.allDay||Date.parse(e.end)>(calendar?.now||0));
+  const nextTime=next?eventTime(next):'';
   return (
-    <section className="day-overview" aria-label="Visão do dia demonstrativo">
+    <section className="day-overview" aria-label={demo?'Visão do dia demonstrativo':'Visão do seu dia'}>
       <NavLink to="/agenda" className="next-event">
         <div className="next-event-heading">
           <span>
@@ -29,7 +36,7 @@ export function DayOverview({ pending }: { pending: number }) {
           </span>
           <ArrowUpRight size={21} />
         </div>
-        <div className="next-event-body">
+        {demo?<div className="next-event-body">
           <time>
             14<span>:00</span>
           </time>
@@ -37,7 +44,7 @@ export function DayOverview({ pending }: { pending: number }) {
             <h2>Revisão do projeto</h2>
             <p>Ideias para a próxima etapa · 1 h</p>
           </div>
-        </div>
+        </div>:<div className="next-event-body">{next?<><time dateTime={next.start}>{nextTime}</time><div><h2>{next.title}</h2><p>{next.calendarName}</p></div></>:<div><h2 className="next-event-empty">{calendar?.loading?'Consultando sua agenda…':calendar?.connected?(calendar.error?'Sua agenda precisa de atenção':'Seu dia, com espaço livre'):'Sua agenda, junto de você'}</h2><p>{calendar?.connected?'Consulte os compromissos de hoje.':'Conecte o Google para ver seus próximos compromissos.'}</p></div>}</div>}
         <div className="next-event-footer">
           <span>Um compromisso de cada vez.</span>
           <span>Ver agenda →</span>
@@ -46,25 +53,28 @@ export function DayOverview({ pending }: { pending: number }) {
       <div className="week-overview">
         <div className="week-heading">
           <span>
-            Outubro <b>2026</b>
+            {demo?<>Outubro <b>2026</b></>:new Intl.DateTimeFormat('pt-BR',{month:'long',year:'numeric',timeZone:'UTC'}).format(date)}
           </span>
-          <span>Semana 42</span>
+          <span>{demo?'Semana 42':'Sua semana'}</span>
         </div>
         <div
           className="week-days"
-          aria-label="Semana demonstrativa de 12 a 18 de outubro"
+          aria-label={demo?'Semana demonstrativa de 12 a 18 de outubro':'Semana atual'}
         >
-          {["S", "T", "Q", "Q", "S", "S", "D"].map((day, index) => (
+          {["S", "T", "Q", "Q", "S", "S", "D"].map((day, index) => {
+            const weekDate=new Date(weekStart);weekDate.setUTCDate(weekStart.getUTCDate()+index);
+            const current=demo?index===5:index===weekday;
+            return (
             <div
               key={index}
-              className={index === 5 ? "current-day" : ""}
-              aria-current={index === 5 ? "date" : undefined}
+              className={current ? "current-day" : ""}
+              aria-current={current ? "date" : undefined}
             >
               <span>{day}</span>
-              <time dateTime={`2026-10-${12 + index}`}>{12 + index}</time>
+              <time dateTime={demo?`2026-10-${12 + index}`:weekDate.toISOString().slice(0,10)}>{demo?12+index:weekDate.getUTCDate()}</time>
               <i />
             </div>
-          ))}
+          );})}
         </div>
         <p>
           <b>{pending} pequenas ações</b> para abrir espaço no dia.
