@@ -16,3 +16,15 @@ test('mobile primary navigation always opens the selected page at the top', asyn
   await navigation.getByRole('link', { name: 'Hoje' }).click();
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
 });
+
+test('desktop sidebar exposes Mais and the Dados e backup page', async ({ page }) => {
+  await page.addInitScript(() => sessionStorage.setItem('tuudo.demo', 'true'));
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/');
+
+  const navigation = page.getByRole('navigation', { name: 'Navegação principal' });
+  await expect(navigation.getByRole('link', { name: 'Mais', exact: true })).toBeVisible();
+  await navigation.getByRole('link', { name: 'Mais', exact: true }).click();
+  await page.getByRole('link', { name: /Dados e backup/ }).click();
+  await expect(page.locator('.app-data-screen').getByRole('heading', { name: 'Dados e backup' })).toBeVisible();
+});

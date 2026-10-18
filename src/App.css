@@ -1618,7 +1618,6 @@ input:disabled {
 .finance-main .heading { margin-bottom:20px; }
 .finance-main .heading h1 { font-size:34px; line-height:1.2; }
 .finance-main .heading p { font-size:15px; margin-top:8px; }
-.sidebar .nav-more { display:none; }
 .more-destinations { display:grid; gap:16px; }
 .more-destinations>a { display:flex; align-items:center; gap:20px; background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:24px; }
 .more-destinations>a>div { flex:1; }
