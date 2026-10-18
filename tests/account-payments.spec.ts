@@ -51,7 +51,8 @@ test('mobile management sets default, payment override with adjustment settles i
   await page.addInitScript(()=>sessionStorage.setItem('tuudo.demo','true'));
   await page.setViewportSize({width:390,height:844});
   await page.goto('/financas');
-  await page.getByRole('button',{name:'Cadastros',exact:true}).click();
+  await page.getByRole('link',{name:'Mais',exact:true}).click();
+  await page.getByRole('link',{name:/Cadastros financeiros/}).click();
   await page.getByRole('button',{name:'Nova conta',exact:true}).click();
   await page.getByLabel('Nome',{exact:true}).fill('Conta sem histórico');
   await page.getByRole('button',{name:'Salvar cadastro',exact:true}).click();
@@ -60,6 +61,7 @@ test('mobile management sets default, payment override with adjustment settles i
   await expect(page.locator('.management-editor')).toBeInViewport();
   await page.getByLabel('Conta padrão da fatura',{exact:true}).selectOption('a');
   await page.getByRole('button',{name:'Salvar cadastro',exact:true}).click();
+  await page.getByRole('link',{name:'Finanças',exact:true}).click();
   await page.getByRole('button',{name:'Faturas',exact:true}).click();
   await page.getByRole('button',{name:'Ver fatura de Cartão do dia a dia',exact:true}).click();
   const pay=page.getByRole('button',{name:'Pagar fatura',exact:true});

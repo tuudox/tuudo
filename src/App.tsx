@@ -4,6 +4,7 @@ import {
   ArrowUpRight,
   CalendarDays,
   Check,
+  ClipboardCheck,
   Dumbbell,
   House,
   MoreHorizontal,
@@ -43,7 +44,8 @@ function AppContent() {
     window.scrollTo(0, 0);
   }, [location.pathname]);
   const financePage = currentPath === "/financas";
-  const moreActive = ["/mais", "/metas", "/dados"].includes(currentPath);
+  const financeView = new URLSearchParams(location.search).get("view");
+  const moreActive = ["/mais", "/metas", "/dados"].includes(currentPath) || (financePage && ["manage", "reconciliation"].includes(financeView || ""));
   const dateLabel = financePage ? "Consulta financeira" : new Intl.DateTimeFormat("pt-BR", { dateStyle: "full", timeZone: "America/Sao_Paulo" }).format(new Date());
   const { tasks, loading, busy, error, status, add, toggle, retry } = useTasks(
     auth.session?.user.id,
@@ -153,7 +155,7 @@ function AppContent() {
         <p className="tagline">Seu espaço pessoal</p>
         <nav aria-label="Navegação principal">
           {modules.filter(({ path }) => path !== "/metas").map(({ path, title, icon: Icon }) => (
-            <NavLink key={path} to={path} end={path === "/"} className={({isActive}) => `${isActive ? "active " : ""}${["/metas", "/assistente"].includes(path) ? "nav-secondary" : ""}`}>
+            <NavLink key={path} to={path} end={path === "/"} aria-current={path === "/financas" && moreActive ? false : undefined} className={({isActive}) => `${isActive && !(path === "/financas" && moreActive) ? "active " : ""}${["/metas", "/assistente"].includes(path) ? "nav-secondary" : ""}`}>
               <Icon size={21} />
               <span>{title}</span>
             </NavLink>
@@ -312,6 +314,7 @@ function AppContent() {
               <NavLink className="more-destination-secondary" to="/metas"><Target size={26}/><div><h2>Metas</h2><p>Acompanhe seus objetivos e próximos passos.</p></div><ArrowUpRight/></NavLink>
               <NavLink to="/agenda"><CalendarDays size={26}/><div><h2>Agenda e calendários</h2><p>Conecte sua agenda e escolha os calendários exibidos.</p></div><ArrowUpRight/></NavLink>
               <NavLink to="/financas?view=manage"><Wallet size={26}/><div><h2>Cadastros financeiros</h2><p>Gerencie as contas e os cartões do TUUDO.</p></div><ArrowUpRight/></NavLink>
+              <NavLink to="/financas?view=reconciliation"><ClipboardCheck size={26}/><div><h2>Conciliação financeira</h2><p>Confira os saldos das contas com seus extratos.</p></div><ArrowUpRight/></NavLink>
               <NavLink to="/dados"><Wallet size={26}/><div><h2>Dados e backup</h2><p>Baixe ou restaure todos os dados do seu espaço.</p></div><ArrowUpRight/></NavLink>
             </section>}/>
             <Route path="/dados" element={<AppDataScreen/>}/>

@@ -8,7 +8,8 @@ export type InvestmentOperation = { id:string; kind:'compra'|'venda'|'dividendo'
 export type Exchange = {id:string;date:string;fromCurrency:string;toCurrency:string;sourceCents:number;targetCents:number;rate:number;description:string};
 export type Transfer = {id:string; fromId:string; toId:string; date:string; title:string; cents:number; status:'pago'|'pendente'};
 export type InvoiceLink = {cardId:string;month:string;accountId:string;movementIds:string[];adjustments?:{id:string;cents:number;reason:string;recordedAt:string}[]};
-export type FinanceData = { accounts: Account[]; movements: Movement[]; transfers:Transfer[]; cards: Card[]; charges: CardCharge[]; imported: boolean; balanceDate: string | null; edited?:boolean; cardRecurring?:CardRecurring[]; invoiceLinks?:InvoiceLink[]; investments?:Investment[]; investmentOperations?:InvestmentOperation[]; exchanges?:Exchange[] };
+export type AccountReconciliation = {id:string;accountId:string;date:string;appBalanceCents:number;statementBalanceCents:number;note:string;recordedAt:string};
+export type FinanceData = { accounts: Account[]; movements: Movement[]; transfers:Transfer[]; cards: Card[]; charges: CardCharge[]; imported: boolean; balanceDate: string | null; edited?:boolean; cardRecurring?:CardRecurring[]; invoiceLinks?:InvoiceLink[]; investments?:Investment[]; investmentOperations?:InvestmentOperation[]; exchanges?:Exchange[]; accountReconciliations?:AccountReconciliation[] };
 type Row = Record<string, unknown>;
 const object = (v: unknown): Row => {
   if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error('Estrutura do backup inválida.');
@@ -73,13 +74,13 @@ export function parseFinanceBackup(text: string): FinanceData {
   const normalizeName = (value: string) => value.toLocaleLowerCase('pt-BR').replace(/[^a-z0-9]+/g, '');
   const investments = rows(data.investments ?? []).map(r => { const broker = label(r.corretora)||'Sem corretora'; const brokerKey = normalizeName(broker); const accountId = accounts.find(a => { const accountKey = normalizeName(a.name); return accountKey === brokerKey || accountKey.includes(brokerKey) || brokerKey.includes(accountKey); })?.id; return { id:id(r.id), ticker:label(r.ticker)||'—', name:label(r.nome)||label(r.ticker)||'Investimento', type:label(r.tipo)||'Outros', quantity:typeof r.quantidade==='number'&&Number.isFinite(r.quantidade)?r.quantidade:0, currency:r.moeda==='USD'?'USD':'BRL', broker, accountId, currentValueBrl:cents(r.valor_atual_brl ?? 0), costValueBrl:cents(r.valor_aplicado_brl ?? ((typeof r.quantidade==='number'?r.quantidade:0)*(typeof r.preco_medio==='number'?r.preco_medio:0)*(r.moeda==='USD'&&typeof r.exchange_rate==='number'?r.exchange_rate:1))), active:r.ativo!==false }; });
   const exchanges = rows(data.exchange_transactions ?? []).map(r => { const date=label(r.date); if(!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('Há datas de câmbio inválidas.'); return { id:id(r.id), date, fromCurrency:label(r.from_currency)||'BRL', toCurrency:label(r.to_currency)||'USD', sourceCents:cents(r.source_amount), targetCents:cents(r.target_amount), rate:typeof r.exchange_rate==='number'&&Number.isFinite(r.exchange_rate)?r.exchange_rate:0, description:label(r.description)||'Conversão de moeda' }; });
-  return { accounts, movements, transfers, cards, charges, imported: true, balanceDate, investments, investmentOperations:[], exchanges };
+  return { accounts, movements, transfers, cards, charges, imported: true, balanceDate, investments, investmentOperations:[], exchanges, accountReconciliations:[] };
 }
 export const emptyFinance: FinanceData = {
   imported: false,
   balanceDate: null,
   accounts: [], movements: [], transfers: [], cards: [], charges: [],
-  cardRecurring: [], invoiceLinks: [], investments: [], investmentOperations:[], exchanges: [],
+  cardRecurring: [], invoiceLinks: [], investments: [], investmentOperations:[], exchanges: [], accountReconciliations:[],
 };
 export const money = (value: number, currency = 'BRL') => new Intl.NumberFormat('pt-BR', { style: 'currency', currency }).format(value / 100);
 export function monthTotals(movements: Movement[]) {

@@ -5,7 +5,7 @@ test('mobile navigation keeps Assistant available and groups configuration route
   await page.goto('/financas');
   await expect(page.getByRole('heading',{name:'Saldo projetado no fim do mês'})).toBeVisible();
   const nav=page.getByRole('navigation',{name:'Navegação principal'});
-  await expect(nav.locator('a:visible')).toHaveCount(6);
+  await expect(nav.locator('a:visible')).toHaveCount(5);
   for (const name of ['Mês anterior','Próximo mês']) {
     const box=await page.getByRole('button',{name}).boundingBox();
     expect(box?.width).toBeGreaterThanOrEqual(44); expect(box?.height).toBeGreaterThanOrEqual(44);
@@ -21,7 +21,7 @@ test('mobile navigation keeps Assistant available and groups configuration route
   await expect(page.getByRole('heading',{name:'Reserva de tranquilidade'})).toBeVisible();
   await expect(nav.getByRole('link',{name:'Mais',exact:true})).toHaveClass(/active/);
   await expect(nav.getByRole('link',{name:'Assistente',exact:true})).toBeVisible();
-  await expect(page.locator('.more-destinations a')).toHaveCount(4);
+  await expect(page.locator('.more-destinations a')).toHaveCount(5);
   await nav.getByRole('link',{name:'Assistente',exact:true}).click();
   await expect(page.getByRole('button',{name:'Capturar uma ideia'})).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
@@ -61,9 +61,10 @@ test('editing a registration brings its form into view and focuses the name on d
   for(const width of [390,1280]){
     await page.setViewportSize({width,height:844});
     await page.goto('/financas');
+    await page.getByRole('link',{name:'Mais',exact:true}).click();
+    await page.getByRole('link',{name:/Cadastros financeiros/}).click();
     const views=page.getByRole('navigation',{name:'Visões financeiras'});
-    await expect(views.getByRole('button',{name:'Faturas',exact:true})).toBeVisible();
-    await views.getByRole('button',{name:'Cadastros',exact:true}).click();
+    await expect(views).toHaveCount(0);
     const editor=page.getByRole('region',{name:'Editar cartão',exact:true});
     const edit=page.getByRole('button',{name:'Editar cartão Cartão de viagens',exact:true});
     await edit.click();

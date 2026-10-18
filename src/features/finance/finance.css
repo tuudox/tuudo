@@ -192,6 +192,40 @@
 
 .management-editor { scroll-margin-top:24px; }
 
+.account-reconciliation { display:grid; gap:18px; min-width:0; }
+.reconciliation-hero { display:flex; align-items:center; justify-content:space-between; gap:24px; padding:24px 28px; border-radius:20px; background:linear-gradient(125deg,#103b50,#1b5a70); color:#f6f9fa; }
+.reconciliation-hero .eyebrow { color:#f2ce63; font-size:.75rem; }
+.reconciliation-hero h2 { margin:6px 0; font:500 clamp(1.4rem,3vw,2rem) Sora,sans-serif; }
+.reconciliation-hero p { margin:0; max-width:68ch; color:rgba(246,249,250,.78); line-height:1.5; }
+.reconciliation-hero svg { flex:0 0 auto; color:#f2ce63; }
+.reconciliation-form-panel,.reconciliation-history { padding:24px; }
+.reconciliation-form { display:grid; gap:16px; margin-top:18px; }
+.reconciliation-form>label,.reconciliation-form-panel .finance-section-title label { display:grid; gap:6px; }
+.reconciliation-form input,.reconciliation-form select { width:100%; min-width:0; min-height:44px; padding:10px 12px; border:1px solid var(--line); border-radius:9px; background:white; color:var(--ink); font:inherit; }
+.reconciliation-form .finance-section-title p,.reconciliation-history .finance-section-title p { margin:5px 0 0; color:var(--muted); font-size:14px; }
+.reconciliation-balances { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
+.reconciliation-balances>div,.reconciliation-balances>label { display:grid; align-content:start; gap:7px; min-width:0; padding:16px; border:1px solid var(--line); border-radius:14px; background:#f8fafb; }
+.reconciliation-balances>div>span,.reconciliation-balances>label { color:var(--muted); font-size:.82rem; }
+.reconciliation-balances strong { color:var(--ink); font:500 clamp(1.2rem,2.4vw,1.65rem) Sora,sans-serif; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.reconciliation-balances small { color:var(--muted); font-size:.75rem; line-height:1.4; }
+.reconciliation-balances .reconciliation-match { border-color:#cbded1; background:#f4faf6; }
+.reconciliation-balances .reconciliation-gap { border-color:#e6c6c1; background:#fff8f6; }
+.reconciliation-balances .reconciliation-gap strong { color:#a64943; }
+.reconciliation-note { max-width:100%; }
+.reconciliation-guidance { margin:0; color:var(--muted); font-size:.82rem; line-height:1.5; }
+.reconciliation-form>button { justify-self:start; }
+.reconciliation-history .finance-section-title { margin-bottom:12px; }
+.reconciliation-record { display:grid; grid-template-columns:28px minmax(0,1fr) auto; align-items:center; gap:12px; padding:16px 0; border-top:1px solid var(--line); }
+.reconciliation-record>div { min-width:0; }
+.reconciliation-record h4 { margin:0; font:500 1rem Sora,sans-serif; }
+.reconciliation-record p,.reconciliation-record small { display:block; margin:4px 0 0; color:var(--muted); font-size:.82rem; overflow-wrap:anywhere; }
+.reconciliation-status-good,.reconciliation-delta-good { color:#367459; }
+.reconciliation-status-open,.reconciliation-delta-open { color:#a64943; }
+.reconciliation-delta-good,.reconciliation-delta-open { text-align:right; font-variant-numeric:tabular-nums; }
+.reconciliation-empty { margin:12px 0 0; color:var(--muted); }
+@media(max-width:720px) { .reconciliation-balances { grid-template-columns:1fr; } .reconciliation-form-panel,.reconciliation-history { padding:18px; } .reconciliation-hero { padding:21px; } }
+@media(max-width:460px) { .reconciliation-record { grid-template-columns:24px minmax(0,1fr); } .reconciliation-record>strong { grid-column:2; text-align:left; } .reconciliation-form>button { width:100%; } }
+
 .budget-screen { display:grid; gap:18px; }
 .budget-hero { display:flex; justify-content:space-between; gap:24px; padding:26px 28px; border-radius:24px; background:linear-gradient(125deg,#103b50 0%,#174e69 64%,#246b7e 100%); color:#f6f9fa; overflow:hidden; position:relative; }
 .budget-hero::after { content:""; position:absolute; width:220px; height:220px; border:1px solid rgba(242,206,99,.35); border-radius:50%; right:-80px; top:-90px; box-shadow:0 0 0 18px rgba(242,206,99,.06),0 0 0 38px rgba(242,206,99,.04); }
