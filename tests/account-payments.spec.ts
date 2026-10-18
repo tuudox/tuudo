@@ -57,6 +57,7 @@ test('mobile management sets default, payment override with adjustment settles i
   await page.getByRole('button',{name:'Salvar cadastro',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Conta sem histórico',exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Editar cartão Cartão do dia a dia',exact:true}).click();
+  await expect(page.locator('.management-editor')).toBeInViewport();
   await page.getByLabel('Conta padrão da fatura',{exact:true}).selectOption('a');
   await page.getByRole('button',{name:'Salvar cadastro',exact:true}).click();
   await page.getByRole('button',{name:'Faturas',exact:true}).click();

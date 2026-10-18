@@ -11,8 +11,13 @@ export function AccountManagement({data,onChange}:{data:FinanceData;onChange:(d:
   const [openRevision,setOpenRevision]=useState(0);
   useEffect(()=>{
     if(!show)return;
-    editor.current?.scrollIntoView({block:'start'});
-    editor.current?.querySelector<HTMLInputElement>('input[name="name"]')?.focus({preventScroll:true});
+    const target=editor.current;
+    if(!target)return;
+    const frame=requestAnimationFrame(()=>{
+      target.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});
+      target.focus({preventScroll:true});
+    });
+    return()=>cancelAnimationFrame(frame);
   },[show,openRevision]);
   const [amount,setAmount]=useState('');
   const [error,setError]=useState('');
@@ -24,7 +29,7 @@ export function AccountManagement({data,onChange}:{data:FinanceData;onChange:(d:
   function change(run:()=>FinanceData,message:string){try{onChange(run());setError('');setNotice(message);setDeleting(null);}catch(err){setError(err instanceof Error?err.message:'Confira os dados.');}}
   return <div className="account-management"><div className="finance-section-title"><div><span className="eyebrow">SEU CADASTRO FINANCEIRO</span><h2>Cadastros</h2><p>Gerencie suas contas e cartões. Defina de onde saem as faturas. Você pode trocar a conta ao pagar uma fatura específica.</p></div><div className="entry-actions"><button className="capture" onClick={()=>open('account',null)}>Nova conta</button><button className="capture" onClick={()=>open('card',null)}>Novo cartão</button></div></div>
     <p className="entry-notice">Arquivar uma conta ou desativar um cartão preserva saldos e histórico. A exclusão está disponível apenas sem saldo nem vínculos.</p>
-    {show&&<section ref={editor} aria-labelledby="management-editor-title" className="panel management-editor"><form key={kind+(editing||'new')} onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);try{
+    {show&&<section ref={editor} tabIndex={-1} aria-labelledby="management-editor-title" className="panel management-editor"><form key={kind+(editing||'new')} onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);try{
       const id=editing||crypto.randomUUID();
       const next=kind==='account'?saveAccount(data,{id,name:String(f.get('name')),currency:account?.currency||String(f.get('currency')),balance:account?.balance??(amount&&amount!=='0,00'?readAmount(amount):0)}):saveCard(data,{id,name:String(f.get('name')),bank:String(f.get('bank')||''),limit:amount&&amount!=='0,00'?readAmount(amount):0,closingDay:Number(f.get('closing')),dueDay:Number(f.get('due')),active:card?.active??true,defaultAccountId:String(f.get('defaultAccount')||'')||undefined});
       onChange(next);setShow(false);setError('');setNotice('Cadastro atualizado.');
