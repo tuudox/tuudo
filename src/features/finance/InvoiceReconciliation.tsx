@@ -3,7 +3,7 @@ import {invoiceOutstanding,money,type FinanceData} from './finance-data';
 import {maskAmount,readAmount} from './entry-actions';
 import {confirmInvoicePayment,payInvoice,type InvoicePaymentInput} from './payment-actions';
 
-function PaymentDialog({data,cardId,month,onChange,onClose}:{data:FinanceData;cardId:string;month:string;onChange:(d:FinanceData)=>void;onClose:()=>void}){
+export function InvoicePaymentDialog({data,cardId,month,onChange,onClose}:{data:FinanceData;cardId:string;month:string;onChange:(d:FinanceData)=>void;onClose:()=>void}){
   const ref=useRef<HTMLDialogElement>(null);
   const card=data.cards.find(c=>c.id===cardId)!;
   const link=data.invoiceLinks?.find(l=>l.cardId===cardId&&l.month===month);
@@ -51,6 +51,6 @@ export function InvoiceReconciliation({data,cardId,month,onChange}:{data:Finance
     {linked.length>0&&<><h3>Pagamentos vinculados</h3>{linked.map(m=><div key={m.id} className="invoice-payment"><span>{m.title} · {money(m.cents)} · {m.status} · {data.accounts.find(a=>a.id===m.accountId)?.name}</span><div className="entry-actions">{m.status==='pendente'&&<button className="capture" aria-label={'Confirmar pagamento '+m.title} onClick={()=>{try{onChange(confirmInvoicePayment(data,m.id));setError('');setNotice('Pagamento confirmado. Conta debitada uma vez.');}catch(err){setError(err instanceof Error?err.message:'Confira o pagamento.');}}}>Marcar como pago</button>}<button className="capture" aria-label={'Desvincular '+m.title} onClick={()=>{save(linked.filter(x=>x.id!==m.id).map(x=>x.id));setNotice('Vínculo removido. A despesa e os ajustes foram preservados.');}}>Desvincular</button></div></div>)}</>}
     {!!link?.adjustments?.length&&<><h3>Ajustes do valor cobrado</h3>{link.adjustments.map(a=><p key={a.id}>{a.cents>0?'+':''}{money(a.cents)} · {a.reason}</p>)}</>}
     </details>{error&&<p role="alert" className="form-error">{error}</p>}<p role="status" className="entry-feedback">{notice}</p>
-    {paying&&<PaymentDialog data={data} cardId={cardId} month={month} onChange={onChange} onClose={()=>{setPaying(false);setNotice('');}}/>}
+    {paying&&<InvoicePaymentDialog data={data} cardId={cardId} month={month} onChange={onChange} onClose={()=>{setPaying(false);setNotice('');}}/>}
   </section>;
 }

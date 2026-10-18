@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import type { FinanceData } from '../src/features/finance/finance-data';
 import { analyzeMonth, shiftReportMonth } from '../src/features/finance/reports-data';
-import { buildDueAlerts, dueStatus } from '../src/features/finance/due-alerts';
+import { buildDueAlerts, confirmDueBillPayment, dueStatus } from '../src/features/finance/due-alerts';
 
 const data: FinanceData = {
   imported: true,
@@ -130,6 +130,13 @@ test('due alerts include overdue and next 14 days, skip paid/reserved values, an
   expect(dueStatus(14)).toBe('Vence em 14 dias');
 });
 
+test('confirming an account bill marks it paid and debits the account exactly once', () => {
+  const next = confirmDueBillPayment(dueData, 'today');
+  expect(next.movements.find(item => item.id === 'today')?.status).toBe('pago');
+  expect(next.accounts.find(item => item.id === 'checking')?.balance).toBe(88000);
+  expect(() => confirmDueBillPayment(next, 'today')).toThrow('Esta conta já foi atualizada');
+});
+
 test('finance screen opens the selected card invoice from a due alert', async ({ page }) => {
   const userId = '550e8400-e29b-41d4-a716-446655440030';
   await page.addInitScript(id => localStorage.setItem('tuudo.auth.v1', JSON.stringify({ access_token: 'test.test.test', token_type: 'bearer', expires_in: 3600, expires_at: 4102444800, refresh_token: 'test-refresh', user: { id, aud: 'authenticated', role: 'authenticated', email: 'test@example.com', app_metadata: { provider: 'email', providers: ['email'] }, user_metadata: {}, created_at: '2026-10-17T12:00:00.000Z' } })), userId);
@@ -155,5 +162,35 @@ test('finance screen opens the selected card invoice from a due alert', async ({
   await page.getByRole('button', { name: 'Abrir Fatura Cartão Azul' }).click();
   await expect(page.getByRole('heading', { name: 'Fatura · Cartão Azul' })).toBeVisible();
   await expect(page.getByRole('heading', { name: /Saldo em aberto/ })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('due alerts let the user confirm an account bill and pay a card invoice in place', async ({ page }) => {
+  const userId = '550e8400-e29b-41d4-a716-446655440031';
+  await page.addInitScript(id => localStorage.setItem('tuudo.auth.v1', JSON.stringify({ access_token: 'test.test.test', token_type: 'bearer', expires_in: 3600, expires_at: 4102444800, refresh_token: 'test-refresh', user: { id, aud: 'authenticated', role: 'authenticated', email: 'test@example.com', app_metadata: { provider: 'email', providers: ['email'] }, user_metadata: {}, created_at: '2026-10-17T12:00:00.000Z' } })), userId);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.clock.install({ time: new Date('2026-10-18T12:00:00-03:00') });
+  const snapshot = {
+    imported: true, balanceDate: '2026-10-17',
+    accounts: [{ id: 'checking', name: 'Conta principal', currency: 'BRL', balance: 100000 }],
+    movements: [{ id: 'rent', accountId: 'checking', title: 'Aluguel', category: 'Moradia', date: '2026-10-17', cents: 12000, type: 'despesa', status: 'pendente' }],
+    transfers: [],
+    cards: [{ id: 'card', name: 'Cartão Azul', bank: 'Banco', limit: 500000, closingDay: 10, dueDay: 20, active: true, defaultAccountId: 'checking' }],
+    charges: [{ id: 'charge', cardId: 'card', title: 'Compra', category: 'Casa', date: '2026-10-02', month: '2026-10', installment: 1, installments: 1, cents: 5000, status: 'aberta' }],
+    invoiceLinks: [], investments: [], investmentOperations: [],
+  };
+  await page.route('**/rest/v1/finance_snapshots**', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ state: snapshot, schema_version: 1, updated_at: '2026-10-17T12:00:00.000Z' }) }));
+  await page.route('**/rest/v1/category_budgets**', route => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
+  await page.goto('/financas');
+  const alerts = page.getByRole('region', { name: 'Contas e faturas a vencer' });
+  await alerts.getByRole('button', { name: 'Pagar Aluguel' }).click();
+  await expect(page.getByRole('heading', { name: 'Confirmar pagamento' })).toBeVisible();
+  await page.getByRole('button', { name: 'Confirmar como pago' }).click();
+  await expect(alerts).not.toContainText('Aluguel');
+  await alerts.getByRole('button', { name: 'Pagar Fatura Cartão Azul' }).click();
+  await expect(page.getByRole('heading', { name: 'Pagar fatura' })).toBeVisible();
+  await page.getByRole('button', { name: 'Confirmar pagamento' }).click();
+  await expect(alerts).toContainText('Tudo em dia');
+  await expect(page.getByRole('region', { name: 'Saldos das contas' })).toContainText('R$ 830,00');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

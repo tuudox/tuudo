@@ -1,4 +1,5 @@
 import { invoiceOutstanding, type FinanceData } from './finance-data';
+import { saveEntry } from './entry-actions';
 
 export type DueAlert = {
   id: string;
@@ -10,6 +11,7 @@ export type DueAlert = {
   cents: number;
   currency: string;
   accountId?: string;
+  movementId?: string;
   cardId?: string;
   cardMonth?: string;
 };
@@ -40,7 +42,7 @@ export function buildDueAlerts(data: FinanceData, today: string, currency: strin
     if (!account || account.currency !== currency || !accountIds.has(account.id)) continue;
     const daysUntilDue = daysBetween(today, movement.date);
     if (daysUntilDue > horizonDays) continue;
-    alerts.push({ id: `movement:${movement.id}`, kind: 'account', title: movement.title, detail: account.name, dueDate: movement.date, daysUntilDue, cents: movement.cents, currency: account.currency, accountId: account.id });
+    alerts.push({ id: `movement:${movement.id}`, kind: 'account', title: movement.title, detail: account.name, dueDate: movement.date, daysUntilDue, cents: movement.cents, currency: account.currency, accountId: account.id, movementId: movement.id });
   }
 
   if (currency === 'BRL') {
@@ -69,4 +71,10 @@ export function dueStatus(daysUntilDue: number) {
   if (daysUntilDue < 0) return `Vencida há ${Math.abs(daysUntilDue)} ${Math.abs(daysUntilDue) === 1 ? 'dia' : 'dias'}`;
   if (daysUntilDue === 0) return 'Vence hoje';
   return `Vence em ${daysUntilDue} ${daysUntilDue === 1 ? 'dia' : 'dias'}`;
+}
+
+export function confirmDueBillPayment(data: FinanceData, movementId: string): FinanceData {
+  const movement = data.movements.find(item => item.id === movementId);
+  if (!movement || movement.type !== 'despesa' || movement.status !== 'pendente') throw new Error('Esta conta já foi atualizada ou não está disponível.');
+  return saveEntry(data, { ...movement, type: 'despesa', toId: '', status: 'pago' });
 }
