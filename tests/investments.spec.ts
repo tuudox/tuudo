@@ -44,10 +44,19 @@ test('editing and deleting an investment operation reverses the old cash effect 
   expect(()=>removeAccount({...data,accounts:data.accounts.map(item=>item.id==='nomad'?{...item,balance:0}:item)},'nomad')).toThrow('Arquive');
 });
 
+test('legacy operations are not reversed because they did not previously adjust cash',()=>{
+  const legacy={...data,investmentOperations:[{id:'legacy-buy',kind:'compra' as const,date:'2026-10-18',broker:'NOMAD',accountId:'nomad',ticker:'AAPL',name:'Apple',assetType:'Stocks',quantity:1,amountCents:10000,feeCents:100,currency:'USD' as const,fxRateToBrl:5.5}]};
+  expect(deleteInvestmentOperation(legacy,'legacy-buy').accounts.find(item=>item.id==='nomad')?.balance).toBe(25000);
+  const edited=saveInvestmentOperation(legacy,{...legacy.investmentOperations[0],amountCents:12000});
+  expect(edited.accounts.find(item=>item.id==='nomad')?.balance).toBe(12900);
+  expect(edited.investmentOperations?.[0].cashApplied).toBe(true);
+});
+
 test('full app backup validates and preserves investment operations',()=>{
-  const backup={format:'tuudo.app.backup',version:1,exported_at:'2026-10-20T00:00:00.000Z',tables:{tasks:[],category_budgets:[],finance_snapshot:{schema_version:1,updated_at:'2026-10-20T00:00:00.000Z',state:{...data,investmentOperations:[{id:'d-1',kind:'dividendo',date:'2026-10-18',broker:'NOMAD',accountId:'nomad',ticker:'AAPL',name:'Apple',assetType:'Stocks',quantity:0,amountCents:2000,feeCents:0,currency:'USD',fxRateToBrl:5.5,dividendType:'jcp'}]}}}};
+  const backup={format:'tuudo.app.backup',version:1,exported_at:'2026-10-20T00:00:00.000Z',tables:{tasks:[],category_budgets:[],finance_snapshot:{schema_version:1,updated_at:'2026-10-20T00:00:00.000Z',state:{...data,investmentOperations:[{id:'d-1',kind:'dividendo',date:'2026-10-18',broker:'NOMAD',accountId:'nomad',ticker:'AAPL',name:'Apple',assetType:'Stocks',quantity:0,amountCents:2000,feeCents:0,currency:'USD',fxRateToBrl:5.5,dividendType:'jcp',cashApplied:true}]}}}};
   const parsed=parseAppBackup(JSON.stringify(backup));
   expect(parsed.tables.finance_snapshot?.state.investmentOperations).toHaveLength(1);
+  expect(parsed.tables.finance_snapshot?.state.investmentOperations?.[0].cashApplied).toBe(true);
   const invalid=structuredClone(backup);invalid.tables.finance_snapshot.state.investmentOperations[0].amountCents=-2000;
   expect(()=>parseAppBackup(JSON.stringify(invalid))).toThrow('valores de operações de investimento inválidos');
 });

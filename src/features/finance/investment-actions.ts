@@ -1,6 +1,6 @@
 import type { FinanceData, Investment, InvestmentOperation } from './finance-data';
 
-export type InvestmentOperationInput = Omit<InvestmentOperation, 'id'> & { id?:string };
+export type InvestmentOperationInput = Omit<InvestmentOperation, 'id'|'cashApplied'> & { id?:string; cashApplied?:boolean };
 const validDate=(value:string)=>/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(Date.parse(`${value}T12:00:00Z`))&&new Date(`${value}T12:00:00Z`).toISOString().slice(0,10)===value;
 const normalize=(value:string)=>value.trim().toLocaleUpperCase('pt-BR').replace(/[^A-Z0-9]/g,'');
 const sameAsset=(left:Pick<InvestmentOperation,'broker'|'accountId'|'ticker'>,right:Pick<InvestmentOperation,'broker'|'accountId'|'ticker'>)=>left.ticker.trim().toLocaleUpperCase('pt-BR')===right.ticker.trim().toLocaleUpperCase('pt-BR')&&(left.accountId&&right.accountId?left.accountId===right.accountId:normalize(left.broker)===normalize(right.broker));
@@ -45,7 +45,7 @@ function replay(data:FinanceData,operations:InvestmentOperation[]):Investment[]{
 export function investmentPositions(data:FinanceData){return replay(data,data.investmentOperations||[]).filter(item=>item.active&&item.quantity>0);}
 
 export function saveInvestmentOperation(data:FinanceData,input:InvestmentOperationInput):FinanceData{
-  const operation:InvestmentOperation={...input,id:input.id||crypto.randomUUID(),ticker:input.ticker.trim().toLocaleUpperCase('pt-BR'),name:input.name.trim(),broker:input.broker.trim(),assetType:input.assetType.trim(),notes:input.notes?.trim()||undefined};
+  const operation:InvestmentOperation={...input,id:input.id||crypto.randomUUID(),ticker:input.ticker.trim().toLocaleUpperCase('pt-BR'),name:input.name.trim(),broker:input.broker.trim(),assetType:input.assetType.trim(),notes:input.notes?.trim()||undefined,cashApplied:true};
   if(!validDate(operation.date))throw new Error('Informe uma data válida.');
   if(data.balanceDate&&operation.date<data.balanceDate)throw new Error(`Use uma data a partir do saldo-base (${data.balanceDate.split('-').reverse().join('/')}) para não duplicar posições do backup.`);
   if(!operation.broker||!operation.ticker)throw new Error('Informe a corretora e o ativo.');
@@ -66,14 +66,14 @@ export function saveInvestmentOperation(data:FinanceData,input:InvestmentOperati
   }
   const next=[...current.filter(item=>item.id!==operation.id),operation];
   replay(data,next);
-  return {...data,accounts:accountsAfterCashOperation(data,previous,operation),investmentOperations:next,edited:true};
+  return {...data,accounts:accountsAfterCashOperation(data,previous?.cashApplied?previous:undefined,operation),investmentOperations:next,edited:true};
 }
 
 export function deleteInvestmentOperation(data:FinanceData,id:string):FinanceData{
   const next=(data.investmentOperations||[]).filter(item=>item.id!==id);
   replay(data,next);
   const previous=(data.investmentOperations||[]).find(item=>item.id===id);
-  return {...data,accounts:accountsAfterCashOperation(data,previous,undefined),investmentOperations:next,edited:true};
+  return {...data,accounts:accountsAfterCashOperation(data,previous?.cashApplied?previous:undefined,undefined),investmentOperations:next,edited:true};
 }
 
 export function investmentOperationBrl(operation:InvestmentOperation){return brl(operation.amountCents-operation.feeCents,operation.fxRateToBrl);}

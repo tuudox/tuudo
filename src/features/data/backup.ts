@@ -96,7 +96,7 @@ function validateFinance(state: Row): FinanceData {
     if(kind==='dividendo'&&!['dividendo','jcp','rendimento','outro'].includes(String(item.dividendType)))throw new Error('Há proventos com categoria inválida.');
     const operationDate=date(item.date);
     if(state.balanceDate&&operationDate<date(state.balanceDate))throw new Error('Há operações anteriores ao saldo-base, que poderiam duplicar posições.');
-    return {id:requiredText(item.id),kind,date:operationDate,broker:requiredText(item.broker),accountId,ticker:requiredText(item.ticker).toLocaleUpperCase('pt-BR'),name:requiredText(item.name),assetType:requiredText(item.assetType),quantity,amountCents,feeCents,currency:item.currency,fxRateToBrl,dividendType:item.dividendType as 'dividendo'|'jcp'|'rendimento'|'outro'|undefined,notes:item.notes===undefined?undefined:text(item.notes,200)};
+    return {id:requiredText(item.id),kind,date:operationDate,broker:requiredText(item.broker),accountId,ticker:requiredText(item.ticker).toLocaleUpperCase('pt-BR'),name:requiredText(item.name),assetType:requiredText(item.assetType),quantity,amountCents,feeCents,currency:item.currency,fxRateToBrl,dividendType:item.dividendType as 'dividendo'|'jcp'|'rendimento'|'outro'|undefined,notes:item.notes===undefined?undefined:text(item.notes,200),cashApplied:item.cashApplied===true};
   });
   unique(investmentOperations);
   return { ...state, accounts, movements, transfers, cards, charges, investmentOperations, imported: typeof state.imported === 'boolean' ? state.imported : true } as unknown as FinanceData;
