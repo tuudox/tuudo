@@ -1,7 +1,8 @@
 import { test, expect } from '@playwright/test';
 import type { FinanceData } from '../src/features/finance/finance-data';
-import { investmentOperationBrl, investmentPositions, saveInvestmentOperation, deleteInvestmentOperation } from '../src/features/finance/investment-actions';
+import { investmentCashDelta, investmentOperationBrl, investmentPositions, saveInvestmentOperation, deleteInvestmentOperation } from '../src/features/finance/investment-actions';
 import { parseAppBackup } from '../src/features/data/backup';
+import { removeAccount } from '../src/features/finance/account-actions';
 
 const data:FinanceData={
   imported:true,balanceDate:'2026-10-17',
@@ -14,19 +15,33 @@ const data:FinanceData={
 test('investment ledger updates holdings for trades, isolates dividends and rejects overselling',()=>{
   let updated=saveInvestmentOperation(structuredClone(data),{id:'buy-1',kind:'compra',date:'2026-10-18',broker:'NOMAD',accountId:'nomad',ticker:'AAPL',name:'Apple',assetType:'Stocks',quantity:1,amountCents:10000,feeCents:100,currency:'USD',fxRateToBrl:5.5});
   expect(investmentPositions(updated).find(item=>item.ticker==='AAPL')).toMatchObject({quantity:3,currentValueBrl:165000,costValueBrl:155550});
-  expect(updated.accounts).toEqual(data.accounts);
+  expect(updated.accounts.find(item=>item.id==='nomad')?.balance).toBe(14900);
   updated=saveInvestmentOperation(updated,{id:'income-1',kind:'dividendo',date:'2026-10-19',broker:'NOMAD',accountId:'nomad',ticker:'AAPL',name:'Apple',assetType:'Stocks',quantity:0,amountCents:5000,feeCents:0,currency:'USD',fxRateToBrl:5.5,dividendType:'dividendo'});
   expect(investmentPositions(updated).find(item=>item.ticker==='AAPL')?.quantity).toBe(3);
   const dividend=updated.investmentOperations?.find(item=>item.id==='income-1');
   expect(dividend).toBeDefined();
   if(dividend)expect(investmentOperationBrl(dividend)).toBe(27500);
+  expect(updated.accounts.find(item=>item.id==='nomad')?.balance).toBe(19900);
   updated=saveInvestmentOperation(updated,{id:'sell-1',kind:'venda',date:'2026-10-20',broker:'NOMAD',accountId:'nomad',ticker:'AAPL',name:'Apple',assetType:'Stocks',quantity:1,amountCents:12000,feeCents:100,currency:'USD',fxRateToBrl:5.5});
   expect(investmentPositions(updated).find(item=>item.ticker==='AAPL')).toMatchObject({quantity:2,currentValueBrl:110000});
+  expect(updated.accounts.find(item=>item.id==='nomad')?.balance).toBe(31800);
   expect(()=>saveInvestmentOperation(updated,{kind:'venda',date:'2026-10-21',broker:'NOMAD',accountId:'nomad',ticker:'AAPL',name:'Apple',assetType:'Stocks',quantity:3,amountCents:12000,feeCents:0,currency:'USD',fxRateToBrl:5.5})).toThrow('excede a posição');
   const withoutPurchase=deleteInvestmentOperation(updated,'buy-1');
   expect(withoutPurchase.investmentOperations).toHaveLength(2);
   expect(investmentPositions(withoutPurchase).find(item=>item.ticker==='AAPL')?.quantity).toBe(1);
+  expect(withoutPurchase.accounts.find(item=>item.id==='nomad')?.balance).toBe(41900);
   expect(()=>saveInvestmentOperation(data,{kind:'compra',date:'2026-10-16',broker:'NOMAD',accountId:'nomad',ticker:'AAPL',name:'Apple',assetType:'Stocks',quantity:1,amountCents:10000,feeCents:0,currency:'USD',fxRateToBrl:5.5})).toThrow('saldo-base');
+});
+
+test('editing and deleting an investment operation reverses the old cash effect exactly once',()=>{
+  const first=saveInvestmentOperation(structuredClone(data),{id:'buy-edit',kind:'compra',date:'2026-10-18',broker:'NOMAD',accountId:'nomad',ticker:'AAPL',name:'Apple',assetType:'Stocks',quantity:1,amountCents:10000,feeCents:100,currency:'USD',fxRateToBrl:5.5});
+  expect(first.accounts.find(item=>item.id==='nomad')?.balance).toBe(14900);
+  const edited=saveInvestmentOperation(first,{id:'buy-edit',kind:'compra',date:'2026-10-18',broker:'NOMAD',accountId:'nomad',ticker:'AAPL',name:'Apple',assetType:'Stocks',quantity:1,amountCents:12000,feeCents:100,currency:'USD',fxRateToBrl:5.5});
+  expect(edited.accounts.find(item=>item.id==='nomad')?.balance).toBe(12900);
+  expect(deleteInvestmentOperation(edited,'buy-edit').accounts.find(item=>item.id==='nomad')?.balance).toBe(25000);
+  expect(investmentCashDelta({id:'sale',kind:'venda',date:'2026-10-18',broker:'RICO',accountId:'rico',ticker:'ITUB4',name:'Itaú',assetType:'Ações',quantity:1,amountCents:20000,feeCents:500,currency:'BRL',fxRateToBrl:1})).toBe(19500);
+  expect(()=>saveInvestmentOperation(structuredClone(data),{kind:'compra',date:'2026-10-18',broker:'RICO',accountId:'rico',ticker:'ITUB4',name:'Itaú',assetType:'Ações',quantity:1,amountCents:10000,feeCents:0,currency:'USD',fxRateToBrl:5.5})).toThrow('moeda da conta');
+  expect(()=>removeAccount({...data,accounts:data.accounts.map(item=>item.id==='nomad'?{...item,balance:0}:item)},'nomad')).toThrow('Arquive');
 });
 
 test('full app backup validates and preserves investment operations',()=>{
@@ -54,9 +69,10 @@ test('mobile investment screen records a dollar purchase and dividend against NO
   await dialog.getByLabel('Valor da operação').fill('50,00');
   await dialog.getByLabel('Moeda da operação').selectOption('USD');
   await dialog.getByLabel('Cotação do dólar').fill('5,50');
-  await dialog.getByLabel('Conta de investimentos').selectOption('nomad');
+  await dialog.getByLabel('Conta de caixa').selectOption('nomad');
   await dialog.getByRole('button',{name:'Salvar operação'}).click();
   await expect(page.locator('.investment-list')).toContainText('3 unidades');
+  await expect(page.locator('.investment-account-grid')).toContainText('200,00');
   await page.getByRole('button',{name:'Registrar operação'}).first().click();dialog=page.getByRole('dialog');
   await dialog.getByLabel('Tipo de operação').selectOption('dividendo');
   await dialog.getByLabel('Ativo',{exact:true}).selectOption('AAPL');
@@ -64,9 +80,10 @@ test('mobile investment screen records a dollar purchase and dividend against NO
   await dialog.getByLabel('Valor da operação').fill('20,00');
   await dialog.getByLabel('Moeda da operação').selectOption('USD');
   await dialog.getByLabel('Cotação do dólar').fill('5,50');
-  await dialog.getByLabel('Conta de investimentos').selectOption('nomad');
+  await dialog.getByLabel('Conta de caixa').selectOption('nomad');
   await dialog.getByRole('button',{name:'Salvar operação'}).click();
   await expect(page.locator('.investment-overview')).toContainText('110,00');
+  await expect(page.locator('.investment-account-grid')).toContainText('220,00');
   await expect(page.locator('.investment-operation-list')).toContainText('JCP');
   await expect(page.locator('.investment-list')).toContainText('3 unidades');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);

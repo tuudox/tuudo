@@ -9,7 +9,7 @@ export function saveAccount(data:FinanceData,input:Account):FinanceData{
 export function removeAccount(data:FinanceData,id:string):FinanceData{
   const account=data.accounts.find(a=>a.id===id);
   if(!account)throw new Error('Conta não encontrada.');
-  if(account.balance!==0||data.movements.some(m=>m.accountId===id)||data.transfers.some(t=>t.fromId===id||t.toId===id)||data.cards.some(c=>c.defaultAccountId===id)||data.invoiceLinks?.some(l=>l.accountId===id))throw new Error('Esta conta tem saldo, histórico ou vínculos. Arquive para preservá-los.');
+  if(account.balance!==0||data.movements.some(m=>m.accountId===id)||data.transfers.some(t=>t.fromId===id||t.toId===id)||data.cards.some(c=>c.defaultAccountId===id)||data.invoiceLinks?.some(l=>l.accountId===id)||data.investments?.some(item=>item.accountId===id)||data.investmentOperations?.some(item=>item.accountId===id))throw new Error('Esta conta tem saldo, histórico ou vínculos. Arquive para preservá-los.');
   return {...data,edited:true,accounts:data.accounts.filter(a=>a.id!==id)};
 }
 export function saveCard(data:FinanceData,input:Card):FinanceData{

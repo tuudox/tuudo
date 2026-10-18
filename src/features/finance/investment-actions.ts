@@ -5,6 +5,22 @@ const validDate=(value:string)=>/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFini
 const normalize=(value:string)=>value.trim().toLocaleUpperCase('pt-BR').replace(/[^A-Z0-9]/g,'');
 const sameAsset=(left:Pick<InvestmentOperation,'broker'|'accountId'|'ticker'>,right:Pick<InvestmentOperation,'broker'|'accountId'|'ticker'>)=>left.ticker.trim().toLocaleUpperCase('pt-BR')===right.ticker.trim().toLocaleUpperCase('pt-BR')&&(left.accountId&&right.accountId?left.accountId===right.accountId:normalize(left.broker)===normalize(right.broker));
 const brl=(amount:number,rate:number)=>Math.round(amount*rate);
+export function investmentCashDelta(operation:InvestmentOperation){
+  return operation.kind==='compra'?-(operation.amountCents+operation.feeCents):operation.amountCents-operation.feeCents;
+}
+function accountsAfterCashOperation(data:FinanceData,previous:InvestmentOperation|undefined,next:InvestmentOperation|undefined){
+  const deltas=new Map<string,number>();
+  const add=(accountId:string,value:number)=>deltas.set(accountId,(deltas.get(accountId)||0)+value);
+  if(previous?.accountId)add(previous.accountId,-investmentCashDelta(previous));
+  if(next?.accountId)add(next.accountId,investmentCashDelta(next));
+  return data.accounts.map(account=>{
+    const delta=deltas.get(account.id)||0;
+    if(!delta)return account;
+    const balance=account.balance+delta;
+    if(!Number.isSafeInteger(balance))throw new Error('O saldo da conta excede o limite suportado.');
+    return {...account,balance};
+  });
+}
 
 function replay(data:FinanceData,operations:InvestmentOperation[]):Investment[]{
   const positions=(data.investments||[]).map(item=>({...item}));
@@ -39,17 +55,25 @@ export function saveInvestmentOperation(data:FinanceData,input:InvestmentOperati
   if(!Number.isSafeInteger(brl(operation.amountCents,operation.fxRateToBrl))||!Number.isSafeInteger(brl(operation.feeCents,operation.fxRateToBrl)))throw new Error('O valor convertido ultrapassa o limite permitido.');
   if(operation.kind!=='dividendo'&&(!Number.isFinite(operation.quantity)||operation.quantity<=0||Number(operation.quantity.toFixed(8))!==operation.quantity))throw new Error('Informe uma quantidade válida com até oito casas decimais.');
   if(operation.kind==='dividendo'&&!operation.dividendType)throw new Error('Escolha o tipo de rendimento.');
-  if(operation.accountId&&!data.accounts.some(account=>account.id===operation.accountId))throw new Error('A conta de investimentos selecionada não existe.');
   const current=data.investmentOperations||[];
+  const previous=current.find(item=>item.id===operation.id);
+  const hasLinkedInvestmentAccount=data.accounts.some(account=>/nomad|rico/i.test(account.name)||data.investments?.some(item=>item.accountId===account.id)||current.some(item=>item.accountId===account.id));
+  if(hasLinkedInvestmentAccount&&!operation.accountId)throw new Error('Escolha a conta que será movimentada por esta operação.');
+  if(operation.accountId){
+    const account=data.accounts.find(item=>item.id===operation.accountId);
+    if(!account)throw new Error('A conta de investimentos selecionada não existe.');
+    if(account.currency!==operation.currency)throw new Error(`A moeda da conta ${account.name} (${account.currency}) precisa ser igual à moeda da operação (${operation.currency}).`);
+  }
   const next=[...current.filter(item=>item.id!==operation.id),operation];
   replay(data,next);
-  return {...data,investmentOperations:next};
+  return {...data,accounts:accountsAfterCashOperation(data,previous,operation),investmentOperations:next,edited:true};
 }
 
 export function deleteInvestmentOperation(data:FinanceData,id:string):FinanceData{
   const next=(data.investmentOperations||[]).filter(item=>item.id!==id);
   replay(data,next);
-  return {...data,investmentOperations:next};
+  const previous=(data.investmentOperations||[]).find(item=>item.id===id);
+  return {...data,accounts:accountsAfterCashOperation(data,previous,undefined),investmentOperations:next,edited:true};
 }
 
 export function investmentOperationBrl(operation:InvestmentOperation){return brl(operation.amountCents-operation.feeCents,operation.fxRateToBrl);}

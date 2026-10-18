@@ -111,7 +111,7 @@ export function ReportsScreen({ data, month: initialMonth, currency: initialCurr
       {currency === 'BRL' && (current.investmentBuys || current.investmentSales || current.dividends) ? <section className="panel report-panel report-investment-panel" aria-labelledby="report-investment-title">
         <div className="finance-section-title"><div><h3 id="report-investment-title">Movimentos de investimentos</h3><p>Operações registradas no período · valores convertidos para reais</p></div></div>
         <dl><div><dt>Compras de ativos</dt><dd>{money(current.investmentBuys)}</dd></div><div><dt>Vendas de ativos</dt><dd>{money(current.investmentSales)}</dd></div><div><dt>Dividendos e rendimentos</dt><dd>{money(current.dividends)}</dd></div></dl>
-        <small>Compras e vendas ficam separadas das despesas de consumo; proventos aparecem nas entradas analisadas, mas não são lançados automaticamente em uma conta.</small>
+        <small>Compras e vendas ficam separadas das despesas de consumo. Proventos entram nas receitas da análise e creditam a conta de caixa escolhida.</small>
       </section> : null}
     </div>
 
