@@ -68,3 +68,17 @@ test('denied consent leaves events hidden and offers another attempt',async({pag
   await expect(page.getByRole('button',{name:'Conectar Google Agenda',exact:true})).toBeEnabled();
   await expect(page.getByRole('heading',{name:'Compromisso de teste',exact:true})).toHaveCount(0);
 });
+
+test('calendar restores a valid token after reload without requesting Google authorization',async({page})=>{
+  await setup(page);
+  await page.goto('/agenda');
+  await page.getByRole('button',{name:'Conectar Google Agenda',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'Compromisso de teste',exact:true})).toBeVisible();
+  await page.route('https://accounts.google.com/gsi/client',route=>route.fulfill({contentType:'text/javascript',body:'window.google={accounts:{oauth2:{initTokenClient:()=>{throw new Error("Unexpected authorization after reload")}}}};'}));
+  await page.reload();
+  await expect(page.getByRole('heading',{name:'Compromisso de teste',exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Conectar Google Agenda',exact:true})).toHaveCount(0);
+  await page.getByRole('button',{name:'Desconectar desta sessão',exact:true}).click();
+  await page.reload();
+  await expect(page.getByRole('button',{name:'Conectar Google Agenda',exact:true})).toBeVisible();
+});
