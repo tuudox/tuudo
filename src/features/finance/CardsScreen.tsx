@@ -4,10 +4,10 @@ import { invoiceTotals, invoiceOutstanding, money, type CardCharge, type Finance
 
 import {CardOperationDialog,type CardOperation} from './CardOperationDialog';
 import {InvoiceReconciliation} from './InvoiceReconciliation';
-export function CardsScreen({data, month, onMonthChange,onChange}: {data: FinanceData; month: string; onMonthChange: (month: string) => void;onChange:(d:FinanceData)=>void}) {
+export function CardsScreen({data, month, onMonthChange,onChange,initialCardId=''}: {data: FinanceData; month: string; onMonthChange: (month: string) => void;onChange:(d:FinanceData)=>void;initialCardId?:string}) {
   const [operation,setOperation]=useState<{charge:CardCharge;kind:CardOperation}|null>(null);
   const payment=useRef<HTMLDivElement>(null);
-  const [cardId, setCardId] = useState('todos');
+  const [cardId, setCardId] = useState(initialCardId || 'todos');
   useEffect(()=>{if(cardId!=='todos'){payment.current?.focus();payment.current?.scrollIntoView({block:'start'});}},[cardId]);
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('todos');

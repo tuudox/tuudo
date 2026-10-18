@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import type { FinanceData } from '../src/features/finance/finance-data';
 import { analyzeMonth, shiftReportMonth } from '../src/features/finance/reports-data';
+import { buildDueAlerts, dueStatus } from '../src/features/finance/due-alerts';
 
 const data: FinanceData = {
   imported: true,
@@ -88,4 +89,67 @@ test('finance summary shows NOMAD and RICO investment cash in each account curre
   await expect(page.getByRole('heading', { name: 'Saldo projetado no fim do mês' }).locator('..')).toContainText('R$ 2.500,00');
   await expect(page.getByLabel('Conta', { exact: true }).locator('option', { hasText: 'NOMAD' })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Saldo projetado no fim do mês' })).toBeVisible();
+});
+
+const dueData: FinanceData = {
+  imported: true,
+  balanceDate: '2026-10-01',
+  accounts: [
+    { id: 'checking', name: 'Conta principal', currency: 'BRL', balance: 100000 },
+    { id: 'dollar', name: 'Conta em dólar', currency: 'USD', balance: 10000 },
+  ],
+  movements: [
+    { id: 'overdue', accountId: 'checking', title: 'Aluguel', category: 'Moradia', date: '2026-10-17', cents: 120000, type: 'despesa', status: 'pendente' },
+    { id: 'today', accountId: 'checking', title: 'Internet', category: 'Casa', date: '2026-10-18', cents: 12000, type: 'despesa', status: 'pendente' },
+    { id: 'within-horizon', accountId: 'checking', title: 'Energia', category: 'Casa', date: '2026-11-01', cents: 18000, type: 'despesa', status: 'pendente' },
+    { id: 'outside-horizon', accountId: 'checking', title: 'Seguro', category: 'Casa', date: '2026-11-02', cents: 20000, type: 'despesa', status: 'pendente' },
+    { id: 'already-paid', accountId: 'checking', title: 'Pago', category: 'Casa', date: '2026-10-18', cents: 5000, type: 'despesa', status: 'pago' },
+    { id: 'reserved-payment', accountId: 'checking', title: 'Pagamento da fatura', category: 'Fatura', date: '2026-10-18', cents: 4000, type: 'despesa', status: 'pendente' },
+  ],
+  transfers: [],
+  cards: [{ id: 'card', name: 'Cartão Azul', bank: 'Banco', limit: 500000, closingDay: 10, dueDay: 9, active: true, defaultAccountId: 'checking' }],
+  charges: [
+    { id: 'open-charge', cardId: 'card', title: 'Compra parcelada', category: 'Casa', date: '2026-10-02', month: '2026-10', installment: 1, installments: 1, cents: 10000, status: 'aberta' },
+    { id: 'paid-charge', cardId: 'card', title: 'Compra já paga', category: 'Casa', date: '2026-10-02', month: '2026-09', installment: 1, installments: 1, cents: 30000, status: 'paga' },
+  ],
+  invoiceLinks: [{ cardId: 'card', month: '2026-10', accountId: 'checking', movementIds: ['reserved-payment'] }],
+  investments: [], investmentOperations: [],
+};
+
+test('due alerts include overdue and next 14 days, skip paid/reserved values, and avoid counting a card payment twice', () => {
+  const alerts = buildDueAlerts(dueData, '2026-10-18', 'BRL', new Set(['checking']));
+  expect(alerts.map(alert => [alert.title, alert.daysUntilDue, alert.cents])).toEqual([
+    ['Fatura Cartão Azul', -9, 6000],
+    ['Aluguel', -1, 120000],
+    ['Internet', 0, 12000],
+    ['Energia', 14, 18000],
+  ]);
+  expect(buildDueAlerts(dueData, '2026-10-18', 'USD', new Set(['dollar']))).toEqual([]);
+  expect(dueStatus(-1)).toBe('Vencida há 1 dia');
+  expect(dueStatus(0)).toBe('Vence hoje');
+  expect(dueStatus(14)).toBe('Vence em 14 dias');
+});
+
+test('finance screen opens the selected card invoice from a due alert', async ({ page }) => {
+  const userId = '550e8400-e29b-41d4-a716-446655440030';
+  await page.addInitScript(id => localStorage.setItem('tuudo.auth.v1', JSON.stringify({ access_token: 'test.test.test', token_type: 'bearer', expires_in: 3600, expires_at: 4102444800, refresh_token: 'test-refresh', user: { id, aud: 'authenticated', role: 'authenticated', email: 'test@example.com', app_metadata: { provider: 'email', providers: ['email'] }, user_metadata: {}, created_at: '2026-10-17T12:00:00.000Z' } })), userId);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.clock.install({ time: new Date('2026-10-18T12:00:00-03:00') });
+  const snapshot = {
+    imported: true, balanceDate: '2026-10-17',
+    accounts: [{ id: 'checking', name: 'Conta principal', currency: 'BRL', balance: 100000 }],
+    movements: [{ id: 'rent', accountId: 'checking', title: 'Aluguel', category: 'Moradia', date: '2026-10-17', cents: 120000, type: 'despesa', status: 'pendente' }],
+    transfers: [],
+    cards: [{ id: 'card', name: 'Cartão Azul', bank: 'Banco', limit: 500000, closingDay: 10, dueDay: 20, active: true, defaultAccountId: 'checking' }],
+    charges: [{ id: 'charge', cardId: 'card', title: 'Compra', category: 'Casa', date: '2026-10-02', month: '2026-10', installment: 1, installments: 1, cents: 10000, status: 'aberta' }],
+    invoiceLinks: [], investments: [], investmentOperations: [],
+  };
+  await page.route('**/rest/v1/finance_snapshots**', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ state: snapshot, schema_version: 1, updated_at: '2026-10-17T12:00:00.000Z' }) }));
+  await page.route('**/rest/v1/category_budgets**', route => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
+  await page.goto('/financas');
+  await expect(page.getByRole('region', { name: 'Contas e faturas a vencer' })).toContainText('Aluguel');
+  await page.getByRole('button', { name: 'Abrir Fatura Cartão Azul' }).click();
+  await expect(page.getByRole('heading', { name: 'Fatura · Cartão Azul' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Saldo em aberto/ })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
