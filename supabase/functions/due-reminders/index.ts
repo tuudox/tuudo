@@ -95,7 +95,7 @@ Deno.serve(async (request: Request) => {
   try {
     const { data: authorized, error: authError } = await admin.rpc("verify_push_cron_token", { candidate: token });
     if (authError || authorized !== true) return new Response("Unauthorized", { status: 401 });
-    if (!vapidPrivateKey) return new Response("Push delivery is not configured", { status: 503 });
+    if (!vapidPrivateKey) return Response.json({ processed: false, reason: "push_not_configured" });
     webpush.setVapidDetails("https://tuudo-tuudox.vercel.app", publicKey, vapidPrivateKey);
 
     const today = dateInSaoPaulo();

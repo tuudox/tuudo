@@ -60,10 +60,11 @@ function PushReminderControl({ userId }: { userId?: string }) {
         return;
       }
 
-      const permission = Notification.permission === 'default' ? await Notification.requestPermission() : Notification.permission;
+      const permissionRequest = Notification.permission === 'default' ? Notification.requestPermission() : Promise.resolve(Notification.permission);
+      const keyRequest = supabase.functions.invoke('push-subscriptions', { body: { action: 'public-key' } });
+      const [permission, { data: keyData, error: keyError }] = await Promise.all([permissionRequest, keyRequest]);
       if (permission !== 'granted') throw new Error(permission === 'denied' ? 'As notificações estão bloqueadas nas permissões deste navegador.' : 'A permissão para notificações não foi concedida.');
-      const { data: keyData, error: keyError } = await supabase.functions.invoke('push-subscriptions', { body: { action: 'public-key' } });
-      if (keyError || typeof keyData?.publicKey !== 'string') throw keyError || new Error('Não foi possível preparar as notificações.');
+      if (keyError || typeof keyData?.publicKey !== 'string') throw new Error('As notificações do servidor ainda estão sendo configuradas. Tente novamente mais tarde.');
       const subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: decodeApplicationKey(keyData.publicKey) });
       const { error: saveError } = await supabase.functions.invoke('push-subscriptions', { body: { action: 'subscribe', subscription: subscription.toJSON() } });
       if (saveError) {

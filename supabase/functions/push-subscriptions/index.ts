@@ -2,6 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
 const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+const vapidPrivateKey = Deno.env.get("VAPID_PRIVATE_KEY") ?? "";
 const publicKey = "BNMNI3XGZQbj2GMDSBkv3x4wcPRcnaifMh2cEVYAygaXh-yB5LTo_2tp0acTIekThpIvz_pBvAUl72oQNMD-KOA";
 const admin = supabaseUrl && serviceRoleKey
   ? createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } })
@@ -65,7 +66,10 @@ Deno.serve(async (request: Request) => {
     if (raw.length > 16_384) return response({ error: "request_too_large" }, 413, origin);
     const body = JSON.parse(raw) as { action?: string; endpoint?: string; subscription?: Record<string, unknown> };
 
-    if (body.action === "public-key") return response({ publicKey }, 200, origin);
+    if (body.action === "public-key") {
+      if (!vapidPrivateKey) return response({ error: "push_not_configured" }, 503, origin);
+      return response({ publicKey }, 200, origin);
+    }
     if (body.action === "unsubscribe") {
       if (!allowedPushEndpoint(body.endpoint)) return response({ error: "invalid_subscription" }, 400, origin);
       const { error } = await admin.from("web_push_subscriptions").delete().eq("user_id", user.id).eq("endpoint", body.endpoint);
