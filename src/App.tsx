@@ -24,6 +24,7 @@ import { useAuth } from "./features/auth/auth-state";
 import { AuthScreen } from "./features/auth/AuthScreen";
 import { useTasks } from "./features/tasks/useTasks";
 import { supabase } from "./lib/supabase";
+import { money } from "./features/finance/finance-data";
 const modules = [
   { path: "/", title: "Hoje", icon: House },
   { path: "/financas", title: "Finanças", icon: Wallet },
@@ -48,6 +49,8 @@ function AppContent() {
   const [training, setTraining] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [accountError, setAccountError] = useState("");
+  const [financeBalance, setFinanceBalance] = useState<number | null>(null);
+  const [financeBalanceLoading, setFinanceBalanceLoading] = useState(false);
   const [pullDistance, setPullDistance] = useState(0);
   const pullRef = useRef(0);
   useEffect(() => {
@@ -59,6 +62,29 @@ function AppContent() {
     window.addEventListener('touchstart', onStart, { passive: true }); window.addEventListener('touchmove', onMove, { passive: false }); window.addEventListener('touchend', onEnd, { passive: true });
     return () => { window.removeEventListener('touchstart', onStart); window.removeEventListener('touchmove', onMove); window.removeEventListener('touchend', onEnd); };
   }, []);
+  useEffect(() => {
+    const userId = auth.session?.user.id;
+    if (!userId || !supabase) {
+      setFinanceBalance(null);
+      setFinanceBalanceLoading(false);
+      return;
+    }
+    let active = true;
+    setFinanceBalanceLoading(true);
+    void Promise.resolve(supabase.from("finance_snapshots").select("state").eq("user_id", userId).maybeSingle())
+      .then(({ data, error }) => {
+        if (!active) return;
+        const snapshot = data?.state as { accounts?: Array<{ currency?: string; balance?: number }> } | null;
+        if (error || !snapshot || !Array.isArray(snapshot.accounts)) {
+          setFinanceBalance(null);
+          return;
+        }
+        setFinanceBalance(snapshot.accounts.reduce((sum, account) => sum + (account.currency === "BRL" && typeof account.balance === "number" && Number.isFinite(account.balance) ? account.balance : 0), 0));
+      })
+      .catch(() => { if (active) setFinanceBalance(null); })
+      .finally(() => { if (active) setFinanceBalanceLoading(false); });
+    return () => { active = false; };
+  }, [auth.session?.user.id]);
   async function leave() {
     if (!auth.session) {
       auth.setDemo(false);
@@ -231,20 +257,13 @@ function AppContent() {
                         <Wallet size={21} />
                       </div>
                       <p>Saldo disponível</p>
-                      <strong className="amount">
-                        <span>R$</span> 8.420<span>,50</span>
-                      </strong>
+                      {financeBalanceLoading ? <p className="amount-unavailable" role="status">Consultando seu backup…</p> : financeBalance === null ? <p className="amount-unavailable">Abra um backup financeiro em Finanças para ver os saldos cadastrados.</p> : <strong className="amount">{money(financeBalance)}</strong>}
                       <div className="budget">
-                        <span>Orçamento do mês</span>
-                        <b>48% utilizado</b>
+                        <span>Base do saldo</span>
+                        <b>{financeBalance === null ? "Sem backup" : "Backup financeiro"}</b>
                       </div>
-                      <progress
-                        value="48"
-                        max="100"
-                        aria-label="Orçamento utilizado"
-                      />
                       <p className="budget-note">
-                        Há espaço para manter seus planos.
+                        Valores informados no backup; não são atualizados automaticamente pelo banco.
                       </p>
                       <NavLink className="text-link" to="/financas">
                         Cuidar das finanças ↗
