@@ -80,3 +80,4 @@ progress::-webkit-progress-value {
     transition: none !important;
   }
 }
+html { overscroll-behavior-y: contain; }

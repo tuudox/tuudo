@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { BrowserRouter, NavLink, Route, Routes, useLocation } from "react-router-dom";
 import {
   ArrowUpRight,
@@ -48,6 +48,17 @@ function AppContent() {
   const [training, setTraining] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [accountError, setAccountError] = useState("");
+  const [pullDistance, setPullDistance] = useState(0);
+  const pullRef = useRef(0);
+  useEffect(() => {
+    let startY = 0;
+    let pulling = false;
+    const onStart = (event: TouchEvent) => { if (window.scrollY <= 0) { startY = event.touches[0]?.clientY || 0; pulling = true; } };
+    const onMove = (event: TouchEvent) => { if (!pulling) return; const distance = Math.max(0, Math.min(96, (event.touches[0]?.clientY || 0) - startY)); if (distance > 0) { event.preventDefault(); pullRef.current = distance; setPullDistance(distance); } };
+    const onEnd = () => { if (pulling && pullRef.current >= 64) window.location.reload(); pulling = false; pullRef.current = 0; setPullDistance(0); };
+    window.addEventListener('touchstart', onStart, { passive: true }); window.addEventListener('touchmove', onMove, { passive: false }); window.addEventListener('touchend', onEnd, { passive: true });
+    return () => { window.removeEventListener('touchstart', onStart); window.removeEventListener('touchmove', onMove); window.removeEventListener('touchend', onEnd); };
+  }, []);
   async function leave() {
     if (!auth.session) {
       auth.setDemo(false);
@@ -102,6 +113,7 @@ function AppContent() {
   );
   return (
     <>
+      {pullDistance > 0 && <div className="pull-refresh" role="status">{pullDistance >= 64 ? "Solte para atualizar" : "Puxe para atualizar"}</div>}
       <a className="skip" href="#main">
         Pular para conteúdo
       </a>

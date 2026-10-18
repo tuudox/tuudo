@@ -1635,3 +1635,4 @@ input:disabled {
   .finance-main .heading .badge { display:none; }
   .pwa-notice.offline-confirmation { margin:0 16px calc(90px + env(safe-area-inset-bottom)); font-size:13px; }
 }
+.pull-refresh { position:fixed; top:10px; left:50%; transform:translateX(-50%); z-index:40; padding:8px 14px; border-radius:999px; background:var(--deep,#103b50); color:#fff; font-size:12px; box-shadow:0 5px 12px rgba(16,59,80,.2); }
