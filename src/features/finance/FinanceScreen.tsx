@@ -14,14 +14,21 @@ import { ReportsScreen } from './ReportsScreen';
 import { InvestmentsScreen } from './InvestmentsScreen';
 import { ExchangeScreen } from './ExchangeScreen';
 import { AccountReconciliation } from './AccountReconciliation';
+import { QuickEntryDialog } from './QuickEntryDialog';
 
 export function FinanceScreen() {
   const auth = useAuth();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const initialView = searchParams.get('view');
+  const [quickOpen, setQuickOpen] = useState(initialView === 'quick');
   const [view, setView] = useState<'summary' | 'budget' | 'reports' | 'investments' | 'exchange' | 'cards' | 'entries' | 'manage' | 'reconciliation'>(
-    initialView === 'manage' ? 'manage' : initialView === 'reconciliation' ? 'reconciliation' : 'summary',
+    initialView === 'manage' ? 'manage' : initialView === 'reconciliation' ? 'reconciliation' : initialView === 'quick' || initialView === 'entries' ? 'entries' : 'summary',
   );
+  useEffect(() => {
+    const openQuickEntry = () => { setView('entries'); setQuickOpen(true); };
+    window.addEventListener('tuudo:open-quick-entry', openQuickEntry);
+    return () => window.removeEventListener('tuudo:open-quick-entry', openQuickEntry);
+  }, []);
   const [data, setData] = useState<FinanceData>(emptyFinance);
   const [month, setMonth] = useState('2026-10');
   const [currency, setCurrency] = useState('BRL');
@@ -87,6 +94,10 @@ export function FinanceScreen() {
     setView(next);
     if (mobileMenu.current) mobileMenu.current.open = false;
   }
+  function closeQuickEntry() {
+    setQuickOpen(false);
+    setSearchParams({ view: 'entries' }, { replace: true });
+  }
   return <div className="finance-screen" aria-busy={financeSync === 'loading' || financeSync === 'saving'}>
     {!configurationView && <><nav className="finance-views" aria-label="Visões financeiras">{everydayViews.map(key => <button key={key} aria-pressed={view === key} onClick={() => setView(key)}>{viewLabels[key]}</button>)}</nav><details ref={mobileMenu} className="finance-mobile-menu"><summary><span>Finanças</span><b>{viewLabels[view]}</b><span aria-hidden="true">⌄</span></summary><div className="finance-mobile-menu-list">{everydayViews.map(key => <button key={key} type="button" className={view === key ? 'active' : ''} onClick={() => selectView(key)}>{viewLabels[key]}</button>)}</div></details></>}
     {view === 'reconciliation' ? <AccountReconciliation data={data} onChange={setData}/> : view === 'manage' ? <AccountManagement data={data} onChange={setData}/> : view === 'budget' ? <BudgetScreen data={data} month={month} currency={currency} userId={auth.session?.user.id}/> : view === 'reports' ? <ReportsScreen data={data} month={month} currency={currency} userId={auth.session?.user.id}/> : view === 'investments' ? <InvestmentsScreen data={data} onChange={setData}/> : view === 'exchange' ? <ExchangeScreen data={data}/> : view === 'entries' ? <EntriesScreen data={data} month={month} onMonthChange={changeMonth} onChange={setData} onOpenCards={()=>setView('cards')}/> : view === 'cards' ? <CardsScreen key={data.cards.map(c => c.id).join(',')} data={data} month={month} onMonthChange={changeMonth} onChange={setData}/> : <>
@@ -107,5 +118,6 @@ export function FinanceScreen() {
     {!filtered.length && <p className="finance-empty">Nenhuma movimentação com esses filtros. Escolha outro mês, conta ou termo de busca.</p>}{filtered.length > 100 && <p>Mostrando as primeiras 100 movimentações. Refine a busca para encontrar as demais.</p>}
     </section>
     </>}
+    {quickOpen && <QuickEntryDialog data={data} onChange={setData} onClose={closeQuickEntry} onManageAccounts={() => { setQuickOpen(false); setView('manage'); setSearchParams({ view: 'manage' }); }}/>}
   </div>;
 }

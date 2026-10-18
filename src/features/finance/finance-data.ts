@@ -82,7 +82,12 @@ export const emptyFinance: FinanceData = {
   accounts: [], movements: [], transfers: [], cards: [], charges: [],
   cardRecurring: [], invoiceLinks: [], investments: [], investmentOperations:[], exchanges: [], accountReconciliations:[],
 };
-export const money = (value: number, currency = 'BRL') => new Intl.NumberFormat('pt-BR', { style: 'currency', currency }).format(value / 100);
+import { areValuesHidden } from '../../preferences/ui-preferences';
+
+export const money = (value: number, currency = 'BRL') => {
+  if (areValuesHidden()) return '••••••';
+  return new Intl.NumberFormat('pt-BR', { style: 'currency', currency }).format(value / 100);
+};
 export function monthTotals(movements: Movement[]) {
   const sum = (type: Movement['type'], status: Movement['status']) => movements.filter(m => m.type === type && m.status === status).reduce((n, m) => n + m.cents, 0);
   return { income: sum('receita', 'pago'), expense: sum('despesa', 'pago'), payable: sum('despesa', 'pendente'), receivable: sum('receita', 'pendente') };

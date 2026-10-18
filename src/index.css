@@ -11,8 +11,8 @@
 }
 :root {
   font-family: "Source Sans 3", sans-serif;
-  color: #142f3d;
-  background: #f6f9fa;
+  color: var(--ink, #142f3d);
+  background: var(--canvas, #f6f9fa);
   font-synthesis: none;
   font-size: 16px;
 }
@@ -21,6 +21,8 @@
 }
 body {
   margin: 0;
+  color: var(--ink, #142f3d);
+  background: var(--canvas, #f6f9fa);
 }
 button,
 input,
@@ -60,6 +62,39 @@ summary:focus-visible {
 button {
   border: 0;
 }
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #edf4f5;
+  --mineral: #79c3dc;
+  --deep: #0c2632;
+  --muted: #afc2c9;
+  --line: #38545e;
+  --signal: #f2ce63;
+  --canvas: #102d38;
+  --surface: #173844;
+  --surface-soft: #1c414e;
+}
+html[data-theme="dark"] body { color: var(--ink); background: var(--canvas); }
+html[data-theme="dark"] .primary { color:var(--deep); }
+html[data-theme="dark"] .investment-filters button[aria-pressed="true"] { color:var(--deep); }
+html[data-theme="dark"] input,
+html[data-theme="dark"] select,
+html[data-theme="dark"] textarea { color-scheme: dark; }
+html[data-theme="dark"] .form-error,
+html[data-theme="dark"] .budget-sync-error,
+html[data-theme="dark"] .investment-error { color:#ffc4c7; background:#3e292f; border-color:#75464e; }
+html[data-theme="dark"] .form-error p { color:#ffc4c7 !important; }
+html[data-theme="dark"] .reports-overview article.reports-negative,
+html[data-theme="dark"] .reconciliation-balances .reconciliation-gap { background:#3b2d30; border-color:#70474b; }
+html[data-theme="dark"] .reports-overview article.reports-positive,
+html[data-theme="dark"] .reconciliation-balances .reconciliation-match { background:#203b34; border-color:#426b58; }
+html[data-theme="dark"] .reports-overview article.reports-negative strong,
+html[data-theme="dark"] .reconciliation-balances .reconciliation-gap strong { color:#ffaaa3; }
+html[data-theme="dark"] .quick-entry-success>span { background:#214539; color:#a9e1c1; }
+html { scrollbar-color: var(--muted) var(--canvas); scrollbar-width: thin; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: var(--canvas); }
+::-webkit-scrollbar-thumb { background: var(--muted); border: 3px solid var(--canvas); border-radius: 999px; }
 progress {
   accent-color: #174e69;
   width: 100%;

@@ -1,15 +1,19 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { BrowserRouter, NavLink, Route, Routes, useLocation } from "react-router-dom";
+import { BrowserRouter, NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import {
   ArrowUpRight,
   CalendarDays,
   Check,
   ClipboardCheck,
   Dumbbell,
+  Eye,
+  EyeOff,
   House,
   MoreHorizontal,
+  Moon,
   Plus,
   Sparkles,
+  Sun,
   Target,
   Wallet,
 } from "lucide-react";
@@ -27,6 +31,7 @@ import { useTasks } from "./features/tasks/useTasks";
 import { supabase } from "./lib/supabase";
 import { money } from "./features/finance/finance-data";
 import { AppDataScreen } from "./features/data/AppDataScreen";
+import { useUiPreferences, updateUiPreferences } from "./preferences/ui-preferences";
 const modules = [
   { path: "/", title: "Hoje", icon: House },
   { path: "/financas", title: "Finanças", icon: Wallet },
@@ -39,6 +44,8 @@ function AppContent() {
   const auth = useAuth();
   const calendar = useGoogleCalendar(auth.session?.user.id);
   const location = useLocation();
+  const navigate = useNavigate();
+  const preferences = useUiPreferences();
   const currentPath = location.pathname;
   useLayoutEffect(() => {
     window.scrollTo(0, 0);
@@ -189,6 +196,14 @@ function AppContent() {
           </span>
           <div className="header-actions">
             <button
+              type="button"
+              className="icon-button value-visibility-toggle"
+              aria-label={preferences.hideValues ? "Mostrar valores" : "Ocultar valores"}
+              aria-pressed={preferences.hideValues}
+              title={preferences.hideValues ? "Mostrar valores" : "Ocultar valores"}
+              onClick={() => updateUiPreferences({ hideValues: !preferences.hideValues })}
+            >{preferences.hideValues ? <EyeOff size={19}/> : <Eye size={19}/>}</button>
+            <button
               className="capture"
               onClick={() => setCapture(true)}
               disabled={loading || busy || Boolean(error)}
@@ -310,13 +325,13 @@ function AppContent() {
               path="/financas"
               element={<Suspense fallback={<p role="status" className="task-feedback">Abrindo Finanças…</p>}><FinanceScreen /></Suspense>}
             />
-            <Route path="/mais" element={<section className="more-destinations" aria-label="Outros módulos">
+            <Route path="/mais" element={<div className="more-hub"><section className="more-destinations" aria-label="Outros módulos">
               <NavLink className="more-destination-secondary" to="/metas"><Target size={26}/><div><h2>Metas</h2><p>Acompanhe seus objetivos e próximos passos.</p></div><ArrowUpRight/></NavLink>
               <NavLink to="/agenda"><CalendarDays size={26}/><div><h2>Agenda e calendários</h2><p>Conecte sua agenda e escolha os calendários exibidos.</p></div><ArrowUpRight/></NavLink>
               <NavLink to="/financas?view=manage"><Wallet size={26}/><div><h2>Cadastros financeiros</h2><p>Gerencie as contas e os cartões do TUUDO.</p></div><ArrowUpRight/></NavLink>
               <NavLink to="/financas?view=reconciliation"><ClipboardCheck size={26}/><div><h2>Conciliação financeira</h2><p>Confira os saldos das contas com seus extratos.</p></div><ArrowUpRight/></NavLink>
               <NavLink to="/dados"><Wallet size={26}/><div><h2>Dados e backup</h2><p>Baixe ou restaure todos os dados do seu espaço.</p></div><ArrowUpRight/></NavLink>
-            </section>}/>
+            </section><section className="more-preferences" aria-labelledby="preferences-title"><div><span className="eyebrow">DO SEU JEITO</span><h2 id="preferences-title">Preferências</h2><p>Ajuste a aparência e a privacidade dos seus valores.</p></div><div className="preference-actions"><button type="button" className="preference-action" aria-pressed={preferences.theme === "dark"} onClick={() => updateUiPreferences({ theme: preferences.theme === "dark" ? "light" : "dark" })}>{preferences.theme === "dark" ? <Sun size={21}/> : <Moon size={21}/>}<span><b>{preferences.theme === "dark" ? "Usar modo claro" : "Ativar modo escuro"}</b><small>Aparência atual: {preferences.theme === "dark" ? "escura" : "clara"}</small></span></button><button type="button" className="preference-action" aria-pressed={preferences.hideValues} onClick={() => updateUiPreferences({ hideValues: !preferences.hideValues })}>{preferences.hideValues ? <Eye size={21}/> : <EyeOff size={21}/>}<span><b>{preferences.hideValues ? "Mostrar valores" : "Ocultar valores"}</b><small>Privacidade rápida para saldos e lançamentos</small></span></button></div></section></div>}/>
             <Route path="/dados" element={<AppDataScreen/>}/>
             <Route
               path="/agenda"
@@ -382,6 +397,7 @@ function AppContent() {
           }}
         />
       )}
+      {!capture && <button className="quick-entry-fab" type="button" aria-label="Fazer lançamento rápido" onClick={() => { navigate("/financas?view=quick"); window.dispatchEvent(new Event("tuudo:open-quick-entry")); }}><Plus size={21}/><span>Lançar</span></button>}
       <PwaStatus />
     </>
   );
