@@ -67,3 +67,25 @@ test('mobile analysis header keeps its title and period controls inside the yell
   expect(layout.pageWidth).toBeLessThanOrEqual(layout.viewport);
   await expect(hero).toBeVisible();
 });
+
+test('finance summary shows NOMAD and RICO investment cash in each account currency', async ({ page }) => {
+  const userId = '550e8400-e29b-41d4-a716-446655440021';
+  await page.addInitScript(id => localStorage.setItem('tuudo.auth.v1', JSON.stringify({ access_token: 'test.test.test', token_type: 'bearer', expires_in: 3600, expires_at: 4102444800, refresh_token: 'test-refresh', user: { id, aud: 'authenticated', role: 'authenticated', email: 'test@example.com', app_metadata: { provider: 'email', providers: ['email'] }, user_metadata: {}, created_at: '2026-10-17T12:00:00.000Z' } })), userId);
+  const snapshot = { imported: true, balanceDate: '2026-10-17', accounts: [
+    { id: 'daily', name: 'Conta principal', currency: 'BRL', balance: 250000 },
+    { id: 'nomad', name: 'NOMAD', currency: 'USD', balance: 12550 },
+    { id: 'rico', name: 'RICO', currency: 'BRL', balance: 48000 },
+  ], movements: [], transfers: [], cards: [], charges: [], invoiceLinks: [], investments: [], investmentOperations: [] };
+  await page.route('**/rest/v1/finance_snapshots**', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ state: snapshot, schema_version: 1, updated_at: '2026-10-17T12:00:00.000Z' }) }));
+  await page.route('**/rest/v1/category_budgets**', route => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
+  await page.goto('/financas');
+  const investmentCash = page.getByRole('region', { name: 'Saldos das contas' }).locator('.investment-cash-grid');
+  await expect(investmentCash.getByText('NOMAD')).toBeVisible();
+  await expect(investmentCash.getByText('US$ 125,50')).toBeVisible();
+  await expect(investmentCash.getByText('RICO')).toBeVisible();
+  await expect(investmentCash.getByText('R$ 480,00')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Caixa para investimentos' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Saldo projetado no fim do mês' }).locator('..')).toContainText('R$ 2.500,00');
+  await expect(page.getByLabel('Conta', { exact: true }).locator('option', { hasText: 'NOMAD' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Saldo projetado no fim do mês' })).toBeVisible();
+});
