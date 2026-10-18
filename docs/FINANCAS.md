@@ -79,3 +79,9 @@ Validação: testes de pagamentos com diferenças para mais e menos, preservaç�
 ## Navegação dos cadastros — 18/10/2026
 As abas financeiras agora usam Cadastros e Faturas para distinguir manutenção de contas/cartões da consulta e pagamento de faturas. Ao editar conta/cartão ou abrir novo cadastro, a tela rola até o formulário e o foco vai ao campo Nome, inclusive ao clicar novamente no mesmo cadastro. Teste cobre computador e celular. Suíte completa: 26 testes aprovados; build e lint aprovados.
 
+## Investimentos — operações e proventos
+Patrimônio mostra posições importadas e operações registradas de NOMAD/RICO. Compras aumentam quantidade e custo da posição; vendas reduzem a quantidade e o custo médio proporcional; não é possível vender mais unidades do que a posição disponível. O valor atual das compras é uma estimativa a partir do valor de mercado por unidade da última posição conhecida; ativos sem cotação usam o valor da compra como ponto de partida. Não há cotação automática.
+Dividendos, JCP, rendimentos de fundos e outros proventos ficam registrados em separado, com total anual e histórico. BRL é a base dos resumos. Para operações em USD, a pessoa informa a cotação usada e o registro guarda moeda, valor e equivalência em reais. Taxas são opcionais. O histórico permite editar, excluir e filtrar operações.
+As posições importadas são uma fotografia do saldo-base. Para evitar reaplicar compras que já estejam nessa fotografia, novas operações anteriores à data-base são bloqueadas. Registros da carteira não alteram automaticamente o saldo da conta NOMAD/RICO nem viram despesas/receitas em Finanças; conciliação de caixa é uma etapa futura. As operações ficam no mesmo retrato financeiro do app e entram no backup completo.
+Validação: testes cobrem compra, venda, provento em USD, limite da posição, data-base, conservação das contas e backup completo; teste de fluxo em celular verifica compra e JCP.
+

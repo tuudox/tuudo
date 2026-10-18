@@ -1,0 +1,73 @@
+import { test, expect } from '@playwright/test';
+import type { FinanceData } from '../src/features/finance/finance-data';
+import { investmentOperationBrl, investmentPositions, saveInvestmentOperation, deleteInvestmentOperation } from '../src/features/finance/investment-actions';
+import { parseAppBackup } from '../src/features/data/backup';
+
+const data:FinanceData={
+  imported:true,balanceDate:'2026-10-17',
+  accounts:[{id:'nomad',name:'NOMAD',currency:'USD',balance:25000},{id:'rico',name:'RICO',currency:'BRL',balance:120000}],
+  movements:[],transfers:[],cards:[],charges:[],
+  investments:[{id:'asset-aapl',ticker:'AAPL',name:'Apple',type:'Stocks',quantity:2,currency:'USD',broker:'NOMAD',accountId:'nomad',currentValueBrl:110000,costValueBrl:100000,active:true},{id:'asset-itub',ticker:'ITUB4',name:'Itaú Unibanco',type:'Ações',quantity:10,currency:'BRL',broker:'RICO',accountId:'rico',currentValueBrl:40000,costValueBrl:35000,active:true}],
+  investmentOperations:[],
+};
+
+test('investment ledger updates holdings for trades, isolates dividends and rejects overselling',()=>{
+  let updated=saveInvestmentOperation(structuredClone(data),{id:'buy-1',kind:'compra',date:'2026-10-18',broker:'NOMAD',accountId:'nomad',ticker:'AAPL',name:'Apple',assetType:'Stocks',quantity:1,amountCents:10000,feeCents:100,currency:'USD',fxRateToBrl:5.5});
+  expect(investmentPositions(updated).find(item=>item.ticker==='AAPL')).toMatchObject({quantity:3,currentValueBrl:165000,costValueBrl:155550});
+  expect(updated.accounts).toEqual(data.accounts);
+  updated=saveInvestmentOperation(updated,{id:'income-1',kind:'dividendo',date:'2026-10-19',broker:'NOMAD',accountId:'nomad',ticker:'AAPL',name:'Apple',assetType:'Stocks',quantity:0,amountCents:5000,feeCents:0,currency:'USD',fxRateToBrl:5.5,dividendType:'dividendo'});
+  expect(investmentPositions(updated).find(item=>item.ticker==='AAPL')?.quantity).toBe(3);
+  const dividend=updated.investmentOperations?.find(item=>item.id==='income-1');
+  expect(dividend).toBeDefined();
+  if(dividend)expect(investmentOperationBrl(dividend)).toBe(27500);
+  updated=saveInvestmentOperation(updated,{id:'sell-1',kind:'venda',date:'2026-10-20',broker:'NOMAD',accountId:'nomad',ticker:'AAPL',name:'Apple',assetType:'Stocks',quantity:1,amountCents:12000,feeCents:100,currency:'USD',fxRateToBrl:5.5});
+  expect(investmentPositions(updated).find(item=>item.ticker==='AAPL')).toMatchObject({quantity:2,currentValueBrl:110000});
+  expect(()=>saveInvestmentOperation(updated,{kind:'venda',date:'2026-10-21',broker:'NOMAD',accountId:'nomad',ticker:'AAPL',name:'Apple',assetType:'Stocks',quantity:3,amountCents:12000,feeCents:0,currency:'USD',fxRateToBrl:5.5})).toThrow('excede a posição');
+  const withoutPurchase=deleteInvestmentOperation(updated,'buy-1');
+  expect(withoutPurchase.investmentOperations).toHaveLength(2);
+  expect(investmentPositions(withoutPurchase).find(item=>item.ticker==='AAPL')?.quantity).toBe(1);
+  expect(()=>saveInvestmentOperation(data,{kind:'compra',date:'2026-10-16',broker:'NOMAD',accountId:'nomad',ticker:'AAPL',name:'Apple',assetType:'Stocks',quantity:1,amountCents:10000,feeCents:0,currency:'USD',fxRateToBrl:5.5})).toThrow('saldo-base');
+});
+
+test('full app backup validates and preserves investment operations',()=>{
+  const backup={format:'tuudo.app.backup',version:1,exported_at:'2026-10-20T00:00:00.000Z',tables:{tasks:[],category_budgets:[],finance_snapshot:{schema_version:1,updated_at:'2026-10-20T00:00:00.000Z',state:{...data,investmentOperations:[{id:'d-1',kind:'dividendo',date:'2026-10-18',broker:'NOMAD',accountId:'nomad',ticker:'AAPL',name:'Apple',assetType:'Stocks',quantity:0,amountCents:2000,feeCents:0,currency:'USD',fxRateToBrl:5.5,dividendType:'jcp'}]}}}};
+  const parsed=parseAppBackup(JSON.stringify(backup));
+  expect(parsed.tables.finance_snapshot?.state.investmentOperations).toHaveLength(1);
+  const invalid=structuredClone(backup);invalid.tables.finance_snapshot.state.investmentOperations[0].amountCents=-2000;
+  expect(()=>parseAppBackup(JSON.stringify(invalid))).toThrow('valores de operações de investimento inválidos');
+});
+
+test('mobile investment screen records a dollar purchase and dividend against NOMAD',async({page})=>{
+  const userId='550e8400-e29b-41d4-a716-446655440010';
+  await page.addInitScript((id)=>localStorage.setItem('tuudo.auth.v1',JSON.stringify({access_token:'test.test.test',token_type:'bearer',expires_in:3600,expires_at:4102444800,refresh_token:'test-refresh',user:{id,aud:'authenticated',role:'authenticated',email:'test@example.com',app_metadata:{provider:'email',providers:['email']},user_metadata:{},created_at:'2026-10-17T12:00:00.000Z'}})),userId);
+  await page.setViewportSize({width:390,height:844});
+  const snapshot={imported:true,balanceDate:'2026-10-17',accounts:[{id:'nomad',name:'NOMAD',currency:'USD',balance:25000}],movements:[],transfers:[],cards:[],charges:[],investments:[{id:'aapl',ticker:'AAPL',name:'Apple',type:'Stocks',quantity:2,currency:'USD',broker:'NOMAD',accountId:'nomad',currentValueBrl:110000,costValueBrl:100000,active:true}],investmentOperations:[],exchanges:[]};
+  await page.route('**/rest/v1/finance_snapshots**',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({state:snapshot,schema_version:1,updated_at:'2026-10-17T12:00:00.000Z'})}));
+  await page.goto('/financas');
+  await page.locator('.finance-mobile-menu summary').click();
+  await page.locator('.finance-mobile-menu-list').getByRole('button',{name:'Patrimônio'}).click();
+  await page.getByRole('button',{name:'Registrar operação'}).first().click();
+  let dialog=page.getByRole('dialog');
+  await dialog.getByLabel('Tipo de operação').selectOption('compra');
+  await dialog.getByLabel('Ativo',{exact:true}).selectOption('AAPL');
+  await dialog.getByLabel('Quantidade').fill('1');
+  await dialog.getByLabel('Valor da operação').fill('50,00');
+  await dialog.getByLabel('Moeda da operação').selectOption('USD');
+  await dialog.getByLabel('Cotação do dólar').fill('5,50');
+  await dialog.getByLabel('Conta de investimentos').selectOption('nomad');
+  await dialog.getByRole('button',{name:'Salvar operação'}).click();
+  await expect(page.locator('.investment-list')).toContainText('3 unidades');
+  await page.getByRole('button',{name:'Registrar operação'}).first().click();dialog=page.getByRole('dialog');
+  await dialog.getByLabel('Tipo de operação').selectOption('dividendo');
+  await dialog.getByLabel('Ativo',{exact:true}).selectOption('AAPL');
+  await dialog.getByLabel('Tipo de rendimento').selectOption('jcp');
+  await dialog.getByLabel('Valor da operação').fill('20,00');
+  await dialog.getByLabel('Moeda da operação').selectOption('USD');
+  await dialog.getByLabel('Cotação do dólar').fill('5,50');
+  await dialog.getByLabel('Conta de investimentos').selectOption('nomad');
+  await dialog.getByRole('button',{name:'Salvar operação'}).click();
+  await expect(page.locator('.investment-overview')).toContainText('110,00');
+  await expect(page.locator('.investment-operation-list')).toContainText('JCP');
+  await expect(page.locator('.investment-list')).toContainText('3 unidades');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});

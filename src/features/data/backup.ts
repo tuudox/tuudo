@@ -86,7 +86,20 @@ function validateFinance(state: Row): FinanceData {
   unique(charges);
   if (state.balanceDate !== null && state.balanceDate !== undefined) date(state.balanceDate);
   for (const key of ['cardRecurring', 'invoiceLinks', 'investments', 'exchanges']) if (state[key] !== undefined && !Array.isArray(state[key])) throw new Error(`A lista ${key} está inválida.`);
-  return { ...state, accounts, movements, transfers, cards, charges, imported: typeof state.imported === 'boolean' ? state.imported : true } as unknown as FinanceData;
+  const investmentOperations=list(state.investmentOperations??[],'operações de investimentos').map(item=>{
+    const kind=item.kind;
+    if(!['compra','venda','dividendo'].includes(String(kind))||!['BRL','USD'].includes(String(item.currency)))throw new Error('Há operações de investimento com tipo ou moeda inválidos.');
+    const accountId=item.accountId===undefined?undefined:requiredText(item.accountId);
+    if(accountId&&!accountIds.has(accountId))throw new Error('Há operações ligadas a contas de investimento ausentes.');
+    const quantity=Number(item.quantity),fxRateToBrl=Number(item.fxRateToBrl),amountCents=amount(item.amountCents),feeCents=amount(item.feeCents);
+    if(!Number.isFinite(quantity)||quantity<0||quantity>0&&(kind==='dividendo')||kind!=='dividendo'&&quantity<=0||!Number.isFinite(fxRateToBrl)||fxRateToBrl<=0||item.currency==='BRL'&&fxRateToBrl!==1||amountCents<=0||feeCents<0||feeCents>=amountCents)throw new Error('Há valores de operações de investimento inválidos.');
+    if(kind==='dividendo'&&!['dividendo','jcp','rendimento','outro'].includes(String(item.dividendType)))throw new Error('Há proventos com categoria inválida.');
+    const operationDate=date(item.date);
+    if(state.balanceDate&&operationDate<date(state.balanceDate))throw new Error('Há operações anteriores ao saldo-base, que poderiam duplicar posições.');
+    return {id:requiredText(item.id),kind,date:operationDate,broker:requiredText(item.broker),accountId,ticker:requiredText(item.ticker).toLocaleUpperCase('pt-BR'),name:requiredText(item.name),assetType:requiredText(item.assetType),quantity,amountCents,feeCents,currency:item.currency,fxRateToBrl,dividendType:item.dividendType as 'dividendo'|'jcp'|'rendimento'|'outro'|undefined,notes:item.notes===undefined?undefined:text(item.notes,200)};
+  });
+  unique(investmentOperations);
+  return { ...state, accounts, movements, transfers, cards, charges, investmentOperations, imported: typeof state.imported === 'boolean' ? state.imported : true } as unknown as FinanceData;
 }
 
 export function parseAppBackup(raw: string): AppBackup {
