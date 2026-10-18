@@ -292,7 +292,11 @@
 .investment-hero-action { display:grid; justify-items:end; gap:18px; color:#f2ce63; }
 .investment-add,.investment-operations-panel .finance-section-title>button { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:42px; padding:9px 13px; border:1px solid rgba(255,255,255,.34); border-radius:12px; color:#103b50; background:#f2ce63; font-family:inherit; font-size:.88rem; font-weight:600; cursor:pointer; }
 .investment-overview article>span { display:flex; align-items:center; gap:7px; }
+.investment-overview { grid-template-columns:repeat(4,minmax(0,1fr)); }
 .investment-overview article>span svg { color:#4e9b8d; }
+.investment-overview article small { line-height:1.45; }
+@media(max-width:1000px) { .investment-overview { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:720px) { .investment-overview { grid-template-columns:repeat(2,minmax(0,1fr)); } .investment-overview article { padding:14px; } .investment-overview article strong { font-size:1rem; overflow-wrap:anywhere; } .investment-overview article small { font-size:.76rem; } }
 .investment-baseline { margin:-5px 2px 0; color:#637985; font-size:.82rem; }
 .investment-operations-panel { display:grid; gap:15px; }
 .investment-filters { display:flex; flex-wrap:wrap; gap:7px; }

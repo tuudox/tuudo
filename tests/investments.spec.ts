@@ -70,6 +70,9 @@ test('mobile investment screen records a dollar purchase and dividend against NO
   await page.goto('/financas');
   await page.locator('.finance-mobile-menu summary').click();
   await page.locator('.finance-mobile-menu-list').getByRole('button',{name:'Patrimônio'}).click();
+  await expect(page.locator('.investment-overview')).toContainText('+10% sobre o custo estimado');
+  await expect(page.locator('.investment-overview')).toContainText('US$ 250,00');
+  await expect(page.locator('.investment-overview')).toContainText('sem conversão entre moedas');
   await page.getByRole('button',{name:'Registrar operação'}).first().click();
   let dialog=page.getByRole('dialog');
   await dialog.getByLabel('Tipo de operação').selectOption('compra');
