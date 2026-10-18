@@ -1,5 +1,5 @@
 import {test,expect,type Page} from '@playwright/test';
-import {calendarDate,dayRange,listCalendars,listDayEvents,normalizeEvent,eventDuration,CALENDAR_SCOPE} from '../src/features/calendar/google-calendar';
+import {calendarDate,dayRange,listCalendars,listDayEvents,normalizeEvent,eventDuration} from '../src/features/calendar/google-calendar';
 
 test('calendar day follows Sao Paulo and all-day events use exclusive end dates',()=>{
   expect(calendarDate(new Date('2026-10-19T01:30:00Z'))).toBe('2026-10-18');
@@ -32,17 +32,39 @@ async function setup(page:Page,scenario:'success'|'denied'='success'){
   await page.addInitScript(()=>{
     const user={id:'11111111-1111-4111-8111-111111111111',aud:'authenticated',role:'authenticated',email:'test@example.invalid',app_metadata:{provider:'email'},user_metadata:{},created_at:'2026-10-01T00:00:00Z'};
     localStorage.setItem('tuudo.auth.v1',JSON.stringify({access_token:'test-header.test-payload.test-signature',refresh_token:'test-refresh',token_type:'bearer',expires_in:86400,expires_at:Math.floor(Date.now()/1000)+86400,user}));
+    localStorage.setItem('tuudo.google.calendar.token.'+user.id,JSON.stringify({value:'legacy-google-token-secret',expiresAt:Date.now()+3600000}));
   });
   await page.route('https://iqsuankjqwpklwvlnfgy.supabase.co/**',route=>route.fulfill({json:[]}));
-  await page.route('https://accounts.google.com/gsi/client',route=>route.fulfill({contentType:'text/javascript',body:`window.google={accounts:{oauth2:{hasGrantedAllScopes:()=>true,initTokenClient:config=>({requestAccessToken:()=>config.callback(${scenario==='denied'?JSON.stringify({error:'access_denied'}):JSON.stringify({access_token:'google-test-token-never-store',expires_in:3600,scope:CALENDAR_SCOPE})})})}}};`}));
+  await page.route('https://accounts.google.com/gsi/client',route=>route.fulfill({contentType:'text/javascript',body:`window.google={accounts:{oauth2:{initCodeClient:config=>({requestCode:()=>config.callback(${scenario==='denied'?JSON.stringify({error:'access_denied'}):JSON.stringify({code:'google-one-time-test-code'})})})}}};`}));
+  let authorized=false;
+  let accessCalls=0;
+  await page.route('https://iqsuankjqwpklwvlnfgy.supabase.co/functions/v1/google-calendar',async route=>{
+    expect(route.request().method()).toBe('POST');
+    expect(route.request().headers().authorization).toMatch(/^Bearer /);
+    const body=route.request().postDataJSON() as {action:string;code?:string};
+    if(body.action==='exchange'){
+      expect(route.request().headers()['x-requested-with']).toBe('XmlHttpRequest');
+      expect(body.code).toBe('google-one-time-test-code');
+      authorized=true;return route.fulfill({json:{connected:true}});
+    }
+    if(body.action==='disconnect'){authorized=false;return route.fulfill({json:{connected:false}});}
+    if(body.action==='access'){
+      if(!authorized)return route.fulfill({json:{connected:false}});
+      accessCalls++;
+      const expiresAt=await page.evaluate(()=>new Date(Date.now()+3600_000).toISOString());
+      return route.fulfill({json:{connected:true,accessToken:`google-test-token-never-store-${accessCalls}`,expiresAt}});
+    }
+    return route.fulfill({status:400,json:{error:'invalid_request'}});
+  });
   await page.route('https://www.googleapis.com/calendar/v3/**',async route=>{
     const url=new URL(route.request().url());expect(route.request().method()).toBe('GET');
     if(url.pathname.endsWith('/calendarList'))return route.fulfill({json:{items:[{id:'main',summary:'Marcio Vinicius',primary:true},{id:'work',summary:'Trabalho'}]}});
     return route.fulfill({json:{items:url.pathname.includes('/main/')?[{id:'one',summary:'Compromisso de teste',start:{dateTime:'2026-10-18T14:00:00-03:00'},end:{dateTime:'2026-10-18T15:00:00-03:00'},htmlLink:'https://calendar.google.com/calendar/event?eid=test'}]:[{id:'two',summary:'Reunião de teste',start:{dateTime:'2026-10-18T16:00:00-03:00'},end:{dateTime:'2026-10-18T16:30:00-03:00'}}]}});
   });
+  return {getAccessCalls:()=>accessCalls};
 }
 test('Google calendar keeps Today focused on events and puts connection controls in Agenda',async({page})=>{
-  await setup(page);await page.setViewportSize({width:390,height:844});await page.goto('/agenda');
+  const {getAccessCalls}=await setup(page);await page.setViewportSize({width:390,height:844});await page.goto('/agenda');
   await page.getByRole('button',{name:'Conectar Google Agenda',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Compromisso de teste',exact:true})).toBeVisible();
   await page.getByText('Calendários exibidos · 1',{exact:true}).click();
@@ -52,28 +74,29 @@ test('Google calendar keeps Today focused on events and puts connection controls
   await expect(page.getByRole('region',{name:'Sua agenda'}).getByRole('heading',{name:'Reunião de teste',exact:true})).toBeVisible();
   const todayAgenda=page.getByRole('region',{name:'Sua agenda'});
   await expect(todayAgenda.getByRole('button',{name:'Atualizar agenda'})).toHaveCount(0);
-  await expect(todayAgenda.getByRole('button',{name:'Desconectar desta sessão'})).toHaveCount(0);
+  await expect(todayAgenda.getByRole('button',{name:'Desconectar Google Agenda'})).toHaveCount(0);
   await expect(todayAgenda.getByText(/Calendários exibidos/)).toHaveCount(0);
   await expect(todayAgenda.getByText('Privacidade da agenda')).toHaveCount(0);
-  expect(await page.evaluate(()=>Object.values(localStorage).join('').includes('google-test-token-never-store'))).toBe(true);
+  expect(await page.evaluate(()=>Object.values(localStorage).join('').includes('google-test-token-never-store'))).toBe(false);
+  expect(await page.evaluate(()=>Object.values(localStorage).join('').includes('legacy-google-token-secret'))).toBe(false);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await todayAgenda.screenshot({path:'docs/validation/google-agenda-mobile.png'});
   await page.getByRole('navigation',{name:'Navegação principal'}).getByRole('link',{name:'Agenda',exact:true}).click();
   await expect(page.getByRole('button',{name:'Atualizar agenda'})).toBeVisible();
-  await expect(page.getByRole('button',{name:'Desconectar desta sessão'})).toBeVisible();
-  await expect(page.getByText('Calendários exibidos · 1',{exact:true})).toBeVisible();
-  await page.getByRole('button',{name:'Desconectar desta sessão',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Desconectar Google Agenda'})).toBeVisible();
+  await expect(page.getByText('Calendários exibidos · 2',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Desconectar Google Agenda',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Compromisso de teste',exact:true})).toHaveCount(0);
   await page.getByRole('button',{name:'Conectar Google Agenda',exact:true}).click();
   await expect(page.getByRole('region',{name:'Sua agenda'}).getByRole('heading',{name:'Compromisso de teste',exact:true})).toBeVisible();
   await page.clock.fastForward(3600_000);
-  await expect(page.getByRole('alert')).toContainText('expirou');
-  await expect(page.getByRole('heading',{name:'Compromisso de teste',exact:true})).toHaveCount(0);
+  await expect.poll(getAccessCalls).toBeGreaterThan(2);
+  await expect(page.getByRole('region',{name:'Sua agenda'}).getByRole('heading',{name:'Compromisso de teste',exact:true})).toBeVisible();
 });
 test('denied consent leaves events hidden and offers another attempt',async({page})=>{
   await setup(page,'denied');await page.goto('/agenda');
   await page.getByRole('button',{name:'Conectar Google Agenda',exact:true}).click();
-  await expect(page.getByRole('alert')).toContainText('não foi autorizada');
+  await expect(page.getByRole('alert')).toContainText('O Google não concluiu a autorização');
   await expect(page.getByRole('button',{name:'Conectar Google Agenda',exact:true})).toBeEnabled();
   await expect(page.getByRole('heading',{name:'Compromisso de teste',exact:true})).toHaveCount(0);
 });
@@ -83,11 +106,11 @@ test('calendar restores a valid token after reload without requesting Google aut
   await page.goto('/agenda');
   await page.getByRole('button',{name:'Conectar Google Agenda',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Compromisso de teste',exact:true})).toBeVisible();
-  await page.route('https://accounts.google.com/gsi/client',route=>route.fulfill({contentType:'text/javascript',body:'window.google={accounts:{oauth2:{initTokenClient:()=>{throw new Error("Unexpected authorization after reload")}}}};'}));
+  await page.route('https://accounts.google.com/gsi/client',route=>route.fulfill({contentType:'text/javascript',body:'window.google={accounts:{oauth2:{initCodeClient:()=>{throw new Error("Unexpected authorization after reload")}}}};'}));
   await page.reload();
   await expect(page.getByRole('heading',{name:'Compromisso de teste',exact:true})).toBeVisible();
   await expect(page.getByRole('button',{name:'Conectar Google Agenda',exact:true})).toHaveCount(0);
-  await page.getByRole('button',{name:'Desconectar desta sessão',exact:true}).click();
+  await page.getByRole('button',{name:'Desconectar Google Agenda',exact:true}).click();
   await page.reload();
   await expect(page.getByRole('button',{name:'Conectar Google Agenda',exact:true})).toBeVisible();
 });

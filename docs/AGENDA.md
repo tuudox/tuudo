@@ -20,9 +20,9 @@ Consulta paginada de eventos de hoje em America/Sao_Paulo, expandindo recorrênc
 
 ## Dados e duração da sessão
 
-O access token de curta duração fica salvo no localStorage do navegador por usuário para sobreviver a recarregamentos. Ele não é enviado ao banco nem ao servidor do TUUDO. Ao expirar, os eventos são limpos e a autorização precisa ser refeita. A saída do TUUDO desmonta o estado e cancela consultas pendentes. Trocar seleção cancela consultas antigas.
+O código de autorização de uso único é trocado pela Edge Function `google-calendar`. Ela guarda tokens de acesso e renovação criptografados na tabela privada `google_calendar_connections`, usando AES-GCM e uma chave de 32 bytes mantida como segredo da função. RLS está ativa e somente `service_role` acessa a tabela. O navegador mantém o token de acesso apenas em memória e pede à função que o renove antes de expirar, ao voltar à página ou após uma resposta 401. O refresh token não chega ao navegador.
 
-Desconectar desta sessão remove os dados locais em memória; não revoga o consentimento Google. A interface explica como revogar nas conexões da Conta Google. Os eventos são buscados diretamente do Google, usando Authorization no cabeçalho, nunca token na URL. Respostas recebem cache: no-store; o service worker não tem regra de cache para APIs externas.
+Os eventos são buscados diretamente do Google, usando Authorization no cabeçalho, nunca token na URL. Respostas recebem cache: no-store; o service worker não tem regra de cache para APIs externas. Ao desconectar, o navegador limpa o estado local e a função apaga os tokens criptografados e solicita a revogação ao Google. A saída do TUUDO desmonta o estado e cancela consultas pendentes. Trocar seleção cancela consultas antigas.
 
 O backup diário continua restrito a public.tasks. Esta integração não adiciona tabelas ou dados ao backup.
 
@@ -30,8 +30,8 @@ O backup diário continua restrito a public.tasks. Esta integração não adicio
 
 Testes com dados fictícios cobrem fuso horário, paginação, recorrências consultadas com singleEvents, cancelamento/recusa, URLs de eventos, seleção de calendários, estado compartilhado entre páginas, persistência local do access token, desconexão, expiração, consentimento negado e layout móvel. Captura local ignorada pelo Git: docs/validation/google-agenda-mobile.png.
 
-Build, lint e 30 testes aprovados. A CI usa um identificador fictício para habilitar a interface e intercepta biblioteca Google, autenticação e APIs com respostas sintéticas; não concede permissões nem acessa agendas reais. Localmente, configurar VITE_GOOGLE_CLIENT_ID antes do build para executar o mesmo fluxo de interface. O identificador da CI não deve ser usado na publicação da Vercel.
+Build e testes automatizados aprovados. A CI usa um identificador fictício e respostas sintéticas; não concede permissões nem acessa agendas reais. O projeto Vercel Tuudo tem `VITE_GOOGLE_CLIENT_ID` configurado nos ambientes development, preview e production. As migrações da tabela segura estão aplicadas no Supabase Tuudo e a Edge Function está ativa com validação JWT obrigatória.
 
-Autorização e conferência dos eventos reais pelo titular permanecem necessárias após a publicação. Antes de disponibilizar a integração além dos usuários de teste, revisar os requisitos de branding, política de privacidade e verificação do Google. A tela atual informa o uso dos dados antes da autorização. Persistência da conexão e consulta em segundo plano exigem outra arquitetura e não fazem parte desta etapa.
+Ainda é necessário confirmar no Supabase que os segredos `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` e `GOOGLE_TOKEN_ENCRYPTION_KEY` estão definidos. Os conectores disponíveis não permitem ler nem verificar a presença desses segredos. Depois de publicar o cliente web atualizado, o titular deve conectar a conta correta e validar os eventos reais. Antes de disponibilizar a integração além dos usuários de teste, revisar os requisitos de branding, política de privacidade e verificação do Google. A agenda é somente leitura; criação, edição, exclusão e sincronização com iCloud não fazem parte desta etapa.
 
 Referências oficiais: [modelo de token](https://developers.google.com/identity/oauth2/web/guides/use-token-model), [referência OAuth JavaScript](https://developers.google.com/identity/oauth2/web/reference/js-reference), [lista de calendários](https://developers.google.com/workspace/calendar/api/v3/reference/calendarList/list), [consulta de eventos](https://developers.google.com/workspace/calendar/api/v3/reference/events/list).
