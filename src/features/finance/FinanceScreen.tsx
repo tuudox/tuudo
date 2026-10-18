@@ -17,7 +17,7 @@ import { AccountReconciliation } from './AccountReconciliation';
 import { QuickEntryDialog } from './QuickEntryDialog';
 import { DueAlerts } from './DueAlerts';
 import { buildDueAlerts, type DueAlert } from './due-alerts';
-import { defaultDueAlertPreferences, readDueAlertPreferences, saveDueAlertPreferences } from './due-alert-preferences';
+import { defaultDueAlertPreferences, normalizeDueAlertPreferences, readDueAlertPreferences, saveDueAlertPreferences } from './due-alert-preferences';
 
 export function FinanceScreen() {
   const auth = useAuth();
@@ -35,11 +35,42 @@ export function FinanceScreen() {
   const [data, setData] = useState<FinanceData>(emptyFinance);
   const userId = auth.session?.user.id;
   const [savedDuePreferences, setSavedDuePreferences] = useState(() => ({ userId, preferences: readDueAlertPreferences(userId) }));
+  const [duePreferencesHydratedFor, setDuePreferencesHydratedFor] = useState<string | null>(null);
   const dueAlertPreferences = savedDuePreferences.userId === userId ? savedDuePreferences.preferences : readDueAlertPreferences(userId);
+  useEffect(() => {
+    const client = supabase;
+    if (!userId || !client) return;
+    let active = true;
+    const localPreferences = readDueAlertPreferences(userId);
+    void Promise.resolve(client.from('finance_notification_preferences').select('days_ahead, excluded_account_ids, excluded_card_ids').eq('user_id', userId).maybeSingle()).then(({ data: row }) => {
+      if (!active) return;
+      const preferences = row ? normalizeDueAlertPreferences({ daysAhead: row.days_ahead, excludedAccountIds: row.excluded_account_ids, excludedCardIds: row.excluded_card_ids }) : localPreferences;
+      setSavedDuePreferences({ userId, preferences });
+      saveDueAlertPreferences(userId, preferences);
+      setDuePreferencesHydratedFor(userId);
+    }, () => {
+      if (!active) return;
+      setDuePreferencesHydratedFor(userId);
+    });
+    return () => { active = false; };
+  }, [userId]);
   function updateDueAlertPreferences(next: typeof defaultDueAlertPreferences) {
     setSavedDuePreferences({ userId, preferences: next });
     saveDueAlertPreferences(userId, next);
   }
+  useEffect(() => {
+    const client = supabase;
+    if (!userId || !client || duePreferencesHydratedFor !== userId || savedDuePreferences.userId !== userId) return;
+    const timer = window.setTimeout(() => {
+      void client.from('finance_notification_preferences').upsert({
+        user_id: userId,
+        days_ahead: savedDuePreferences.preferences.daysAhead,
+        excluded_account_ids: savedDuePreferences.preferences.excludedAccountIds,
+        excluded_card_ids: savedDuePreferences.preferences.excludedCardIds,
+      }, { onConflict: 'user_id' });
+    }, 400);
+    return () => window.clearTimeout(timer);
+  }, [userId, duePreferencesHydratedFor, savedDuePreferences]);
   const [today] = useState(() => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()));
   const [month, setMonth] = useState('2026-10');
   const [currency, setCurrency] = useState('BRL');
@@ -136,7 +167,7 @@ export function FinanceScreen() {
       <section className="finance-result"><span className="eyebrow">RESULTADO REALIZADO DO MÊS</span><strong>{money(totals.income - totals.expense, currency)}</strong><p>Recebido menos pago nas contas selecionadas.</p><div><span><ArrowDownLeft size={18}/> Recebido<b>{money(totals.income, currency)}</b></span><span><ArrowUpRight size={18}/> Pago<b>{money(totals.expense, currency)}</b></span></div></section>
       <section className="panel finance-pending"><span className="eyebrow">AINDA NESTE MÊS</span><h3>O que está previsto</h3><dl><div><dt>A pagar</dt><dd>{money(totals.payable, currency)}</dd></div><div><dt>A receber</dt><dd>{money(totals.receivable, currency)}</dd></div></dl><p>Valores pendentes, separados do realizado.</p></section>
     </div>
-    <DueAlerts alerts={dueAlerts} data={data} currency={currency} preferences={dueAlertPreferences} onPreferencesChange={updateDueAlertPreferences} onChange={setData} onOpen={openDueAlert}/>
+    <DueAlerts alerts={dueAlerts} data={data} currency={currency} preferences={dueAlertPreferences} userId={userId} onPreferencesChange={updateDueAlertPreferences} onChange={setData} onOpen={openDueAlert}/>
     <section className="finance-accounts" aria-label="Saldos das contas"><div className="finance-section-title"><h2>Onde seu dinheiro está</h2><span>Saldos cadastrados · cada conta na própria moeda</span></div><div className="finance-account-grid">{everydayAccounts.map(a => <article key={a.id}><button type="button" className="card-open-target" aria-label={'Ver movimentações de '+a.name} onClick={()=>{setCurrency(a.currency);setAccount(a.id);setQuery('');setStatus('todos');ledger.current?.focus();ledger.current?.scrollIntoView({block:'start'});}}/><Wallet size={19}/><span>{a.name}</span><strong>{money(a.balance, a.currency)}</strong><small className="account-card-link">Ver movimentações →</small></article>)}</div>{investmentAccounts.length>0&&<><div className="finance-section-title investment-cash-heading"><h3>Caixa para investimentos</h3><span>Dividendos e transferências disponíveis para investir</span></div><div className="finance-account-grid investment-cash-grid">{investmentAccounts.map(a => <article key={a.id}><button type="button" className="card-open-target" aria-label={'Ver caixa de investimentos de '+a.name} onClick={()=>setView('investments')}/><Wallet size={19}/><span>{a.name}</span><strong>{money(a.balance, a.currency)}</strong><small className="account-card-link">Saldo disponível para investir · {a.currency}</small></article>)}</div></>}</section>
     <section ref={ledger} tabIndex={-1} aria-labelledby="account-ledger-title" className="panel finance-ledger"><div className="finance-section-title"><h2 id="account-ledger-title">{account === 'todas' ? 'Movimentações' : 'Movimentações · '+accounts.find(a=>a.id===account)?.name}</h2>{account!=='todas'&&<button className="capture" onClick={()=>{setAccount('todas');setQuery('');setStatus('todos');}}>Ver todas as contas</button>}<span>{filtered.length} de {monthly.length} no mês</span></div><div className="finance-filters"><label className="finance-search"><Search size={17}/><input aria-label="Buscar movimentações" placeholder="Buscar descrição ou categoria" value={query} onChange={e => setQuery(e.target.value)}/></label><label>Situação<select aria-label="Situação" value={status} onChange={e => setStatus(e.target.value)}><option value="todos">Todas</option><option value="pago">Pago / recebido</option><option value="pendente">Pendente</option></select></label></div>
     <p className="finance-scope">Esta etapa mostra receitas e despesas das contas. Compras de cartão ficam em Faturas. Transferências, câmbio e investimentos não são somados nesta lista.</p>

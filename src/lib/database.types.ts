@@ -29,6 +29,12 @@ export type Database = {
         Update: { schema_version?: number; state?: Record<string, unknown> };
         Relationships: [];
       };
+      finance_notification_preferences: {
+        Row: { user_id: string; days_ahead: number; excluded_account_ids: string[]; excluded_card_ids: string[]; updated_at: string };
+        Insert: { user_id: string; days_ahead?: number; excluded_account_ids?: string[]; excluded_card_ids?: string[]; updated_at?: string };
+        Update: { days_ahead?: number; excluded_account_ids?: string[]; excluded_card_ids?: string[]; updated_at?: string };
+        Relationships: [];
+      };
     };
     Views: { [_ in never]: never };
     Functions: {

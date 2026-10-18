@@ -13,6 +13,9 @@
 .due-alert-settings fieldset label { display:inline-flex; align-items:center; gap:6px; color:var(--muted); font-size:.79rem; }
 .due-alert-settings input { accent-color:var(--mineral); }
 .due-alert-settings > p { grid-column:1/-1; margin:0; color:var(--muted); font-size:.75rem; line-height:1.45; }
+.due-push-control { grid-column:1/-1; display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
+.due-push-control > p { margin:0; color:var(--muted); font-size:.75rem; line-height:1.45; }
+.due-push-control button:disabled { cursor:not-allowed; opacity:.62; }
 .due-alerts-title h2 { margin:0; color:var(--ink); font:600 1rem Sora,sans-serif; }
 .due-alerts-title p { margin:4px 0 0; color:var(--muted); font-size:.82rem; }
 .due-alerts-icon,.due-alerts-kind { display:grid; place-items:center; flex:0 0 auto; color:var(--mineral); }

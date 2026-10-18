@@ -7,6 +7,9 @@ export default defineConfig({
     react(),
     tailwindcss(),
     VitePWA({
+      strategies: "injectManifest",
+      srcDir: "src",
+      filename: "sw.js",
       registerType: "autoUpdate",
       injectRegister: "auto",
       includeAssets: ["icon-192.png", "icon-512.png"],
@@ -29,10 +32,8 @@ export default defineConfig({
           },
         ],
       },
-      workbox: {
-        navigateFallback: "/index.html",
+      injectManifest: {
         globPatterns: ["**/*.{js,css,html,png,woff2,svg}"],
-        cleanupOutdatedCaches: true,
       },
     }),
   ],
