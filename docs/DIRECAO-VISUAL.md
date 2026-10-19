@@ -1,5 +1,7 @@
 # TUUDO — direção visual 0.3
 
+Atualização de 19/10/2026: a integração atual da paleta escura aprovada, grade alinhada de Hoje e suas verificações está em [VISUAL-APROVADO.md](VISUAL-APROVADO.md). As informações abaixo registram a direção anterior.
+
 Revisão de 18/10/2026, com as preferências de tema e privacidade.
 
 ## Intenção
