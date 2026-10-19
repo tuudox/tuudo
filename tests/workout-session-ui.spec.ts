@@ -28,21 +28,27 @@ test('mobile session saves sets, resumes after reload and displays history',asyn
   const form=page.locator('.workout-set-form').first();
   await form.getByLabel('Quantidade').fill('12');
   await form.getByLabel('Carga (kg)').fill('12,5');
+  await form.getByText('Unidade, aquecimento e esforço').click();
   await form.getByLabel('Tipo de série').selectOption('warmup');
   await form.getByLabel('Esforço').fill('4');
   await page.reload();
   const restored=page.locator('.workout-set-form').first();
   await expect(restored.getByLabel('Quantidade')).toHaveValue('12');
   await expect(restored.getByLabel('Carga (kg)')).toHaveValue('12,5');
+  await restored.getByText('Unidade, aquecimento e esforço').click();
   await expect(restored.getByLabel('Tipo de série')).toHaveValue('warmup');
   await expect(restored.getByLabel('Esforço')).toHaveValue('4');
   await form.getByRole('button',{name:'Concluir série 1',exact:true}).click();
+  await page.getByRole('button',{name:/Séries salvas/}).click();
   await expect(page.locator('.workout-completed-set').first()).toContainText('12,5 kg');
   await expect(page.locator('.workout-completed-set').first()).toContainText('Aquecimento');
   await expect(page.locator('.workout-completed-set').first()).toContainText('Esforço 4/10');
   await page.reload();
   await expect(page.getByRole('heading',{name:/Treino em andamento/})).toBeVisible();
+  await page.getByRole('button',{name:/Séries salvas/}).click();
   await expect(page.locator('.workout-completed-set')).toHaveCount(1);
+  await page.getByRole('button',{name:'Voltar ao exercício'}).click();
+  await page.getByRole('button',{name:'Finalizar',exact:true}).click();
   await page.getByRole('button',{name:/Encerrar treino/}).click();
   await expect(page.getByRole('heading',{name:'Histórico de treinos'})).toBeVisible();
   await expect(targets).toContainText('0 de 10 treinos');
@@ -112,4 +118,34 @@ test('main goals page links to measurable training goals',async({page})=>{
   await page.getByRole('link',{name:'Ver metas de treino'}).click();
   await expect(page.getByRole('heading',{name:'Metas mensuráveis'})).toBeVisible();
   expect((await page.getByRole('heading',{name:'Metas mensuráveis'}).boundingBox())!.y).toBeLessThan(844);
+});
+
+test('focused mobile workout shows images, one set and navigation without page scrolling',async({page})=>{
+  const plan=createTrainingPlan({goal:'strength',frequency:2,weekdays:[1,4],setup:'full_gym',focus:[],experience:'beginner'});
+  plan.days[0].exercises[0].name='Supino com halteres';
+  await page.addInitScript(value=>{sessionStorage.setItem('tuudo.demo','true');localStorage.setItem('tuudo.demo.training-plan.v1',JSON.stringify(value));},plan);
+  await page.goto('/treinos');
+  await expect(page.getByRole('button',{name:'Ativar avisos de treino'})).toBeVisible();
+  await expect(page.locator('.workout-day').first()).toContainText('Treino A');
+  await page.getByRole('button',{name:'Iniciar treino de Segunda',exact:true}).click();
+  await expect(page.locator('.workout-set-form')).toHaveCount(1);
+  const image=page.locator('.workout-execution-frames img').first();
+  await expect(image).toBeVisible();
+  await expect.poll(()=>image.evaluate(node=>(node as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  for(const size of [{width:390,height:844},{width:375,height:667}]){
+    await page.setViewportSize(size);
+    await expect(page.getByRole('button',{name:'Concluir série 1',exact:true})).toBeInViewport({ratio:1});
+    await page.screenshot({path:`docs/validation/workout-player-${size.height}.png`});
+    expect(await page.locator('.workout-player').evaluate(node=>({height:node.clientHeight,scroll:node.scrollHeight,children:[...node.children].map(child=>({name:child.className,height:child.getBoundingClientRect().height}))}))).toEqual(expect.objectContaining({height:size.height,scroll:size.height}));
+  }
+  await page.setViewportSize({width:390,height:844});
+  await page.screenshot({path:'docs/validation/workout-player-mobile.png'});
+  await page.getByRole('button',{name:'Avisos',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Ativar avisos de treino'})).toBeVisible();
+  await page.getByRole('button',{name:'Voltar ao exercício'}).click();
+  await page.getByRole('button',{name:'Próximo exercício'}).click();
+  await expect(page.getByLabel('Exercício do treino')).toHaveValue('1');
+  await expect(page.locator('.workout-set-form')).toHaveCount(1);
+  await page.getByRole('button',{name:'Anterior',exact:true}).click();
+  await expect(page.getByLabel('Exercício do treino')).toHaveValue('0');
 });
