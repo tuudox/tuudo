@@ -1,6 +1,6 @@
 # Direção aprovada integrada ao Tuudo
 
-19 de outubro de 2026.
+19 de outubro de 2026. Complemento após a conferência do usuário na versão publicada: veja a seção final para a correção da migração e a aplicação aos módulos detalhados.
 
 O usuário aprovou a estrutura do mock-up, pediu tema escuro, aprovou a paleta e autorizou a integração ao projeto, com a observação de alinhar tamanhos de cards e espaçamentos.
 
@@ -33,3 +33,15 @@ A grade de Hoje foi medida em desktop: larguras e alturas iguais dentro de cada 
 Prévias finais: `docs/validation/tuudo-escuro-desktop.png`, `docs/validation/tuudo-escuro-mobile.png` e `docs/validation/tuudo-escuro-mobile-viewport.png`.
 
 Prévia local do aplicativo: http://127.0.0.1:4382/. Sem configuração de conta, escolha “Conhecer demonstração”. A configuração de serviços é a do projeto e não foi adicionada ou publicada nesta alteração.
+
+## Correção da integração completa
+
+A reprodução no site público confirmou que uma preferência antiga `{theme: 'light'}` mantinha a interface clara, enquanto uma sessão nova abria escura. A primeira entrega também deixou superfícies claras fixas em cards de contas, projeção das análises e cabeçalhos de investimentos; a reformulação de composição estava concentrada em Hoje. Não houve evidência para atribuir a divergência ao cache.
+
+A aparência agora tem versão 2. A preferência antiga é migrada uma única vez para escuro sem alterar `hideValues`. O script anterior à renderização usa a mesma regra. Escolher claro após essa migração continua válido, inclusive após recarregar. Um botão “Alternar tema” está disponível no cabeçalho. Os mecanismos existentes de atualização da PWA foram preservados.
+
+`modules-refresh.css` estende a identidade aprovada aos componentes reais de resumo financeiro, contas, faturas, orçamento, análises, patrimônio, câmbio, lançamentos, cadastros, conciliação, agenda, treinos, metas, assistente, Mais e dados/backup. Inclui navegação financeira por abas, lançamento rápido no desktop, cabeçalhos compactos, cards e espaçamentos consistentes, formulários escuros e cores de resultado legíveis. Explicações da projeção ficam disponíveis em um detalhe expansível; os avisos de projeção incompleta continuam visíveis. As barras de recebido/pago usam somente os totais já calculados pelo produto.
+
+O formato de dados e as regras de finanças, persistência, login e calendário não foram substituídos. Metas continua mostrando o estado vazio enquanto o produto não possui metas cadastradas; não foram copiadas metas ou conversas fictícias do mock-up.
+
+Validação desta correção: 24 testes passaram, incluindo migração de preferência antiga com privacidade preservada, escolha posterior do claro, todos os módulos em desktop/celular, cards de contas e investimentos preenchidos por respostas simuladas, análise financeira, lançamento rápido, acesso e calendário. A rotina `docs/validation/capture-approved-modules.mjs` captura 16 telas em 1440 e 390 pixels, começando com a preferência antiga clara. As 32 verificações locais passaram, sem erros de execução nem rolagem horizontal. Imagens em `docs/validation/modules-local/`; evidências da versão pública são registradas separadamente em `docs/validation/modules-public/` após a publicação.

@@ -197,6 +197,7 @@ function AppContent() {
             <span className="header-symbol">✳</span> Sua vida, por inteiro.
           </span>
           <div className="header-actions">
+            <button type="button" className="icon-button theme-toggle" aria-label="Alternar tema" aria-pressed={preferences.theme === 'dark'} title={preferences.theme === 'dark' ? 'Usar modo claro' : 'Ativar modo escuro'} onClick={() => updateUiPreferences({ theme: preferences.theme === 'dark' ? 'light' : 'dark' })}>{preferences.theme === 'dark' ? <Sun size={19}/> : <Moon size={19}/>}</button>
             <button
               type="button"
               className="icon-button value-visibility-toggle"
@@ -297,10 +298,10 @@ function AppContent() {
             <Route
               path="/assistente"
               element={
-                <section className="panel module">
+                <section className="panel module assistant-module">
                   <Sparkles size={30} />
-                  <h2>Um lugar para tirar as ideias da cabeça.</h2>
-                  <p>Capture uma tarefa e organize suas ideias no seu tempo.</p>
+                  <h2>Vamos abrir espaço.</h2>
+                  <p>Uma ideia agora. Um próximo passo depois.</p>
                   <button className="primary" onClick={() => setCapture(true)}>
                     <Plus size={18} /> Capturar uma ideia
                   </button>

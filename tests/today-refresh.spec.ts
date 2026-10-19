@@ -19,7 +19,7 @@ test('Today uses an aligned grid, real task progress and the approved default th
 test('Today keeps empty tasks truthful and respects an existing light preference',async({page})=>{
   await page.addInitScript(()=>{
     sessionStorage.setItem('tuudo.demo','true');
-    localStorage.setItem('tuudo.ui-preferences.v1',JSON.stringify({theme:'light',hideValues:false}));
+    localStorage.setItem('tuudo.ui-preferences.v1',JSON.stringify({theme:'light',hideValues:false,appearanceVersion:2}));
     localStorage.setItem('tuudo.demo.tasks.v1','[]');
   });
   await page.goto('/');
@@ -31,6 +31,22 @@ test('Today keeps empty tasks truthful and respects an existing light preference
   await expect(page.getByRole('img',{name:'0 de 1 tarefas concluídas, 0%'})).toBeVisible();
   await page.getByRole('button',{name:'Primeiro passo',exact:true}).click();
   await expect(page.getByRole('img',{name:'1 de 1 tarefas concluídas, 100%'})).toBeVisible();
+});
+
+test('the approved dark appearance migrates legacy light settings once and preserves privacy',async({page})=>{
+  await page.addInitScript(()=>{
+    sessionStorage.setItem('tuudo.demo','true');
+    if(!localStorage.getItem('tuudo.ui-preferences.v1'))localStorage.setItem('tuudo.ui-preferences.v1',JSON.stringify({theme:'light',hideValues:true}));
+  });
+  await page.goto('/');
+  await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
+  await expect(page.getByRole('button',{name:'Mostrar valores',exact:true})).toBeVisible();
+  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('tuudo.ui-preferences.v1')!))).toMatchObject({theme:'dark',hideValues:true,appearanceVersion:2});
+  await page.getByRole('button',{name:'Alternar tema',exact:true}).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme','light');
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme','light');
+  await expect(page.getByRole('button',{name:'Mostrar valores',exact:true})).toBeVisible();
 });
 
 test('signed-in Today renders the existing account balance and does not copy mock-up data',async({page})=>{
