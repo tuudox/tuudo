@@ -22,45 +22,54 @@ function accountsAfterCashOperation(data:FinanceData,previous:InvestmentOperatio
   });
 }
 
-function replay(data:FinanceData,operations:InvestmentOperation[]):Investment[]{
-  const positions=(data.investments||[]).map(item=>({...item}));
+type ReplayPosition=Investment&{costValueNative?:number};
+function replay(data:FinanceData,operations:InvestmentOperation[]):ReplayPosition[]{
+  const positions:ReplayPosition[]=(data.investments||[]).map(item=>({...item}));
   for(const op of [...operations].sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id))){
     const found=positions.find(item=>sameAsset({broker:item.broker,accountId:item.accountId,ticker:item.ticker},op));
     const index=found?positions.indexOf(found):-1;
     if(op.kind==='dividendo')continue;
     if(op.kind==='compra'){
       const purchaseBrl=brl(op.amountCents,op.fxRateToBrl),costBrl=purchaseBrl+brl(op.feeCents,op.fxRateToBrl);
-      if(index<0){positions.push({id:`operation:${op.id}`,ticker:op.ticker,name:op.name,type:op.assetType,quantity:op.quantity,currency:op.currency,broker:op.broker,accountId:op.accountId,currentValueBrl:purchaseBrl,costValueBrl:costBrl,active:true});continue;}
+      if(index<0){positions.push({id:`operation:${op.id}`,ticker:op.ticker,name:op.name,type:op.assetType,quantity:op.quantity,currency:op.currency,broker:op.broker,accountId:op.accountId,currentValueBrl:purchaseBrl,costValueBrl:costBrl,costValueNative:op.amountCents+op.feeCents,active:true});continue;}
       const item=positions[index],marketPerUnit=item.quantity>0?item.currentValueBrl/item.quantity:op.amountCents*op.fxRateToBrl/op.quantity;
-      positions[index]={...item,quantity:item.quantity+op.quantity,currentValueBrl:Math.round(item.currentValueBrl+marketPerUnit*op.quantity),costValueBrl:item.costValueBrl+costBrl,active:true,name:op.name||item.name,type:op.assetType||item.type};
+      positions[index]={...item,quantity:item.quantity+op.quantity,currentValueBrl:Math.round(item.currentValueBrl+marketPerUnit*op.quantity),costValueBrl:item.costValueBrl+costBrl,costValueNative:item.costValueNative===undefined?undefined:item.costValueNative+op.amountCents+op.feeCents,active:true,name:op.name||item.name,type:op.assetType||item.type};
       continue;
     }
     if(index<0||positions[index].quantity+1e-8<op.quantity)throw new Error(`Venda de ${op.ticker} excede a posição disponível.`);
     const item=positions[index],fraction=op.quantity/item.quantity;
-    positions[index]={...item,quantity:Math.max(0,item.quantity-op.quantity),currentValueBrl:Math.max(0,item.currentValueBrl-Math.round(item.currentValueBrl*fraction)),costValueBrl:Math.max(0,item.costValueBrl-Math.round(item.costValueBrl*fraction)),active:item.quantity-op.quantity>1e-8};
+    positions[index]={...item,quantity:Math.max(0,item.quantity-op.quantity),currentValueBrl:Math.max(0,item.currentValueBrl-Math.round(item.currentValueBrl*fraction)),costValueBrl:Math.max(0,item.costValueBrl-Math.round(item.costValueBrl*fraction)),costValueNative:item.costValueNative===undefined?undefined:Math.max(0,item.costValueNative-Math.round(item.costValueNative*fraction)),active:item.quantity-op.quantity>1e-8};
   }
   return positions;
 }
 
-export type InvestmentPosition=Investment&{quote?:InvestmentQuote};
+export type InvestmentPosition=Investment&{quote?:InvestmentQuote;costValueNative?:number};
 export function investmentPositions(data:FinanceData):InvestmentPosition[]{
   const quotes=new Map((data.investmentQuotes||[]).map(quote=>[quote.ticker.toLocaleUpperCase('pt-BR'),quote]));
   return replay(data,data.investmentOperations||[]).filter(item=>item.active&&item.quantity>0).map(item=>{
     const quote=quotes.get(item.ticker.toLocaleUpperCase('pt-BR'));
-    if(!quote||item.currency&&item.currency!=='BRL'||quote.currency!=='BRL')return item;
-    return {...item,currentValueBrl:Math.round(item.quantity*quote.price*100),quote};
+    if(!quote)return item;
+    if(quote.currency==='BRL'&&(!item.currency||item.currency==='BRL'))return {...item,currentValueBrl:Math.round(item.quantity*quote.price*100),quote};
+    if(quote.currency==='USD'&&item.currency==='USD'&&quote.fxRateToBrl&&quote.fxRateToBrl>0)return {...item,currentValueBrl:Math.round(item.quantity*quote.price*quote.fxRateToBrl*100),quote};
+    return item;
   });
 }
 
 export function investmentPerformance(item:Pick<Investment,'currentValueBrl'|'costValueBrl'>){
   const gainLossBrl=item.currentValueBrl-item.costValueBrl;
-  return {gainLossBrl,percent:item.costValueBrl>0?gainLossBrl/item.costValueBrl:undefined};
+  const percent=item.costValueBrl>0?gainLossBrl/item.costValueBrl:undefined;
+  const native=item as typeof item&{currency?:string;quantity?:number;quote?:InvestmentQuote;costValueNative?:number};
+  if(native.currency==='USD'&&native.quote?.currency==='USD'&&native.costValueNative!==undefined){
+    const gainLossNative=Math.round(native.quantity!*native.quote.price*100)-native.costValueNative;
+    return {gainLossBrl,percent,nativeGainLoss:gainLossNative,nativePercent:native.costValueNative>0?gainLossNative/native.costValueNative:undefined};
+  }
+  return {gainLossBrl,percent};
 }
 
 export function mergeInvestmentQuotes(data:FinanceData,updates:InvestmentQuote[]):FinanceData{
   const quotes=new Map((data.investmentQuotes||[]).map(quote=>[quote.ticker.toLocaleUpperCase('pt-BR'),quote]));
   for(const quote of updates){
-    if(!quote.ticker.trim()||!Number.isFinite(quote.price)||quote.price<=0||quote.currency!=='BRL'||!Number.isFinite(Date.parse(quote.fetchedAt)))continue;
+    if(!quote.ticker.trim()||!Number.isFinite(quote.price)||quote.price<=0||!['BRL','USD'].includes(quote.currency)||!Number.isFinite(Date.parse(quote.fetchedAt))||(quote.currency==='USD'&&(!Number.isFinite(quote.fxRateToBrl)||quote.fxRateToBrl!<=0)))continue;
     quotes.set(quote.ticker.toLocaleUpperCase('pt-BR'),{...quote,ticker:quote.ticker.toLocaleUpperCase('pt-BR')});
   }
   return {...data,investmentQuotes:[...quotes.values()],edited:true};

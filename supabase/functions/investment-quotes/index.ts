@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
 const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const brapiToken = Deno.env.get("BRAPI_API_TOKEN") ?? "";
+const alphaVantageKey = Deno.env.get("ALPHA_VANTAGE_API_KEY") ?? "";
 const admin = supabaseUrl && serviceRoleKey
   ? createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } })
   : null;
@@ -34,6 +35,16 @@ function respond(body: Record<string, unknown>, status: number, origin: string) 
   });
 }
 
+async function getJson(url: string, headers?: Headers) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 8_000);
+  try {
+    const response = await fetch(url, { headers, signal: controller.signal });
+    const payload = await response.json().catch(() => ({})) as Record<string, unknown>;
+    return { response, payload };
+  } finally { clearTimeout(timeout); }
+}
+
 Deno.serve(async (request: Request) => {
   const origin = request.headers.get("Origin") ?? "";
   if (!allowedOrigin(origin)) return new Response("Forbidden", { status: 403 });
@@ -56,31 +67,67 @@ Deno.serve(async (request: Request) => {
     const symbols = [...new Set(body.symbols.map(symbol => typeof symbol === "string" ? symbol.trim().toUpperCase() : ""))];
     if (symbols.some(symbol => !/^[A-Z0-9.-]{1,20}$/.test(symbol))) return respond({ error: "invalid_symbols" }, 400, origin);
 
-    const quotes: Array<{ ticker: string; price: number; currency: "BRL"; fetchedAt: string; marketTime?: string }> = [];
+    const quotes: Array<{ ticker: string; price: number; currency: "BRL" | "USD"; fxRateToBrl?: number; fetchedAt: string; marketTime?: string }> = [];
     const unavailable: string[] = [];
+    const brSymbols = symbols.filter(ticker => /^[A-Z]{4}\d{1,2}$/.test(ticker));
+    const usSymbols = symbols.filter(ticker => !/^[A-Z]{4}\d{1,2}$/.test(ticker));
     let needsToken = false;
-    for (const ticker of symbols) {
+    let needsAlphaVantageToken = false;
+    let providerLimitReached = false;
+
+    for (const ticker of brSymbols) {
       const headers = new Headers({ Accept: "application/json" });
       if (brapiToken) headers.set("Authorization", `Bearer ${brapiToken}`);
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 8_000);
       try {
-        const response = await fetch(`https://brapi.dev/api/quote/${encodeURIComponent(ticker)}`, { headers, signal: controller.signal });
-        const payload = await response.json().catch(() => ({})) as { results?: Array<{ symbol?: string; currency?: string; regularMarketPrice?: number; regularMarketTime?: string }> };
-        const item = payload.results?.find(result => result.symbol?.toUpperCase() === ticker);
-        if (!response.ok || !item || item.currency !== "BRL" || typeof item.regularMarketPrice !== "number" || !Number.isFinite(item.regularMarketPrice) || item.regularMarketPrice <= 0) {
+        const { response, payload } = await getJson(`https://brapi.dev/api/quote/${encodeURIComponent(ticker)}`, headers);
+        const results = Array.isArray(payload.results) ? payload.results as Array<Record<string, unknown>> : [];
+        const item = results.find(result => typeof result.symbol === "string" && result.symbol.toUpperCase() === ticker);
+        const price = item?.regularMarketPrice;
+        if (!response.ok || !item || item.currency !== "BRL" || typeof price !== "number" || !Number.isFinite(price) || price <= 0) {
           if (!brapiToken && (response.status === 401 || response.status === 403)) needsToken = true;
           unavailable.push(ticker);
           continue;
         }
-        quotes.push({ ticker, price: item.regularMarketPrice, currency: "BRL", fetchedAt: new Date().toISOString(), marketTime: item.regularMarketTime });
-      } catch {
-        unavailable.push(ticker);
-      } finally {
-        clearTimeout(timeout);
-      }
+        quotes.push({ ticker, price, currency: "BRL", fetchedAt: new Date().toISOString(), marketTime: typeof item.regularMarketTime === "string" ? item.regularMarketTime : undefined });
+      } catch { unavailable.push(ticker); }
     }
-    return respond({ quotes, unavailable, needsToken }, 200, origin);
+
+    if (usSymbols.length && !alphaVantageKey) {
+      unavailable.push(...usSymbols);
+      needsAlphaVantageToken = true;
+    } else if (usSymbols.length) {
+      // Alpha Vantage's free allowance is 25 requests/day. Reserve one request
+      // for USD/BRL and process at most 24 US symbols in a single refresh.
+      const selected = usSymbols.slice(0, 24);
+      unavailable.push(...usSymbols.slice(24));
+      const key = encodeURIComponent(alphaVantageKey);
+      try {
+        const fxResult = await getJson(`https://www.alphavantage.co/query?function=CURRENCY_EXCHANGE_RATE&from_currency=USD&to_currency=BRL&apikey=${key}`);
+        const fxData = fxResult.payload["Realtime Currency Exchange Rate"] as Record<string, unknown> | undefined;
+        const fx = Number(fxData?.["5. Exchange Rate"]);
+        if (!fxResult.response.ok || !Number.isFinite(fx) || fx <= 0) {
+          const hasLimit = Boolean(fxResult.payload.Note || fxResult.payload.Information);
+          providerLimitReached ||= hasLimit;
+          unavailable.push(...selected);
+        } else {
+          for (const ticker of selected) {
+            try {
+              const result = await getJson(`https://www.alphavantage.co/query?function=GLOBAL_QUOTE&symbol=${encodeURIComponent(ticker)}&apikey=${key}`);
+              const item = result.payload["Global Quote"] as Record<string, unknown> | undefined;
+              const price = Number(item?.["05. price"]);
+              if (!result.response.ok || !item || !Number.isFinite(price) || price <= 0) {
+                providerLimitReached ||= Boolean(result.payload.Note || result.payload.Information);
+                unavailable.push(ticker);
+                continue;
+              }
+              quotes.push({ ticker, price, currency: "USD", fxRateToBrl: fx, fetchedAt: new Date().toISOString(), marketTime: typeof item["07. latest trading day"] === "string" ? item["07. latest trading day"] : undefined });
+            } catch { unavailable.push(ticker); }
+          }
+        }
+      } catch { unavailable.push(...selected); }
+    }
+
+    return respond({ quotes, unavailable: [...new Set(unavailable)], needsToken, needsAlphaVantageToken, providerLimitReached }, 200, origin);
   } catch {
     return respond({ error: "quote_lookup_failed" }, 400, origin);
   }

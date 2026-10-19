@@ -47,6 +47,22 @@ test('B3 quotes update market valuation without changing the recorded cost or ca
   expect(updated.accounts).toEqual(data.accounts);
 });
 
+test('US quote converts the position to BRL while preserving USD return when acquisition cost is known',()=>{
+  const base={...structuredClone(data),investments:[],investmentOperations:[{id:'buy-us',kind:'compra' as const,date:'2026-10-18',broker:'NOMAD',accountId:'nomad',ticker:'AAPL',name:'Apple',assetType:'Stocks',quantity:2,amountCents:20000,feeCents:0,currency:'USD' as const,fxRateToBrl:5.5}]};
+  const updated=mergeInvestmentQuotes(base,[{ticker:'AAPL',price:120,currency:'USD',fxRateToBrl:5,fetchedAt:'2026-10-19T12:00:00.000Z',marketTime:'2026-10-19'}]);
+  const position=investmentPositions(updated)[0];
+  expect(position).toMatchObject({currentValueBrl:120000,costValueBrl:110000,costValueNative:20000});
+  expect(investmentPerformance(position)).toEqual({gainLossBrl:10000,percent:10000/110000,nativeGainLoss:4000,nativePercent:0.2});
+  expect(updated.accounts).toEqual(data.accounts);
+});
+
+test('legacy US position reports BRL return with FX disclosure when native cost is unknown',()=>{
+  const updated=mergeInvestmentQuotes(structuredClone(data),[{ticker:'AAPL',price:120,currency:'USD',fxRateToBrl:5,fetchedAt:'2026-10-19T12:00:00.000Z'}]);
+  const position=investmentPositions(updated).find(item=>item.ticker==='AAPL')!;
+  expect(position.currentValueBrl).toBe(120000);
+  expect(investmentPerformance(position)).toEqual({gainLossBrl:20000,percent:0.2});
+});
+
 test('editing and deleting an investment operation reverses the old cash effect exactly once',()=>{
   const first=saveInvestmentOperation(structuredClone(data),{id:'buy-edit',kind:'compra',date:'2026-10-18',broker:'NOMAD',accountId:'nomad',ticker:'AAPL',name:'Apple',assetType:'Stocks',quantity:1,amountCents:10000,feeCents:100,currency:'USD',fxRateToBrl:5.5});
   expect(first.accounts.find(item=>item.id==='nomad')?.balance).toBe(14900);
@@ -135,4 +151,24 @@ test('investment screen refreshes stale Brazilian quotes and shows per-asset ret
   await expect(page.locator('.investment-list')).toContainText('+42,86%');
   await expect(page.locator('.investment-quote-controls')).toContainText('1 ativo atualizado');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
+
+test('investment screen refreshes NOMAD quotes in USD and shows conversion rate',async({page})=>{
+  const userId='550e8400-e29b-41d4-a716-446655440012';
+  await page.addInitScript((id)=>localStorage.setItem('tuudo.auth.v1',JSON.stringify({access_token:'test.test.test',token_type:'bearer',expires_in:3600,expires_at:4102444800,refresh_token:'test-refresh',user:{id,aud:'authenticated',role:'authenticated',email:'test@example.com',app_metadata:{provider:'email',providers:['email']},user_metadata:{},created_at:'2026-10-17T12:00:00.000Z'}})),userId);
+  const snapshot={imported:true,balanceDate:'2026-10-17',accounts:[{id:'nomad',name:'NOMAD',currency:'USD',balance:25000}],movements:[],transfers:[],cards:[],charges:[],investments:[{id:'aapl',ticker:'AAPL',name:'Apple',type:'Stocks',quantity:2,currency:'USD',broker:'NOMAD',accountId:'nomad',currentValueBrl:110000,costValueBrl:100000,active:true}],investmentOperations:[],exchanges:[]};
+  await page.route('**/rest/v1/finance_snapshots**',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({state:snapshot,schema_version:1,updated_at:'2026-10-17T12:00:00.000Z'})}));
+  let requestedSymbols:unknown;
+  await page.route('**/functions/v1/investment-quotes',route=>{requestedSymbols=route.request().postDataJSON().symbols;return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({quotes:[{ticker:'AAPL',price:120,currency:'USD',fxRateToBrl:5,fetchedAt:new Date().toISOString(),marketTime:'2026-10-19'}],unavailable:[],needsToken:false,needsAlphaVantageToken:false})});});
+  await page.setViewportSize({width:390,height:844});
+  await page.goto('/financas');
+  await page.locator('.finance-mobile-menu summary').click();
+  await page.locator('.finance-mobile-menu-list').getByRole('button',{name:'Patrimônio'}).click();
+  await expect(page.locator('.investment-quote-controls')).toContainText('1 ativo atualizado');
+  expect(requestedSymbols).toEqual(['AAPL']);
+  await expect(page.locator('.investment-list')).toContainText('R$ 1.200,00');
+  await expect(page.locator('.investment-list')).toContainText('US$ 120,00');
+  await expect(page.locator('.investment-list')).toContainText('USD/BRL 5,00');
+  await expect(page.locator('.investment-list')).toContainText('+20% em R$ · inclui câmbio');
+  await expect(page.locator('.investment-list')).toContainText('em 19/10/2026');
 });

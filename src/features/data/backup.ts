@@ -102,9 +102,9 @@ function validateFinance(state: Row): FinanceData {
   });
   unique(investmentOperations);
   const investmentQuotes=list(state.investmentQuotes??[],'cotações de investimentos').map(item=>{
-    if(item.currency!=='BRL'||typeof item.price!=='number'||!Number.isFinite(item.price)||item.price<=0)throw new Error('Há cotações de investimento inválidas.');
+    if(!['BRL','USD'].includes(String(item.currency))||typeof item.price!=='number'||!Number.isFinite(item.price)||item.price<=0||(item.currency==='USD'&&(typeof item.fxRateToBrl!=='number'||!Number.isFinite(item.fxRateToBrl)||item.fxRateToBrl<=0)))throw new Error('Há cotações de investimento inválidas.');
     const marketTime=item.marketTime===undefined?undefined:dateTime(item.marketTime);
-    return {ticker:requiredText(item.ticker).toLocaleUpperCase('pt-BR'),price:item.price,currency:'BRL' as const,fetchedAt:dateTime(item.fetchedAt),marketTime};
+    return {ticker:requiredText(item.ticker).toLocaleUpperCase('pt-BR'),price:item.price,currency:item.currency as 'BRL'|'USD',fxRateToBrl:item.currency==='USD'?item.fxRateToBrl as number:undefined,fetchedAt:dateTime(item.fetchedAt),marketTime};
   });
   if(new Set(investmentQuotes.map(item=>item.ticker)).size!==investmentQuotes.length)throw new Error('Há cotações de ativos duplicadas.');
   const statementImports=list(state.statementImports??[],'extratos importados').map(batch=>{
