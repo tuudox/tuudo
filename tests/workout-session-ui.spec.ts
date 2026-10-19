@@ -83,6 +83,9 @@ test('mobile session saves sets, resumes after reload and displays history',asyn
   await cardio.getByLabel('Arquivo da atividade').setInputFiles([]);
   await cardio.getByLabel('Arquivo da atividade').setInputFiles({name:'atividade.gpx',mimeType:'application/xml',buffer:Buffer.from(xml)});
   await expect(cardio).toContainText('0 novas atividades; 1 já importadas');
+  await page.getByRole('button',{name:'Iniciar treino de Segunda',exact:true}).click();
+  await expect(page.locator('.workout-set-form').first().getByLabel('Quantidade')).toHaveValue('12');
+  await expect(page.locator('.workout-set-form').first().getByLabel('Carga (kg)')).toHaveValue('12,5');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
 });
 
@@ -105,9 +108,9 @@ test('measurements, photo comparison and pause controls work on mobile',async({p
   await page.screenshot({path:'docs/validation/workouts-mobile.png'});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
   await page.getByRole('button',{name:'Iniciar treino de Segunda',exact:true}).click();
-  await page.getByRole('button',{name:'Pausar',exact:true}).click();
+  await page.getByRole('button',{name:'Pausar descanso',exact:true}).click();
   await expect(page.locator('.workout-set-form').first().getByLabel('Quantidade')).toBeDisabled();
-  await page.getByRole('button',{name:'Retomar',exact:true}).click();
+  await page.getByRole('button',{name:'Retomar descanso',exact:true}).click();
   await expect(page.locator('.workout-set-form').first().getByLabel('Quantidade')).toBeEnabled();
 });
 
