@@ -64,15 +64,15 @@ button {
 }
 html[data-theme="dark"] {
   color-scheme: dark;
-  --ink: #edf4f5;
-  --mineral: #79c3dc;
-  --deep: #0c2632;
-  --muted: #afc2c9;
-  --line: #38545e;
-  --signal: #f2ce63;
-  --canvas: #102d38;
-  --surface: #173844;
-  --surface-soft: #1c414e;
+  --ink: #e8f0f4;
+  --mineral: #94cbe1;
+  --deep: #0c1c27;
+  --muted: #a4b7c2;
+  --line: #2a3b47;
+  --signal: #edce79;
+  --canvas: #0d171f;
+  --surface: #162630;
+  --surface-soft: #213b49;
 }
 html[data-theme="dark"] body { color: var(--ink); background: var(--canvas); }
 html[data-theme="dark"] .primary { color:var(--deep); }

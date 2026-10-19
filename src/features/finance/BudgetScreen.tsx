@@ -74,7 +74,7 @@ export function BudgetScreen({ data, month, currency, userId }: BudgetScreenProp
 
   return <section className="budget-screen" aria-labelledby="budget-title">
     <div className="budget-hero">
-      <div><span className="eyebrow">PLANO DO MÊS</span><h2 id="budget-title">Seu orçamento em {monthLabel}</h2><p>Defina limites que façam sentido para sua rotina. O TUUDO acompanha o que já saiu e o que está previsto.</p></div>
+      <div><span className="eyebrow">Plano do mês</span><h2 id="budget-title">Seu orçamento em {monthLabel}</h2><p>Seus limites. Seu ritmo de gastos.</p></div>
       <div className="budget-hero-mark" aria-hidden="true"><Target size={27}/><strong>{totalLimit ? `${Math.round(totalSpent / totalLimit * 100)}%` : '—'}</strong><span>utilizado</span></div>
     </div>
     <div className="budget-overview"><div><span>Planejado</span><strong>{money(totalLimit, currency)}</strong></div><div><span>Comprometido</span><strong>{money(totalSpent, currency)}</strong></div><div><span>Disponível</span><strong className={totalLimit - totalSpent < 0 ? 'budget-negative' : ''}>{money(totalLimit - totalSpent, currency)}</strong></div></div>

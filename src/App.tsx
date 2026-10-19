@@ -24,13 +24,14 @@ import { CaptureDialog } from "./components/CaptureDialog";
 import { PwaStatus } from "./components/PwaStatus";
 import { CalendarPanel } from "./features/calendar/CalendarPanel";
 import { useGoogleCalendar } from "./features/calendar/useGoogleCalendar";
-import { BrandMark, DayOverview } from "./components/DayOverview";
+import { BrandMark } from "./components/DayOverview";
+import { TodayDashboard } from "./components/TodayDashboard";
 import { AuthProvider } from "./features/auth/AuthContext";
 import { useAuth } from "./features/auth/auth-state";
 import { AuthScreen } from "./features/auth/AuthScreen";
 import { useTasks } from "./features/tasks/useTasks";
 import { supabase } from "./lib/supabase";
-import { money } from "./features/finance/finance-data";
+
 import { AppDataScreen } from "./features/data/AppDataScreen";
 import { useUiPreferences, updateUiPreferences } from "./preferences/ui-preferences";
 const modules = [
@@ -54,7 +55,7 @@ function AppContent() {
   const financePage = currentPath === "/financas";
   const financeView = new URLSearchParams(location.search).get("view");
   const moreActive = ["/mais", "/metas", "/dados"].includes(currentPath) || (financePage && ["manage", "reconciliation"].includes(financeView || ""));
-  const dateLabel = financePage ? "Consulta financeira" : new Intl.DateTimeFormat("pt-BR", { dateStyle: "full", timeZone: "America/Sao_Paulo" }).format(new Date());
+  const dateLabel = financePage ? "Consulta financeira" : new Intl.DateTimeFormat("pt-BR", { dateStyle: "full", timeZone: "America/Sao_Paulo" }).format(new Date(auth.session ? calendar.now : "2026-10-17T12:00:00Z"));
   const { tasks, loading, busy, error, status, add, toggle, retry } = useTasks(
     auth.session?.user.id,
   );
@@ -196,6 +197,7 @@ function AppContent() {
             <span className="header-symbol">✳</span> Sua vida, por inteiro.
           </span>
           <div className="header-actions">
+            <button type="button" className="icon-button theme-toggle" aria-label="Alternar tema" aria-pressed={preferences.theme === 'dark'} title={preferences.theme === 'dark' ? 'Usar modo claro' : 'Ativar modo escuro'} onClick={() => updateUiPreferences({ theme: preferences.theme === 'dark' ? 'light' : 'dark' })}>{preferences.theme === 'dark' ? <Sun size={19}/> : <Moon size={19}/>}</button>
             <button
               type="button"
               className="icon-button value-visibility-toggle"
@@ -221,7 +223,7 @@ function AppContent() {
             </button>
           </div>
         </header>
-        <main id="main" className={financePage ? "finance-main" : undefined}>
+        <main id="main" className={financePage ? "finance-main" : currentPath === "/" ? "today-main" : undefined}>
           {accountError && (
             <p role="alert" className="form-error">
               {accountError}
@@ -238,11 +240,7 @@ function AppContent() {
                       path={m.path}
                       element={
                         m.path === "/" ? (
-                          <>
-                            Seu dia.
-                            <br />
-                            <span>Do seu jeito.</span>
-                          </>
+                          "Seu dia, em equilíbrio."
                         ) : (
                           m.title
                         )
@@ -254,7 +252,7 @@ function AppContent() {
                   <Route path="*" element="Página não encontrada" />
                 </Routes>
               </h1>
-              <p>{financePage ? "Seu dinheiro, com clareza para decidir." : "Dinheiro, movimento e tempo. Tudo encontra seu lugar."}</p>
+              {currentPath !== "/" && <p>{financePage ? "Seu dinheiro, com clareza para decidir." : "Seu espaço para organizar o que importa."}</p>}
             </div>
             <span className="badge">{financePage ? "Finanças" : currentPath === "/dados" ? "Dados da sua conta" : auth.session ? "Seu espaço pessoal" : "Demonstração"}</span>
           </div>
@@ -262,64 +260,7 @@ function AppContent() {
             <Route
               path="/"
               element={
-                <>
-                  <DayOverview pending={tasks.filter((t) => !t.done).length} demo={!auth.session} calendar={calendar} />
-                  <div className="dashboard">
-                    <CalendarPanel calendar={calendar} demo={!auth.session} onEnter={()=>auth.setDemo(false)}/>
-                    <section className="panel today-finance">
-                      <div className="panel-heading">
-                        <h2>Seu dinheiro</h2>
-                        <Wallet size={21} />
-                      </div>
-                      <p>Saldo disponível</p>
-                      {financeBalanceLoading ? <p className="amount-unavailable" role="status">Consultando suas finanças…</p> : financeBalance === null ? <p className="amount-unavailable">Nenhum saldo registrado em Finanças.</p> : <strong className="amount">{money(financeBalance)}</strong>}
-                      <div className="budget">
-                        <span>Base do saldo</span>
-                        <b>{financeBalance === null ? "Sem saldo" : "Saldo cadastrado"}</b>
-                      </div>
-                      <p className="budget-note">
-                        O saldo reflete os valores registrados no TUUDO e pode diferir do atualizado pela instituição.
-                      </p>
-                      <NavLink className="text-link" to="/financas">
-                        Cuidar das finanças ↗
-                      </NavLink>
-                    </section>
-                    <section className="panel today-tasks">
-                      <div className="panel-heading">
-                        <h2>
-                          Uma coisa de cada vez
-                          <span className="section-count">
-                            {tasks.filter((t) => t.done).length} de{" "}
-                            {tasks.length} concluídas
-                          </span>
-                        </h2>
-                        <button
-                          className="icon-button"
-                          aria-label="Adicionar tarefa"
-                          onClick={() => setCapture(true)}
-                        >
-                          <Plus />
-                        </button>
-                      </div>
-                      {taskList}
-                    </section>
-                    <section className="movement">
-                      <Dumbbell size={32} />
-                      <div>
-                        <span className="eyebrow">Movimento</span>
-                        <h3>
-                          Desligue um pouco.
-                          <br />
-                          Mova-se um tanto.
-                        </h3>
-                        <p>Organize sua rotina de movimento.</p>
-                      </div>
-                      <NavLink to="/treinos" aria-label="Abrir treino">
-                        <ArrowUpRight />
-                      </NavLink>
-                    </section>
-                  </div>
-                </>
+                <TodayDashboard tasks={tasks} loading={loading} error={error} taskList={taskList} calendar={calendar} demo={!auth.session} financeBalance={financeBalance} financeBalanceLoading={financeBalanceLoading} onCapture={() => setCapture(true)} onEnter={() => auth.setDemo(false)} />
               }
             />
             <Route
@@ -357,10 +298,10 @@ function AppContent() {
             <Route
               path="/assistente"
               element={
-                <section className="panel module">
+                <section className="panel module assistant-module">
                   <Sparkles size={30} />
-                  <h2>Um lugar para tirar as ideias da cabeça.</h2>
-                  <p>Capture uma tarefa e organize suas ideias no seu tempo.</p>
+                  <h2>Vamos abrir espaço.</h2>
+                  <p>Uma ideia agora. Um próximo passo depois.</p>
                   <button className="primary" onClick={() => setCapture(true)}>
                     <Plus size={18} /> Capturar uma ideia
                   </button>

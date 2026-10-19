@@ -34,3 +34,5 @@ supabase/.temp/
 supabase/.branches/
 .backups/
 docs/validation/*.png
+docs/validation/modules-local/
+docs/validation/modules-public/
