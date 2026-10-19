@@ -48,6 +48,18 @@ test('older complete backups without workout plans remain importable', () => {
   expect(parseAppBackup(JSON.stringify(legacy)).tables.training_plans).toEqual([]);
 });
 
+test('workout additions survive complete backup parsing',()=>{
+  const copy=structuredClone(backup);
+  const state=copy.tables.training_plans[0].state;
+  state.measures=[{id:'measure',date:'2026-10-19',weightKg:82}];
+  state.cardio=[{id:'cardio',date:'2026-10-19',mode:'Corrida',minutes:30,intensity:'Moderada',distanceKm:5,heartRate:140}];
+  state.targets=[{id:'target',type:'cardio_minutes',start:'2026-10-01',deadline:'2026-10-31',initial:0,target:90}];
+  const parsed=parseAppBackup(JSON.stringify(copy));
+  expect(parsed.tables.training_plans[0].state.measures).toEqual(state.measures);
+  expect(parsed.tables.training_plans[0].state.cardio).toEqual(state.cardio);
+  expect(parsed.tables.training_plans[0].state.targets).toEqual(state.targets);
+});
+
 test('full app backup rejects workout plans with mismatched weekdays', () => {
   const invalid = structuredClone(backup) as { tables: Record<string, unknown> };
   const plans = invalid.tables.training_plans as Array<{ state: ReturnType<typeof createTrainingPlan> }>;

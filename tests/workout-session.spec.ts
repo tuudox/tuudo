@@ -1,0 +1,63 @@
+import { test, expect } from '@playwright/test';
+import { createTrainingPlan, validateTrainingPlan } from '../src/features/workouts/workout-plan';
+import { startWorkout, saveWorkoutSession, remainingRest, validateWorkoutSessions, previousWorkoutSet } from '../src/features/workouts/workout-session';
+
+const makePlan=()=>createTrainingPlan({goal:'hypertrophy',frequency:3,weekdays:[1,3,5],setup:'full_gym',focus:[],experience:'beginner'});
+
+test('session snapshots its exercises and survives plan serialization',()=>{
+  const plan=makePlan();
+  const started=startWorkout(plan,1);
+  plan.days[0].exercises[0].name='Ficha alterada';
+  expect(started.sessions![0].exercises[0].name).not.toBe('Ficha alterada');
+  expect(validateTrainingPlan(JSON.parse(JSON.stringify(started)))).toEqual(started);
+  expect(()=>startWorkout(started,3)).toThrow('Retome');
+});
+
+test('records sets, finishes a partial workout and preserves previous sessions',()=>{
+  const plan=startWorkout(makePlan(),1);
+  const session={...plan.sessions![0],sets:[{exerciseIndex:0,setIndex:0,value:12,unit:'reps' as const,loadKg:12.5,completedAt:new Date().toISOString()}],restUntil:Date.now()+90000};
+  const saved=saveWorkoutSession(plan,session);
+  expect(plan.sessions![0].sets).toEqual([]);
+  expect(saved.sessions![0].sets[0].loadKg).toBe(12.5);
+  const finished=saveWorkoutSession(saved,{...session,finishedAt:new Date().toISOString(),restUntil:undefined});
+  expect(startWorkout(finished,3).sessions).toHaveLength(2);
+  expect(validateTrainingPlan(finished)).toEqual(finished);
+});
+
+test('rejects duplicated, invalid or unlinked sets',()=>{
+  const session=startWorkout(makePlan(),1).sessions![0];
+  const set={exerciseIndex:0,setIndex:0,value:10,unit:'reps' as const,loadKg:0,completedAt:new Date().toISOString()};
+  expect(()=>validateWorkoutSessions([{...session,sets:[set,set]}])).toThrow();
+  expect(()=>validateWorkoutSessions([{...session,sets:[{...set,loadKg:-1}]}])).toThrow();
+  expect(()=>validateWorkoutSessions([{...session,sets:[{...set,exerciseIndex:90}]}])).toThrow();
+  expect(()=>validateWorkoutSessions([{...session,sets:[null]}])).toThrow();
+  expect(()=>validateWorkoutSessions([session,{...session,id:'another'}])).toThrow();
+});
+
+test('rest follows absolute deadline after leaving the screen',()=>{
+  expect(remainingRest(91000,1000)).toBe(90);
+  expect(remainingRest(91000,90500)).toBe(1);
+  expect(remainingRest(91000,95000)).toBe(0);
+  expect(remainingRest(undefined,1000)).toBe(0);
+});
+
+test('previous performance matches names across reordered exercises and skips warmup',()=>{
+  const previous=startWorkout(makePlan(),1,'2026-10-18T12:00:00Z').sessions![0];
+  previous.finishedAt='2026-10-18T13:00:00Z';
+  previous.sets=[{exerciseIndex:0,setIndex:0,value:10,unit:'reps',loadKg:20,completedAt:previous.startedAt}];
+  const current={...previous,id:'current',startedAt:'2026-10-19T12:00:00Z',finishedAt:undefined,sets:[]};
+  expect(previousWorkoutSet([previous,current],current,previous.exercises[0].name,0)?.loadKg).toBe(20);
+  expect(previousWorkoutSet([previous],current,'Outro exercício',0)).toBeUndefined();
+  expect(previousWorkoutSet([previous],current,previous.exercises[0].name,1)).toBeUndefined();
+  previous.sets[0].kind='warmup';
+  expect(previousWorkoutSet([previous],current,previous.exercises[0].name,0)).toBeUndefined();
+});
+
+test('validates optional effort and kind while supporting old records',()=>{
+  const session=startWorkout(makePlan(),1).sessions![0];
+  const set={exerciseIndex:0,setIndex:0,value:10,unit:'reps' as const,loadKg:0,completedAt:session.startedAt};
+  expect(()=>validateWorkoutSessions([{...session,sets:[set]}])).not.toThrow();
+  expect(()=>validateWorkoutSessions([{...session,sets:[{...set,kind:'warmup',effort:4}]}])).not.toThrow();
+  expect(()=>validateWorkoutSessions([{...session,sets:[{...set,effort:11}]}])).toThrow();
+  expect(()=>validateWorkoutSessions([{...session,sets:[{...set,kind:'invalid'}]}])).toThrow();
+});

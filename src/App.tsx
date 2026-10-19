@@ -391,7 +391,7 @@ function AppContent() {
           }}
         />
       )}
-      {!capture && <button className="quick-entry-fab" type="button" aria-label="Fazer lançamento rápido" onClick={() => { navigate("/financas?view=quick"); window.dispatchEvent(new Event("tuudo:open-quick-entry")); }}><Plus size={21}/><span>Lançar</span></button>}
+      {!capture && currentPath!=="/treinos" && <button className="quick-entry-fab" type="button" aria-label="Fazer lançamento rápido" onClick={() => { navigate("/financas?view=quick"); window.dispatchEvent(new Event("tuudo:open-quick-entry")); }}><Plus size={21}/><span>Lançar</span></button>}
       <PwaStatus />
     </>
   );

@@ -1,3 +1,7 @@
+import { validateBodyMeasures, type BodyMeasure } from './body-progress';
+import { validateCardio, type CardioEntry } from './cardio';
+import { validateWorkoutTargets, type WorkoutTarget } from './workout-targets';
+import { validateWorkoutSessions, type WorkoutSession } from './workout-session';
 export const workoutGoals = [
   { value: 'hypertrophy', label: 'Ganho de massa muscular' },
   { value: 'fat_loss', label: 'Perda de peso e condicionamento' },
@@ -22,10 +26,13 @@ export type TrainingProfile = {
   focus: WorkoutFocus[];
   experience: 'beginner' | 'intermediate' | 'advanced';
   limitations?: string;
+  equipment?:string[];
+  excludedExercises?:string[];
+  minutes?:number;
 };
-export type PlannedExercise = { name: string; focus: WorkoutFocus; sets: number; reps: string; restSeconds: number };
+export type PlannedExercise = { name: string; focus: WorkoutFocus; sets: number; reps: string; restSeconds: number; loadKg?: number };
 export type PlannedWorkoutDay = { weekday: number; title: string; focus: WorkoutFocus[]; exercises: PlannedExercise[] };
-export type TrainingPlan = { schema_version: 1; profile: TrainingProfile; split: string; days: PlannedWorkoutDay[]; generatedAt: string };
+export type TrainingPlan = { schema_version: 1; workoutReminders?: boolean; sessions?: WorkoutSession[]; targets?: WorkoutTarget[]; cardio?: CardioEntry[]; measures?: BodyMeasure[]; profile: TrainingProfile; split: string; days: PlannedWorkoutDay[]; generatedAt: string };
 
 const labels = new Map<WorkoutFocus, string>(workoutFocusAreas.map(item => [item.value, item.label]));
 const groups: WorkoutFocus[] = ['legs', 'glutes', 'chest', 'back', 'shoulders', 'arms', 'core'];
@@ -85,13 +92,13 @@ export function createTrainingPlan(profile: TrainingProfile, generatedAt = new D
   const restSeconds = profile.goal === 'strength' ? 120 : 90;
   const days = profile.weekdays.slice().sort((a, b) => a - b).map((weekday, index) => {
     const targets = template.targets[index];
-    const focus = profile.focus.find(item => targets.includes(item));
-    const orderedTargets = focus ? [...targets.filter(item => item !== focus), focus] : targets;
+    const priorities = targets.filter(item => profile.focus.includes(item));
+    const orderedTargets = [...priorities, ...targets.filter(item => !priorities.includes(item))];
     const dayFocus = [...new Set(orderedTargets)];
     const exercises = dayFocus.map((area, exerciseIndex) => ({
       name: exerciseBySetup[profile.setup][area][(index + exerciseIndex) % exerciseBySetup[profile.setup][area].length],
       focus: area,
-      sets: area === focus ? sets + 1 : sets,
+      sets: priorities.includes(area) ? sets + 1 : sets,
       reps,
       restSeconds,
     }));
@@ -104,14 +111,22 @@ export function validateTrainingPlan(value: unknown): TrainingPlan {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('O planejamento de treino está inválido.');
   const plan = value as Partial<TrainingPlan>;
   const p = plan.profile;
-  if (plan.schema_version !== 1 || !p || !['hypertrophy', 'fat_loss', 'strength', 'wellbeing'].includes(p.goal) || !Number.isInteger(p.frequency) || p.frequency! < 2 || p.frequency! > 6 || !Array.isArray(p.weekdays) || p.weekdays.length !== p.frequency || new Set(p.weekdays).size !== p.frequency || p.weekdays.some(day => !Number.isInteger(day) || day < 0 || day > 6) || !['full_gym', 'home_weights', 'bodyweight', 'studio'].includes(p.setup) || !['beginner', 'intermediate', 'advanced'].includes(p.experience) || !Array.isArray(p.focus) || p.focus.length > 3 || !p.focus.every(item => workoutFocusAreas.some(area => area.value === item)) || new Set(p.focus).size !== p.focus.length || typeof plan.split !== 'string' || plan.split.length > 100 || !Array.isArray(plan.days) || plan.days.length !== p.frequency || !Number.isFinite(Date.parse(plan.generatedAt || ''))) throw new Error('O perfil ou a divisão de treinos está inválido.');
+  if (plan.schema_version !== 1 || !p || !['hypertrophy', 'fat_loss', 'strength', 'wellbeing'].includes(p.goal) || !Number.isInteger(p.frequency) || p.frequency! < 2 || p.frequency! > 6 || !Array.isArray(p.weekdays) || p.weekdays.length !== p.frequency || new Set(p.weekdays).size !== p.frequency || p.weekdays.some(day => !Number.isInteger(day) || day < 0 || day > 6) || !['full_gym', 'home_weights', 'bodyweight', 'studio'].includes(p.setup) || !['beginner', 'intermediate', 'advanced'].includes(p.experience) || !Array.isArray(p.focus) || p.focus.length > workoutFocusAreas.length || !p.focus.every(item => workoutFocusAreas.some(area => area.value === item)) || new Set(p.focus).size !== p.focus.length || typeof plan.split !== 'string' || plan.split.length > 100 || !Array.isArray(plan.days) || plan.days.length !== p.frequency || !Number.isFinite(Date.parse(plan.generatedAt || ''))) throw new Error('O perfil ou a divisão de treinos está inválido.');
   for (const number of [p.weightKg, p.heightCm]) if (number !== undefined && (!Number.isFinite(number) || number <= 0)) throw new Error('Peso e altura devem ser valores positivos.');
   if (p.limitations !== undefined && (typeof p.limitations !== 'string' || p.limitations.length > 500)) throw new Error('A observação sobre limitações físicas está muito longa.');
+  for(const list of [p.equipment,p.excludedExercises])if(list!==undefined&&(!Array.isArray(list)||list.length>100||list.some(item=>typeof item!=='string'||!item.trim()||item.length>100)))throw new Error('Preferências de equipamentos ou exercícios inválidas.');
+  if(p.minutes!==undefined&&(!Number.isInteger(p.minutes)||p.minutes<10||p.minutes>120))throw new Error('O tempo disponível deve estar entre 10 e 120 minutos.');
   for (const day of plan.days) {
     if (!Number.isInteger(day.weekday) || day.weekday < 0 || day.weekday > 6 || typeof day.title !== 'string' || day.title.length > 100 || !Array.isArray(day.focus) || !day.focus.every(item => workoutFocusAreas.some(area => area.value === item)) || !Array.isArray(day.exercises) || day.exercises.length > 12) throw new Error('Há dias ou exercícios inválidos no planejamento.');
     for (const exercise of day.exercises) if (typeof exercise.name !== 'string' || exercise.name.length > 100 || !workoutFocusAreas.some(area => area.value === exercise.focus) || !Number.isInteger(exercise.sets) || exercise.sets < 1 || exercise.sets > 8 || typeof exercise.reps !== 'string' || exercise.reps.length > 20 || !Number.isInteger(exercise.restSeconds) || exercise.restSeconds < 0 || exercise.restSeconds > 600) throw new Error('Há exercícios inválidos no planejamento.');
   }
   if (new Set(plan.days.map(day => day.weekday)).size !== plan.days.length || plan.days.some(day => !p.weekdays.includes(day.weekday))) throw new Error('Os dias planejados não correspondem aos dias escolhidos.');
+  if (plan.sessions !== undefined) validateWorkoutSessions(plan.sessions);
+  if (plan.targets !== undefined) validateWorkoutTargets(plan.targets);
+  if (plan.cardio !== undefined) validateCardio(plan.cardio);
+  if (plan.measures !== undefined) validateBodyMeasures(plan.measures);
+  for(const day of plan.days) for(const exercise of day.exercises) if(exercise.loadKg!==undefined&&(!Number.isFinite(exercise.loadKg)||exercise.loadKg<0||exercise.loadKg>2000))throw new Error('Carga planejada inválida.');
+  if(plan.workoutReminders!==undefined&&typeof plan.workoutReminders!=='boolean')throw new Error('Preferência de avisos inválida.');
   return plan as TrainingPlan;
 }
 

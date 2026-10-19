@@ -13,19 +13,21 @@ self.addEventListener('push', event => {
   try { payload = event.data?.json() || {}; } catch { payload = {}; }
   const title = typeof payload.title === 'string' ? payload.title : 'Lembrete de vencimento';
   const body = typeof payload.body === 'string' ? payload.body : 'Há contas ou faturas próximas do vencimento. Abra o TUUDO para conferir.';
+  const workout=payload.kind==='workout-rest';
   event.waitUntil(self.registration.showNotification(title, {
     body,
     icon: '/icon-192.png',
     badge: '/icon-192.png',
-    tag: 'tuudo-due-reminder',
-    data: { url: '/financas' },
+    tag: workout && typeof payload.tag==='string' ? payload.tag : 'tuudo-due-reminder',
+    ...(workout ? {silent:true} : {}),
+    data: { url: workout ? '/treinos' : '/financas' },
   }));
 });
 
 self.addEventListener('notificationclick', event => {
   event.notification.close();
   event.waitUntil((async () => {
-    const targetUrl = new URL('/financas', self.location.origin).href;
+    const targetUrl = new URL(event.notification.data?.url==='/treinos'?'/treinos':'/financas', self.location.origin).href;
     const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     for (const client of windows) {
       if ('focus' in client) {

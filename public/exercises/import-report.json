@@ -1,0 +1,14 @@
+{
+  "sourceCount": 876,
+  "translatedCount": 871,
+  "missingTranslation": [
+    "Iron_Cross",
+    "One-Arm_Kettlebell_Swings",
+    "Push_Press",
+    "Side_Bridge",
+    "Side_Jackknife"
+  ],
+  "translationSource": "https://github.com/gugeldev/exercicios-bd-ptbr",
+  "translationLicense": "CC0-1.0",
+  "images": "Only the 13 previously imported exercises have local images. No additional media imported."
+}

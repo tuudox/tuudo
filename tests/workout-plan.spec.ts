@@ -23,6 +23,23 @@ test('bodyweight plan uses exercises that need no weights or extra equipment', (
   expect(plan.days.flatMap(day => day.exercises).some(exercise => /elástico|halter|polia|máquina/i.test(exercise.name))).toBe(false);
 });
 
+test('honors every selected priority and accepts more than three regions', () => {
+  const plan = createTrainingPlan({ ...profile, focus: ['chest', 'back', 'legs', 'glutes'] });
+  expect(validateTrainingPlan(plan)).toEqual(plan);
+  for (const day of plan.days) {
+    for (const exercise of day.exercises) {
+      expect(exercise.sets).toBe(plan.profile.focus.includes(exercise.focus) ? 4 : 3);
+    }
+  }
+});
+
+test('whole body uses a balanced plan without extra priority sets', () => {
+  const plan = createTrainingPlan({ ...profile, focus: [] });
+  expect(validateTrainingPlan(plan)).toEqual(plan);
+  expect(plan.days.flatMap(day => day.exercises).every(exercise => exercise.sets === 3)).toBe(true);
+  expect(new Set(plan.days.flatMap(day => day.focus)).size).toBe(7);
+});
+
 test('rejects profile and plan day mismatches', () => {
   expect(() => createTrainingPlan({ ...profile, weekdays: [1, 2] })).toThrow('dias de treino');
   const plan = createTrainingPlan({ ...profile, focus: [...profile.focus] }, '2026-10-18T00:00:00.000Z');

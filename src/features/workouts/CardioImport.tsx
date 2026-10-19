@@ -1,0 +1,10 @@
+import {useState} from 'react';
+import type {TrainingPlan} from './workout-plan';
+import {parseCardioFile} from './cardio-import';
+import type {CardioEntry} from './cardio';
+export function CardioImport({plan,onSave}:{plan:TrainingPlan;onSave:(plan:TrainingPlan)=>Promise<void>}){
+  const [preview,setPreview]=useState<CardioEntry[]>([]),[error,setError]=useState(''),[saving,setSaving]=useState(false);
+  async function read(file:File|undefined){if(!file)return;setError('');setPreview([]);try{if(file.size>10000000)throw new Error('O arquivo deve ter até 10 MB.');const entries=parseCardioFile(await file.text());setPreview(entries);}catch(reason){setError(reason instanceof Error?reason.message:'Não foi possível ler o arquivo.');}}
+  const fresh=preview.filter(item=>!plan.cardio?.some(existing=>existing.importKey===item.importKey||existing.importKey?.split(':').slice(1).join(':')===item.importKey?.split(':').slice(1).join(':')));
+  return <details className="cardio-import"><summary>Importar atividade de relógio (GPX/TCX)</summary><p>Exporte um GPX com horários ou TCX pelo serviço que recebe suas atividades. Revise antes de confirmar. A importação não conecta diretamente o relógio; modalidade e intensidade podem precisar de ajuste. Coordenadas não são armazenadas.</p><label>Arquivo da atividade<input type="file" accept=".gpx,.tcx,application/xml,text/xml" disabled={saving} onChange={event=>void read(event.target.files?.[0])}/></label>{preview.length>0&&<><p>{fresh.length} novas atividades; {preview.length-fresh.length} já importadas.</p><ul>{fresh.map(item=><li key={item.id}>{item.date} · {item.minutes} min · {item.distanceKm??'—'} km · {item.mode}</li>)}</ul><button className="capture" disabled={saving||!fresh.length} onClick={async()=>{setSaving(true);try{await onSave({...plan,cardio:[...(plan.cardio||[]),...fresh]});setPreview([]);}catch(reason){setError(reason instanceof Error?reason.message:'Não foi possível importar.');}finally{setSaving(false);}}}>Confirmar importação</button></>}{error&&<p role="alert">{error}</p>}</details>;
+}

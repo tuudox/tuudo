@@ -1,0 +1,58 @@
+import { quickWorkout } from './workout-adaptation';
+import type { PlannedWorkoutDay, TrainingPlan } from './workout-plan';
+
+export type CompletedSet = { exerciseIndex:number; setIndex:number; value:number; unit:'reps'|'seconds'; loadKg:number; completedAt:string; kind?:'work'|'warmup'; effort?:number };
+export type WorkoutSession = { id:string; weekday:number; title:string; exercises:PlannedWorkoutDay['exercises']; startedAt:string; finishedAt?:string; sets:CompletedSet[]; pausedRestSeconds?:number; fatigue?:number; soreness?:number; restUntil?:number };
+
+export function validateWorkoutSessions(value: unknown): asserts value is WorkoutSession[] {
+  if (!Array.isArray(value) || value.length > 5000) throw new Error('Histórico de treinos inválido.');
+  const ids = new Set<string>();
+  for (const session of value as WorkoutSession[]) {
+    if (!session || typeof session.id !== 'string' || !session.id || ids.has(session.id) || !Number.isInteger(session.weekday) || session.weekday < 0 || session.weekday > 6 || typeof session.title !== 'string' || session.title.length > 100 || !Number.isFinite(Date.parse(session.startedAt)) || (session.finishedAt !== undefined && (!Number.isFinite(Date.parse(session.finishedAt)) || Date.parse(session.finishedAt)<Date.parse(session.startedAt))) || (session.restUntil !== undefined && (!Number.isFinite(session.restUntil) || session.restUntil < 0)) || !Array.isArray(session.exercises) || !session.exercises.length || session.exercises.length > 12 || !Array.isArray(session.sets)) throw new Error('Histórico de treinos inválido.');
+    for(const score of [session.fatigue,session.soreness])if(score!==undefined&&(!Number.isInteger(score)||score<0||score>10))throw new Error('Avaliação do treino inválida.');
+    if(session.pausedRestSeconds!==undefined&&(!Number.isInteger(session.pausedRestSeconds)||session.pausedRestSeconds<0||session.pausedRestSeconds>86400))throw new Error('Descanso pausado inválido.');
+    ids.add(session.id);
+    for (const exercise of session.exercises) if (!exercise || typeof exercise.name !== 'string' || !exercise.name.trim() || exercise.name.length>100 || !['chest','back','shoulders','arms','legs','glutes','core'].includes(exercise.focus) || !Number.isInteger(exercise.sets) || exercise.sets<1 || exercise.sets>8 || typeof exercise.reps !== 'string' || exercise.reps.length>20 || !Number.isInteger(exercise.restSeconds) || exercise.restSeconds<0 || exercise.restSeconds>600) throw new Error('Exercício do histórico inválido.');
+    for(const exercise of session.exercises)if(exercise.loadKg!==undefined&&(!Number.isFinite(exercise.loadKg)||exercise.loadKg<0||exercise.loadKg>2000))throw new Error('Carga planejada inválida.');
+    const keys = new Set<string>();
+    for (const set of session.sets) {
+      if (!set) throw new Error('Série registrada inválida.');
+      if (set.kind!==undefined&&!['work','warmup'].includes(set.kind) || set.effort!==undefined&&(!Number.isInteger(set.effort)||set.effort<1||set.effort>10)) throw new Error('Tipo ou esforço da série inválido.');
+      const key = `${set.exerciseIndex}:${set.setIndex}`;
+      if (!set || !Number.isInteger(set.exerciseIndex) || !session.exercises[set.exerciseIndex] || !Number.isInteger(set.setIndex) || set.setIndex<0 || set.setIndex>=session.exercises[set.exerciseIndex].sets || keys.has(key) || !Number.isInteger(set.value) || set.value<1 || set.value>36000 || !['reps','seconds'].includes(set.unit) || !Number.isFinite(set.loadKg) || set.loadKg<0 || set.loadKg>2000 || !Number.isFinite(Date.parse(set.completedAt))) throw new Error('Série registrada inválida.');
+      keys.add(key);
+    }
+  }
+  if ((value as WorkoutSession[]).filter(session=>!session.finishedAt).length>1) throw new Error('Há mais de um treino em andamento.');
+}
+
+export function startWorkout(plan:TrainingPlan, weekday:number, now=new Date().toISOString(),quickMinutes?:number):TrainingPlan {
+  if (plan.sessions?.some(session=>!session.finishedAt)) throw new Error('Retome ou encerre o treino em andamento.');
+  const regular = plan.days.find(item=>item.weekday===weekday);
+  const day = regular&&quickMinutes?quickWorkout(regular,quickMinutes):regular;
+  if (!day || !day.exercises.length) throw new Error('A ficha precisa ter exercícios.');
+  const session:WorkoutSession = {id:crypto.randomUUID(),weekday,title:day.title,exercises:structuredClone(day.exercises),startedAt:now,sets:[]};
+  return {...plan,sessions:[...(plan.sessions||[]),session]};
+}
+
+export function saveWorkoutSession(plan:TrainingPlan, session:WorkoutSession):TrainingPlan {
+  validateWorkoutSessions([session]);
+  if (!plan.sessions?.some(item=>item.id===session.id)) throw new Error('Treino não encontrado.');
+  return {...plan,sessions:plan.sessions.map(item=>item.id===session.id?session:item)};
+}
+
+export const remainingRest = (until:number|undefined, now:number) => Math.max(0,Math.ceil(((until||0)-now)/1000));
+
+export function recordWorkoutSet(session:WorkoutSession,set:Omit<CompletedSet,'completedAt'>,now=Date.now()):WorkoutSession{
+  if(session.finishedAt||session.pausedRestSeconds!==undefined)throw new Error('Retome um treino ativo antes de registrar uma série.');
+  const next={...session,sets:[...session.sets,{...set,completedAt:new Date(now).toISOString()}],restUntil:now+(session.exercises[set.exerciseIndex]?.restSeconds||0)*1000};
+  validateWorkoutSessions([next]);return next;
+}
+
+export function previousWorkoutSet(history:WorkoutSession[], current:WorkoutSession, name:string, setIndex:number):CompletedSet|undefined {
+  const sessions=history.filter(session=>session.id!==current.id&&session.finishedAt&&Date.parse(session.startedAt)<=Date.parse(current.startedAt)).slice().sort((a,b)=>Date.parse(b.startedAt)-Date.parse(a.startedAt));
+  for (const session of sessions) {
+    const match=session.sets.find(set=>session.exercises[set.exerciseIndex]?.name===name&&set.setIndex===setIndex&&set.kind!=='warmup');
+    if(match)return match;
+  }
+}

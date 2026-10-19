@@ -1,0 +1,42 @@
+import type { WorkoutFocus } from './workout-plan';
+import catalog from './exercise-catalog.json' with { type: 'json' };
+
+export type LibraryExercise = {
+  id: string; name: string; focus: WorkoutFocus; equipment: string;
+  primary: string; secondary: string; instructions: string[]; aliases?: string[];hasImages?:boolean;secondaryRegions?:WorkoutFocus[];category?:string;level?:string;
+};
+
+// Curadoria inicial em português. IDs e imagens: yuhonas/free-exercise-db (Unlicense).
+const curatedExercises: LibraryExercise[] = [
+  { id:'Dumbbell_Bench_Press', name:'Supino com halteres', focus:'chest', equipment:'Halteres e banco', primary:'Peitoral', secondary:'Ombros e tríceps', instructions:['Deite no banco com os pés apoiados e os halteres ao lado do peito.','Empurre os halteres para cima, mantendo os punhos alinhados.','Desça devagar até a posição inicial, sem perder o controle.'] },
+  { id:'Pushups', name:'Flexão de braços', focus:'chest', equipment:'Peso corporal', primary:'Peitoral', secondary:'Ombros e tríceps', instructions:['Apoie mãos e pontas dos pés no chão, mantendo o corpo alinhado.','Flexione os cotovelos e aproxime o peito do chão.','Empurre o chão para retornar, sem deixar o quadril cair.'] },
+  { id:'One-Arm_Dumbbell_Row', name:'Remada unilateral com halter', focus:'back', equipment:'Halter e banco', primary:'Região média das costas', secondary:'Dorsais, bíceps e ombros', instructions:['Apoie uma mão e um joelho no banco e mantenha as costas alinhadas.','Puxe o halter em direção à lateral do tronco, sem girar o corpo.','Estenda o braço devagar e repita; depois troque o lado.'] },
+  { id:'Wide-Grip_Lat_Pulldown', name:'Puxada frontal', focus:'back', equipment:'Polia alta', primary:'Dorsais', secondary:'Bíceps, região média das costas e ombros', instructions:['Sente e ajuste o apoio das coxas. Segure a barra com pegada aberta.','Puxe a barra à frente até a parte superior do peito, sem balançar o tronco.','Retorne de forma controlada, estendendo os braços.'] },
+  { id:'Side_Lateral_Raise', name:'Elevação lateral', focus:'shoulders', equipment:'Halteres', primary:'Ombros', secondary:'Nenhum destacado no catálogo', instructions:['Fique em pé com os halteres ao lado do corpo e cotovelos levemente flexionados.','Eleve os braços para os lados até aproximadamente a altura dos ombros.','Desça devagar, sem usar impulso do tronco.'] },
+  { id:'Dumbbell_Shoulder_Press', name:'Desenvolvimento com halteres', focus:'shoulders', equipment:'Halteres e banco', primary:'Ombros', secondary:'Tríceps', instructions:['Sente no banco com apoio para as costas e halteres na altura dos ombros.','Empurre os halteres para cima, sem arquear a lombar.','Desça de forma controlada até a altura dos ombros.'] },
+  { id:'Dumbbell_Bicep_Curl', name:'Rosca com halteres', focus:'arms', equipment:'Halteres', primary:'Bíceps', secondary:'Antebraços', instructions:['Fique em pé com os halteres ao lado do corpo e palmas para a frente.','Flexione os cotovelos sem deslocá-los para a frente ou balançar o tronco.','Desça os halteres devagar até a posição inicial.'] },
+  { id:'Triceps_Pushdown', name:'Tríceps na polia', focus:'arms', equipment:'Polia alta', primary:'Tríceps', secondary:'Nenhum destacado no catálogo', instructions:['Segure a barra da polia alta e mantenha os cotovelos junto ao tronco.','Estenda os cotovelos, levando a barra para baixo.','Retorne devagar sem afastar os braços do corpo.'] },
+  { id:'Barbell_Squat', name:'Agachamento com barra', focus:'legs', equipment:'Barra e suporte', primary:'Quadríceps', secondary:'Glúteos, posteriores da coxa, panturrilhas e lombar', instructions:['Posicione a barra sobre a parte superior das costas e firme os pés no chão.','Flexione quadris e joelhos, mantendo o tronco estável e os joelhos alinhados aos pés.','Retorne empurrando o chão, sem perder o alinhamento.'] },
+  { id:'Leg_Press', name:'Leg press', focus:'legs', equipment:'Máquina de leg press', primary:'Quadríceps', secondary:'Glúteos, posteriores da coxa e panturrilhas', instructions:['Ajuste o banco e apoie os pés na plataforma, mantendo costas e quadril apoiados.','Flexione os joelhos até onde conseguir manter o quadril estável.','Empurre a plataforma sem travar os joelhos.'] },
+  { id:'Lying_Leg_Curls', name:'Mesa flexora', focus:'legs', equipment:'Mesa flexora', primary:'Posteriores da coxa', secondary:'Nenhum destacado no catálogo', instructions:['Deite de barriga para baixo e ajuste o rolo acima dos calcanhares.','Flexione os joelhos, aproximando os calcanhares dos glúteos sem levantar o quadril.','Estenda as pernas devagar, mantendo o controle.'] },
+  { id:'Butt_Lift_Bridge', name:'Ponte de glúteos', focus:'glutes', equipment:'Peso corporal', primary:'Glúteos', secondary:'Posteriores da coxa', instructions:['Deite de costas com joelhos flexionados e pés apoiados no chão.','Eleve o quadril contraindo os glúteos, sem exagerar na curvatura lombar.','Desça o quadril devagar até a posição inicial.'] },
+  { id:'Plank', name:'Prancha', focus:'core', equipment:'Peso corporal', primary:'Abdômen', secondary:'Nenhum destacado no catálogo', instructions:['Apoie os antebraços e as pontas dos pés no chão, com cotovelos abaixo dos ombros.','Mantenha cabeça, tronco e quadril alinhados e o abdômen firme.','Sustente a posição respirando normalmente; encerre quando perder o alinhamento.'] },
+];
+
+export const exerciseLibrary:LibraryExercise[]=[...curatedExercises,...(catalog as LibraryExercise[]).filter(item=>!curatedExercises.some(curated=>curated.id===item.id))];
+
+export function findLibraryExercise(name: string) {
+  return exerciseLibrary.find(exercise => exercise.name === name || exercise.aliases?.includes(name));
+}
+
+export function secondaryExerciseRegions(name:string):WorkoutFocus[]{
+  const id=findLibraryExercise(name)?.id;
+  const regions:Record<string,WorkoutFocus[]>={Dumbbell_Bench_Press:['shoulders','arms'],Pushups:['shoulders','arms'],'One-Arm_Dumbbell_Row':['arms','shoulders'],'Wide-Grip_Lat_Pulldown':['arms','shoulders'],Dumbbell_Shoulder_Press:['arms'],Barbell_Squat:['glutes','core'],Leg_Press:['glutes'],Butt_Lift_Bridge:['legs']};
+  return id?regions[id]||findLibraryExercise(name)?.secondaryRegions||[]:[];
+}
+
+export function filterExercises(query: string, focus: string) {
+  const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const term = normalize(query.trim());
+  return exerciseLibrary.filter(exercise => (!focus || exercise.focus === focus) && normalize(`${exercise.name} ${exercise.primary} ${exercise.secondary} ${exercise.equipment}`).includes(term));
+}

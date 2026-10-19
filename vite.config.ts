@@ -33,7 +33,7 @@ export default defineConfig({
         ],
       },
       injectManifest: {
-        globPatterns: ["**/*.{js,css,html,png,woff2,svg}"],
+        globPatterns: ["**/*.{js,css,html,png,jpg,woff2,svg}"],
       },
     }),
   ],

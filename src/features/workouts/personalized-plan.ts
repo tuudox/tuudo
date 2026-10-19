@@ -1,0 +1,21 @@
+import {exerciseLibrary} from './exercise-library';
+import {createTrainingPlan,validateTrainingPlan,type TrainingProfile} from './workout-plan';
+import {quickWorkout} from './workout-adaptation';
+
+export function createPersonalizedPlan(profile:TrainingProfile){
+  const plan=createTrainingPlan(profile);
+  const normalize=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+  const excluded=new Set((profile.excludedExercises||[]).map(normalize));
+  const gear=profile.equipment||[];
+  for(const [dayIndex,day] of plan.days.entries()){
+    for(const [index,exercise] of day.exercises.entries()){
+      if(!gear.length&&!excluded.has(normalize(exercise.name)))continue;
+      const setupGear=profile.setup==='bodyweight'?['Peso corporal']:profile.setup==='home_weights'?['Peso corporal','Halteres','Halter e banco','Halteres e banco','Elásticos','Kettlebell']:undefined;
+      const candidates=exerciseLibrary.filter(item=>item.focus===exercise.focus&&!excluded.has(normalize(item.name))&&(!item.category||item.category==='strength')&&(profile.experience!=='beginner'||item.level!=='expert')&&(gear.length?gear.includes(item.equipment):!setupGear||setupGear.includes(item.equipment)));
+      if(!candidates.length)throw new Error(`Nenhum exercício de ${exercise.focus} combina com os equipamentos e exclusões. Ajuste as preferências antes de gerar.`);
+      exercise.name=candidates[(dayIndex+index)%candidates.length].name;
+    }
+    if(profile.minutes)plan.days[dayIndex]=quickWorkout(day,profile.minutes);
+  }
+  return validateTrainingPlan(plan);
+}
