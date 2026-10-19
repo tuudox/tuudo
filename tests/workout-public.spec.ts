@@ -9,9 +9,17 @@ test('published workouts render the integrated appearance and save a demo set',a
   await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
   await expect(page.getByRole('region',{name:'Biblioteca de exercícios'})).toContainText('871 exercícios');
   await page.getByRole('button',{name:'Iniciar treino de Segunda',exact:true}).click();
+  await expect(page.locator('.workout-player')).toBeVisible();
+  await expect(page.locator('.workout-set-form')).toHaveCount(1);
+  await expect(page.getByRole('button',{name:'Avisos',exact:true})).toBeVisible();
+  await expect(page.locator('.workout-execution-frames img').first()).toBeVisible();
+  await page.getByRole('button',{name:'Avisos',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Ativar avisos de treino'})).toBeVisible();
+  await page.getByRole('button',{name:'Voltar ao exercício'}).click();
   const form=page.locator('.workout-set-form').first();
   await form.getByLabel('Quantidade').fill('10');await form.getByLabel('Carga (kg)').fill('12,5');
   await form.getByRole('button',{name:'Concluir série 1',exact:true}).click();
+  await page.getByRole('button',{name:/Séries salvas/}).click();
   await expect(page.locator('.workout-completed-set').first()).toContainText('12,5 kg');
   await page.screenshot({path:'docs/validation/workouts-public-mobile.png'});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
