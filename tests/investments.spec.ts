@@ -3,7 +3,7 @@ import type { FinanceData } from '../src/features/finance/finance-data';
 import { captureInvestmentHistory, investmentCashDelta, investmentOperationBrl, investmentPositions, investmentPerformance, mergeInvestmentQuotes, saveInvestmentOperation, deleteInvestmentOperation } from '../src/features/finance/investment-actions';
 import { parseAppBackup } from '../src/features/data/backup';
 import { removeAccount } from '../src/features/finance/account-actions';
-import { monthlyDividendHistory, positionInsights } from '../src/features/finance/investment-insights';
+import { monthlyDividendHistory, monthlyPortfolioHistory, positionInsights } from '../src/features/finance/investment-insights';
 
 const data:FinanceData={
   imported:true,balanceDate:'2026-10-17',
@@ -71,6 +71,15 @@ test('portfolio history starts only with quoted positions and updates its daily 
   const revised=mergeInvestmentQuotes(first,[{ticker:'ITUB4',price:55,currency:'BRL',fetchedAt:new Date().toISOString(),marketTime:'2026-10-19'}]);
   expect(revised.investmentHistory).toHaveLength(1);
   expect(revised.investmentHistory?.[0]).toMatchObject({date:'2026-10-19',valueBrl:175000,costBrl:135000});
+});
+
+test('portfolio chart shows the latest snapshot of each month',()=>{
+  const points=[
+    {date:'2025-11-30',valueBrl:10000,costBrl:9000,quotesAsOf:'2025-11-30',assetCount:1},
+    {date:'2025-12-01',valueBrl:11000,costBrl:9000,quotesAsOf:'2025-12-01',assetCount:1},
+    {date:'2025-12-31',valueBrl:12500,costBrl:10000,quotesAsOf:'2025-12-31',assetCount:1},
+  ];
+  expect(monthlyPortfolioHistory(points)).toEqual([points[0],points[2]]);
 });
 
 test('B3 quotes update market valuation without changing the recorded cost or cash ledger',()=>{

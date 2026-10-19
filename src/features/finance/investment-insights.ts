@@ -1,4 +1,4 @@
-import type { InvestmentOperation } from './finance-data';
+import type { InvestmentHistoryPoint, InvestmentOperation } from './finance-data';
 import { investmentOperationBrl, investmentPerformance, type InvestmentPosition } from './investment-actions';
 
 export type PositionInsight = {
@@ -43,4 +43,10 @@ export function monthlyDividendHistory(operations: InvestmentOperation[], now = 
       .reduce((sum, operation) => sum + investmentOperationBrl(operation), 0);
     return { key, label: new Intl.DateTimeFormat('pt-BR', { month: 'short' }).format(month).replace('.', ''), cents };
   });
+}
+
+export function monthlyPortfolioHistory(history: InvestmentHistoryPoint[]) {
+  const byMonth=new Map<string,InvestmentHistoryPoint>();
+  for(const point of [...history].sort((a,b)=>a.date.localeCompare(b.date)))byMonth.set(point.date.slice(0,7),point);
+  return [...byMonth.values()].slice(-12);
 }
