@@ -1,4 +1,5 @@
 import type { FinanceData } from '../finance/finance-data';
+import { defaultDueAlertPreferences } from '../finance/due-alert-preferences';
 
 export type BackupTask = { id: string; title: string; done: boolean; version: number; created_at: string; updated_at: string };
 export type BackupBudget = { id: string; month: string; category: string; limit_cents: number; created_at: string; updated_at: string };
@@ -10,6 +11,7 @@ export type AppBackup = {
     tasks: BackupTask[];
     category_budgets: BackupBudget[];
     finance_snapshot: { schema_version: 1; state: FinanceData; updated_at: string } | null;
+    finance_notification_preferences: { days_ahead: 3 | 7 | 14 | 30; excluded_account_ids: string[]; excluded_card_ids: string[]; updated_at: string };
   };
 };
 
@@ -99,6 +101,12 @@ function validateFinance(state: Row): FinanceData {
     return {id:requiredText(item.id),kind,date:operationDate,broker:requiredText(item.broker),accountId,ticker:requiredText(item.ticker).toLocaleUpperCase('pt-BR'),name:requiredText(item.name),assetType:requiredText(item.assetType),quantity,amountCents,feeCents,currency:item.currency,fxRateToBrl,dividendType:item.dividendType as 'dividendo'|'jcp'|'rendimento'|'outro'|undefined,notes:item.notes===undefined?undefined:text(item.notes,200),cashApplied:item.cashApplied===true};
   });
   unique(investmentOperations);
+  const investmentQuotes=list(state.investmentQuotes??[],'cotações de investimentos').map(item=>{
+    if(item.currency!=='BRL'||typeof item.price!=='number'||!Number.isFinite(item.price)||item.price<=0)throw new Error('Há cotações de investimento inválidas.');
+    const marketTime=item.marketTime===undefined?undefined:dateTime(item.marketTime);
+    return {ticker:requiredText(item.ticker).toLocaleUpperCase('pt-BR'),price:item.price,currency:'BRL' as const,fetchedAt:dateTime(item.fetchedAt),marketTime};
+  });
+  if(new Set(investmentQuotes.map(item=>item.ticker)).size!==investmentQuotes.length)throw new Error('Há cotações de ativos duplicadas.');
   const statementImports=list(state.statementImports??[],'extratos importados').map(batch=>{
     const accountId=requiredText(batch.accountId);if(!accountIds.has(accountId))throw new Error('Há extratos vinculados a contas ausentes.');
     if(!Array.isArray(batch.rows)||batch.rows.length>5000)throw new Error('Há um extrato com quantidade de linhas inválida.');
@@ -119,7 +127,7 @@ function validateFinance(state: Row): FinanceData {
     if(line.matchedMovementId){const movement=movements.find(item=>item.id===line.matchedMovementId);if(!movement||movement.accountId!==batch.accountId||movement.status!=='pago')throw new Error('Há itens de extrato vinculados a lançamentos inválidos.');const key=`movement:${movement.id}`;if(reconciledTargets.has(key))throw new Error('Um lançamento foi conciliado mais de uma vez.');reconciledTargets.add(key);}
     if(line.matchedTransferId){const transfer=transfers.find(item=>item.id===line.matchedTransferId);if(!transfer||transfer.status!=='pago'||transfer.fromId!==batch.accountId&&transfer.toId!==batch.accountId)throw new Error('Há itens de extrato vinculados a transferências inválidas.');const key=`transfer:${transfer.id}:${batch.accountId}`;if(reconciledTargets.has(key))throw new Error('Uma transferência foi conciliada mais de uma vez na mesma conta.');reconciledTargets.add(key);}
   }
-  return { ...state, accounts, movements, transfers, cards, charges, investmentOperations, statementImports, imported: typeof state.imported === 'boolean' ? state.imported : true } as unknown as FinanceData;
+  return { ...state, accounts, movements, transfers, cards, charges, investmentOperations, investmentQuotes, statementImports, imported: typeof state.imported === 'boolean' ? state.imported : true } as unknown as FinanceData;
 }
 
 export function parseAppBackup(raw: string): AppBackup {
@@ -148,5 +156,21 @@ export function parseAppBackup(raw: string): AppBackup {
     const state = validateFinance(row(snapshot.state));
     finance_snapshot = { schema_version: 1, state, updated_at: dateTime(snapshot.updated_at) };
   }
-  return { format: 'tuudo.app.backup', version: 1, exported_at: dateTime(root.exported_at), tables: { tasks, category_budgets: budgets, finance_snapshot } };
+  const rawPreferences = tables.finance_notification_preferences === undefined
+    ? null
+    : row(tables.finance_notification_preferences);
+  const daysAhead = Number(rawPreferences?.days_ahead ?? defaultDueAlertPreferences.daysAhead);
+  if (![3, 7, 14, 30].includes(daysAhead)) throw new Error('A antecedência dos lembretes é inválida.');
+  const idList = (value: unknown, field: string): string[] => {
+    if (value === undefined) return [];
+    if (!Array.isArray(value) || value.length > 50000 || value.some(item => typeof item !== 'string' || item.length > 200)) throw new Error(`A lista de ${field} dos lembretes é inválida.`);
+    return [...new Set(value as string[])];
+  };
+  const finance_notification_preferences = {
+    days_ahead: daysAhead as 3 | 7 | 14 | 30,
+    excluded_account_ids: idList(rawPreferences?.excluded_account_ids, 'contas'),
+    excluded_card_ids: idList(rawPreferences?.excluded_card_ids, 'cartões'),
+    updated_at: rawPreferences ? dateTime(rawPreferences.updated_at) : new Date().toISOString(),
+  };
+  return { format: 'tuudo.app.backup', version: 1, exported_at: dateTime(root.exported_at), tables: { tasks, category_budgets: budgets, finance_snapshot, finance_notification_preferences } };
 }

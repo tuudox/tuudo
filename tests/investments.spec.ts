@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import type { FinanceData } from '../src/features/finance/finance-data';
-import { investmentCashDelta, investmentOperationBrl, investmentPositions, saveInvestmentOperation, deleteInvestmentOperation } from '../src/features/finance/investment-actions';
+import { investmentCashDelta, investmentOperationBrl, investmentPositions, investmentPerformance, mergeInvestmentQuotes, saveInvestmentOperation, deleteInvestmentOperation } from '../src/features/finance/investment-actions';
 import { parseAppBackup } from '../src/features/data/backup';
 import { removeAccount } from '../src/features/finance/account-actions';
 
@@ -31,6 +31,20 @@ test('investment ledger updates holdings for trades, isolates dividends and reje
   expect(investmentPositions(withoutPurchase).find(item=>item.ticker==='AAPL')?.quantity).toBe(1);
   expect(withoutPurchase.accounts.find(item=>item.id==='nomad')?.balance).toBe(41900);
   expect(()=>saveInvestmentOperation(data,{kind:'compra',date:'2026-10-16',broker:'NOMAD',accountId:'nomad',ticker:'AAPL',name:'Apple',assetType:'Stocks',quantity:1,amountCents:10000,feeCents:0,currency:'USD',fxRateToBrl:5.5})).toThrow('saldo-base');
+});
+
+test('investment performance shows gain, loss and unavailable percentages correctly',()=>{
+  expect(investmentPerformance({currentValueBrl:110000,costValueBrl:100000})).toEqual({gainLossBrl:10000,percent:0.1});
+  expect(investmentPerformance({currentValueBrl:90000,costValueBrl:100000})).toEqual({gainLossBrl:-10000,percent:-0.1});
+  expect(investmentPerformance({currentValueBrl:10000,costValueBrl:0})).toEqual({gainLossBrl:10000,percent:undefined});
+});
+
+test('B3 quotes update market valuation without changing the recorded cost or cash ledger',()=>{
+  const updated=mergeInvestmentQuotes(structuredClone(data),[{ticker:'ITUB4',price:50,currency:'BRL',fetchedAt:'2026-10-18T12:00:00.000Z',marketTime:'2026-10-18T11:30:00.000Z'}]);
+  const position=investmentPositions(updated).find(item=>item.ticker==='ITUB4');
+  expect(position).toMatchObject({currentValueBrl:50000,costValueBrl:35000});
+  expect(investmentPerformance(position!)).toEqual({gainLossBrl:15000,percent:15000/35000});
+  expect(updated.accounts).toEqual(data.accounts);
 });
 
 test('editing and deleting an investment operation reverses the old cash effect exactly once',()=>{
@@ -73,6 +87,7 @@ test('mobile investment screen records a dollar purchase and dividend against NO
   await expect(page.locator('.investment-overview')).toContainText('+10% sobre o custo estimado');
   await expect(page.locator('.investment-overview')).toContainText('US$ 250,00');
   await expect(page.locator('.investment-overview')).toContainText('sem conversão entre moedas');
+  await expect(page.locator('.investment-list')).toContainText('+10%');
   await page.getByRole('button',{name:'Registrar operação'}).first().click();
   let dialog=page.getByRole('dialog');
   await dialog.getByLabel('Tipo de operação').selectOption('compra');
@@ -98,5 +113,26 @@ test('mobile investment screen records a dollar purchase and dividend against NO
   await expect(page.locator('.investment-account-grid')).toContainText('220,00');
   await expect(page.locator('.investment-operation-list')).toContainText('JCP');
   await expect(page.locator('.investment-list')).toContainText('3 unidades');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
+
+test('investment screen refreshes stale Brazilian quotes and shows per-asset return',async({page})=>{
+  const userId='550e8400-e29b-41d4-a716-446655440011';
+  await page.addInitScript((id)=>localStorage.setItem('tuudo.auth.v1',JSON.stringify({access_token:'test.test.test',token_type:'bearer',expires_in:3600,expires_at:4102444800,refresh_token:'test-refresh',user:{id,aud:'authenticated',role:'authenticated',email:'test@example.com',app_metadata:{provider:'email',providers:['email']},user_metadata:{},created_at:'2026-10-17T12:00:00.000Z'}})),userId);
+  const snapshot={imported:true,balanceDate:'2026-10-17',accounts:[{id:'rico',name:'RICO',currency:'BRL',balance:120000}],movements:[],transfers:[],cards:[],charges:[],investments:[{id:'itub',ticker:'ITUB4',name:'Itaú Unibanco',type:'Ações',quantity:10,currency:'BRL',broker:'RICO',accountId:'rico',currentValueBrl:40000,costValueBrl:35000,active:true}],investmentOperations:[],exchanges:[]};
+  await page.route('**/rest/v1/finance_snapshots**',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({state:snapshot,schema_version:1,updated_at:'2026-10-17T12:00:00.000Z'})}));
+  let quoteLookupCalled=false;
+  await page.route('**/functions/v1/investment-quotes',route=>{quoteLookupCalled=true;return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({quotes:[{ticker:'ITUB4',price:50,currency:'BRL',fetchedAt:new Date().toISOString(),marketTime:'2026-10-17T20:00:00.000Z'}],unavailable:[],needsToken:false})});});
+  await page.setViewportSize({width:390,height:844});
+  await page.goto('/financas');
+  await page.locator('.finance-mobile-menu summary').click();
+  await page.locator('.finance-mobile-menu-list').getByRole('button',{name:'Patrimônio'}).click();
+  await expect(page.getByRole('button',{name:'Atualizar cotações'})).toBeEnabled();
+  await expect(page.locator('.investment-quote-controls')).toContainText('1 ativo atualizado');
+  expect(quoteLookupCalled).toBe(true);
+  await expect(page.locator('.investment-list')).toContainText('R$ 500,00');
+  await expect(page.locator('.investment-list')).toContainText('+R$ 150,00');
+  await expect(page.locator('.investment-list')).toContainText('+42,86%');
+  await expect(page.locator('.investment-quote-controls')).toContainText('1 ativo atualizado');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });

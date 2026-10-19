@@ -1,4 +1,4 @@
-import type { FinanceData, Investment, InvestmentOperation } from './finance-data';
+import type { FinanceData, Investment, InvestmentOperation, InvestmentQuote } from './finance-data';
 
 export type InvestmentOperationInput = Omit<InvestmentOperation, 'id'|'cashApplied'> & { id?:string; cashApplied?:boolean };
 const validDate=(value:string)=>/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(Date.parse(`${value}T12:00:00Z`))&&new Date(`${value}T12:00:00Z`).toISOString().slice(0,10)===value;
@@ -42,7 +42,29 @@ function replay(data:FinanceData,operations:InvestmentOperation[]):Investment[]{
   return positions;
 }
 
-export function investmentPositions(data:FinanceData){return replay(data,data.investmentOperations||[]).filter(item=>item.active&&item.quantity>0);}
+export type InvestmentPosition=Investment&{quote?:InvestmentQuote};
+export function investmentPositions(data:FinanceData):InvestmentPosition[]{
+  const quotes=new Map((data.investmentQuotes||[]).map(quote=>[quote.ticker.toLocaleUpperCase('pt-BR'),quote]));
+  return replay(data,data.investmentOperations||[]).filter(item=>item.active&&item.quantity>0).map(item=>{
+    const quote=quotes.get(item.ticker.toLocaleUpperCase('pt-BR'));
+    if(!quote||item.currency&&item.currency!=='BRL'||quote.currency!=='BRL')return item;
+    return {...item,currentValueBrl:Math.round(item.quantity*quote.price*100),quote};
+  });
+}
+
+export function investmentPerformance(item:Pick<Investment,'currentValueBrl'|'costValueBrl'>){
+  const gainLossBrl=item.currentValueBrl-item.costValueBrl;
+  return {gainLossBrl,percent:item.costValueBrl>0?gainLossBrl/item.costValueBrl:undefined};
+}
+
+export function mergeInvestmentQuotes(data:FinanceData,updates:InvestmentQuote[]):FinanceData{
+  const quotes=new Map((data.investmentQuotes||[]).map(quote=>[quote.ticker.toLocaleUpperCase('pt-BR'),quote]));
+  for(const quote of updates){
+    if(!quote.ticker.trim()||!Number.isFinite(quote.price)||quote.price<=0||quote.currency!=='BRL'||!Number.isFinite(Date.parse(quote.fetchedAt)))continue;
+    quotes.set(quote.ticker.toLocaleUpperCase('pt-BR'),{...quote,ticker:quote.ticker.toLocaleUpperCase('pt-BR')});
+  }
+  return {...data,investmentQuotes:[...quotes.values()],edited:true};
+}
 
 export function saveInvestmentOperation(data:FinanceData,input:InvestmentOperationInput):FinanceData{
   const operation:InvestmentOperation={...input,id:input.id||crypto.randomUUID(),ticker:input.ticker.trim().toLocaleUpperCase('pt-BR'),name:input.name.trim(),broker:input.broker.trim(),assetType:input.assetType.trim(),notes:input.notes?.trim()||undefined,cashApplied:true};
