@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import "./App.css";
 const FinanceScreen = lazy(() => import("./features/finance/FinanceScreen").then(m => ({ default: m.FinanceScreen })));
-const WorkoutScreen = lazy(() => import("./features/workouts/WorkoutScreen").then(m => ({ default: m.WorkoutScreen })));
+const WorkoutScreen = lazy(() => import("./features/workouts/WorkoutEntry").then(m => ({ default: m.WorkoutEntry })));
 import { CaptureDialog } from "./components/CaptureDialog";
 import { PwaStatus } from "./components/PwaStatus";
 import { CalendarPanel } from "./features/calendar/CalendarPanel";
@@ -291,7 +291,7 @@ function AppContent() {
                 <section className="panel module goals-empty">
                   <Target />
                   <h2>Suas metas</h2>
-                  <p>Acompanhe suas metas de treino, cardio e medidas na área de treinos.</p><NavLink className="primary" to="/treinos#workout-targets-title">Ver metas de treino</NavLink>
+                  <p>Acompanhe suas metas de treino, cardio e medidas na área de treinos.</p><NavLink className="primary" to="/treinos?view=legacy#workout-targets-title">Ver metas de treino</NavLink>
                 </section>
               }
             />

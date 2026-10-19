@@ -4,7 +4,7 @@ test('published workouts render the integrated appearance and save a demo set',a
   const errors:string[]=[];page.on('pageerror',error=>errors.push(error.message));
   const plan=createTrainingPlan({goal:'strength',frequency:2,weekdays:[1,4],setup:'full_gym',focus:[],experience:'beginner'});
   await page.addInitScript(value=>{sessionStorage.setItem('tuudo.demo','true');localStorage.setItem('tuudo.demo.training-plan.v1',JSON.stringify(value));},plan);
-  await page.goto('/treinos');
+  await page.goto('/treinos?view=legacy');
   await expect(page.getByRole('heading',{name:'Encontre seu ritmo.'})).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
   await expect(page.getByRole('region',{name:'Biblioteca de exercícios'})).toContainText('871 exercícios');

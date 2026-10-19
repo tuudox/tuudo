@@ -4,7 +4,7 @@ import { createTrainingPlan } from '../src/features/workouts/workout-plan';
 test('mobile session saves sets, resumes after reload and displays history',async({page})=>{
   const plan=createTrainingPlan({goal:'hypertrophy',frequency:3,weekdays:[1,3,5],setup:'full_gym',focus:[],experience:'beginner'});
   await page.addInitScript(value=>{sessionStorage.setItem('tuudo.demo','true');if(!localStorage.getItem('tuudo.demo.training-plan.v1'))localStorage.setItem('tuudo.demo.training-plan.v1',JSON.stringify(value));},plan);
-  await page.goto('/treinos');
+  await page.goto('/treinos?view=legacy');
   await expect(page.getByRole('button',{name:'Fazer lançamento rápido'})).toHaveCount(0);
   const targets=page.getByRole('region',{name:'Metas mensuráveis'});
   await targets.getByRole('button',{name:'Criar meta'}).click();
@@ -39,6 +39,10 @@ test('mobile session saves sets, resumes after reload and displays history',asyn
   await expect(restored.getByLabel('Tipo de série')).toHaveValue('warmup');
   await expect(restored.getByLabel('Esforço')).toHaveValue('4');
   await form.getByRole('button',{name:'Concluir série 1',exact:true}).click();
+  await expect(page.getByRole('dialog',{name:'Descanso entre séries'})).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('dialog',{name:'Descanso entre séries'})).toBeVisible();
+  await page.getByRole('button',{name:'Iniciar série 2'}).click();
   await page.getByRole('button',{name:/Séries salvas/}).click();
   await expect(page.locator('.workout-completed-set').first()).toContainText('12,5 kg');
   await expect(page.locator('.workout-completed-set').first()).toContainText('Aquecimento');
@@ -83,16 +87,13 @@ test('mobile session saves sets, resumes after reload and displays history',asyn
   await cardio.getByLabel('Arquivo da atividade').setInputFiles([]);
   await cardio.getByLabel('Arquivo da atividade').setInputFiles({name:'atividade.gpx',mimeType:'application/xml',buffer:Buffer.from(xml)});
   await expect(cardio).toContainText('0 novas atividades; 1 já importadas');
-  await page.getByRole('button',{name:'Iniciar treino de Segunda',exact:true}).click();
-  await expect(page.locator('.workout-set-form').first().getByLabel('Quantidade')).toHaveValue('12');
-  await expect(page.locator('.workout-set-form').first().getByLabel('Carga (kg)')).toHaveValue('12,5');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
 });
 
 test('measurements, photo comparison and pause controls work on mobile',async({page})=>{
   const plan=createTrainingPlan({goal:'hypertrophy',frequency:3,weekdays:[1,3,5],setup:'full_gym',focus:[],experience:'beginner'});
   await page.addInitScript(value=>{sessionStorage.setItem('tuudo.demo','true');if(!localStorage.getItem('tuudo.demo.training-plan.v1'))localStorage.setItem('tuudo.demo.training-plan.v1',JSON.stringify(value));},plan);
-  await page.goto('/treinos');
+  await page.goto('/treinos?view=legacy');
   const image=await page.screenshot({clip:{x:0,y:0,width:32,height:32}});
   const body=page.getByRole('region',{name:'Medidas e fotos'});
   for(const [date,weight] of [['2026-10-18','82'],['2026-10-19','81']]){
@@ -108,10 +109,16 @@ test('measurements, photo comparison and pause controls work on mobile',async({p
   await page.screenshot({path:'docs/validation/workouts-mobile.png'});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
   await page.getByRole('button',{name:'Iniciar treino de Segunda',exact:true}).click();
+  const form=page.locator('.workout-set-form').first();
+  await form.getByLabel('Quantidade').fill('10');
+  await form.getByLabel('Carga (kg)').fill('10');
+  await form.getByRole('button',{name:'Concluir série 1'}).click();
+  await expect(page.getByRole('dialog',{name:'Descanso entre séries'})).toBeVisible();
   await page.getByRole('button',{name:'Pausar descanso',exact:true}).click();
-  await expect(page.locator('.workout-set-form').first().getByLabel('Quantidade')).toBeDisabled();
+  await expect(form.getByLabel('Quantidade')).toBeDisabled();
   await page.getByRole('button',{name:'Retomar descanso',exact:true}).click();
-  await expect(page.locator('.workout-set-form').first().getByLabel('Quantidade')).toBeEnabled();
+  await expect(form.getByLabel('Quantidade')).toBeEnabled();
+  await page.getByRole('button',{name:'Iniciar série 2'}).click();
 });
 
 test('main goals page links to measurable training goals',async({page})=>{
@@ -126,15 +133,19 @@ test('main goals page links to measurable training goals',async({page})=>{
 test('focused mobile workout shows images, one set and navigation without page scrolling',async({page})=>{
   const plan=createTrainingPlan({goal:'strength',frequency:2,weekdays:[1,4],setup:'full_gym',focus:[],experience:'beginner'});
   plan.days[0].exercises[0].name='Supino com halteres';
+  const previous=structuredClone(plan.days[0].exercises);
+  plan.sessions=[{id:'previous-session',weekday:1,title:plan.days[0].title,exercises:previous,startedAt:'2026-10-12T10:00:00.000Z',finishedAt:'2026-10-12T11:00:00.000Z',sets:[{exerciseIndex:0,setIndex:0,value:11,unit:'reps',loadKg:15,completedAt:'2026-10-12T10:10:00.000Z',kind:'work'}]}];
   await page.addInitScript(value=>{sessionStorage.setItem('tuudo.demo','true');localStorage.setItem('tuudo.demo.training-plan.v1',JSON.stringify(value));},plan);
-  await page.goto('/treinos');
+  await page.goto('/treinos?view=legacy');
   await expect(page.getByRole('button',{name:'Ativar avisos de treino'})).toBeVisible();
   await expect(page.locator('.workout-day').first()).toContainText('Treino A');
   await page.getByRole('button',{name:'Iniciar treino de Segunda',exact:true}).click();
   await expect(page.locator('.workout-set-form')).toHaveCount(1);
   await expect(page.locator('.workout-player-exercise h4')).toBeInViewport();
+  const quantity=page.locator('.workout-set-form').first().getByLabel('Quantidade');
   const weight=page.locator('.workout-set-form').first().getByLabel('Carga (kg)');
-  await expect(weight).toHaveValue('');
+  await expect(quantity).toHaveValue('11');
+  await expect(weight).toHaveValue('15');
   await page.getByRole('button',{name:'Adicionar série'}).click();
   await expect(page.locator('.workout-player-exercise')).toContainText('3 séries');
   await page.getByRole('button',{name:'Excluir última série'}).click();
@@ -143,6 +154,7 @@ test('focused mobile workout shows images, one set and navigation without page s
   const image=page.locator('.workout-execution-frames img').first();
   await expect(image).toBeVisible();
   await expect.poll(()=>image.evaluate(node=>(node as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  await expect(page.locator('.workout-player-rest')).toHaveCount(0);
   for(const size of [{width:390,height:844},{width:375,height:667}]){
     await page.setViewportSize(size);
     await expect(page.getByRole('button',{name:'Concluir série 1',exact:true})).toBeInViewport({ratio:1});

@@ -12,11 +12,11 @@ for(const conflict of [false,true])test(`account queues offline changes and reco
     const body=route.request().postDataJSON();state=body.state;stamp=body.updated_at;updates++;
     return route.fulfill({json:[{updated_at:stamp}]});
   });
-  await page.goto('/treinos');
+  await page.goto('/treinos?view=legacy');
   await expect(page.getByRole('button',{name:'Iniciar treino de Segunda',exact:true})).toBeVisible();
   await context.setOffline(true);
   await page.getByRole('button',{name:'Iniciar treino de Segunda',exact:true}).click();
-  await expect(page.getByRole('heading',{name:/Treino em andamento/})).toBeVisible();
+  await expect(page.locator('.workout-player')).toBeVisible();
   expect(updates).toBe(0);
   expect(await page.evaluate(id=>JSON.parse(localStorage.getItem(`tuudo.training.offline.v1.${id}`)!).dirty,userId)).toBe(true);
   if(conflict){state={...state,split:'Versão alterada em outro aparelho'};stamp='2026-10-20T00:00:00.000Z';}
