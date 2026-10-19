@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { parseAppBackup } from '../src/features/data/backup';
+import { createTrainingPlan } from '../src/features/workouts/workout-plan';
 
 const id = '550e8400-e29b-41d4-a716-446655440000';
 const backup = {
@@ -8,6 +9,7 @@ const backup = {
     tasks: [{ id, title: 'Organizar semana', done: false, version: 1, created_at: '2026-10-18T00:00:00.000Z', updated_at: '2026-10-18T00:00:00.000Z' }],
     category_budgets: [{ id: '550e8400-e29b-41d4-a716-446655440001', month: '2026-10-01', category: 'Moradia', limit_cents: 120000, created_at: '2026-10-18T00:00:00.000Z', updated_at: '2026-10-18T00:00:00.000Z' }],
     finance_notification_preferences: { days_ahead: 7, excluded_account_ids: ['checking'], excluded_card_ids: ['card-1'], updated_at: '2026-10-18T00:00:00.000Z' },
+    training_plans: [{ id: '550e8400-e29b-41d4-a716-446655440002', schema_version: 1, state: createTrainingPlan({ goal: 'hypertrophy', frequency: 3, weekdays: [1, 3, 5], setup: 'full_gym', focus: ['legs'], experience: 'beginner' }, '2026-10-18T00:00:00.000Z'), created_at: '2026-10-18T00:00:00.000Z', updated_at: '2026-10-18T00:00:00.000Z' }],
     finance_snapshot: { schema_version: 1, updated_at: '2026-10-18T00:00:00.000Z', state: {
       accounts: [{ id: 'checking', name: 'Conta', currency: 'BRL', balance: 1000 }], movements: [], transfers: [], cards: [], charges: [], imported: false, balanceDate: null,
       cardRecurring: [], invoiceLinks: [], investments: [{ id: 'inv-1', ticker: 'TESTE' }], exchanges: [{ id: 'fx-1', rate: 1 }],
@@ -25,6 +27,7 @@ test('full app backup includes every saved data group and preserves finance cont
   expect(parsed.tables.finance_snapshot?.state.exchanges).toEqual([{ id: 'fx-1', rate: 1 }]);
   expect(parsed.tables.finance_snapshot?.state.statementImports?.[0].rows[0].description).toBe('Tarifa');
   expect(parsed.tables.finance_notification_preferences).toMatchObject({ days_ahead: 7, excluded_account_ids: ['checking'], excluded_card_ids: ['card-1'] });
+  expect(parsed.tables.training_plans[0].state).toMatchObject({ split: 'Corpo inteiro · 3 dias', profile: { focus: ['legs'] }, days: [{ weekday: 1 }, { weekday: 3 }, { weekday: 5 }] });
 });
 
 test('full app backup rejects files that omit a data group', () => {
@@ -37,6 +40,19 @@ test('older complete backups keep working with default reminder preferences', ()
   const legacy = structuredClone(backup) as { tables: Record<string, unknown> };
   delete legacy.tables.finance_notification_preferences;
   expect(parseAppBackup(JSON.stringify(legacy)).tables.finance_notification_preferences.days_ahead).toBe(14);
+});
+
+test('older complete backups without workout plans remain importable', () => {
+  const legacy = structuredClone(backup) as { tables: Record<string, unknown> };
+  delete legacy.tables.training_plans;
+  expect(parseAppBackup(JSON.stringify(legacy)).tables.training_plans).toEqual([]);
+});
+
+test('full app backup rejects workout plans with mismatched weekdays', () => {
+  const invalid = structuredClone(backup) as { tables: Record<string, unknown> };
+  const plans = invalid.tables.training_plans as Array<{ state: ReturnType<typeof createTrainingPlan> }>;
+  plans[0].state.profile.weekdays = [1, 3];
+  expect(() => parseAppBackup(JSON.stringify(invalid))).toThrow('inválido');
 });
 
 test('full app backup rejects invalid reminder preferences', () => {

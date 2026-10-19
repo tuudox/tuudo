@@ -1,8 +1,10 @@
 import type { FinanceData } from '../finance/finance-data';
 import { defaultDueAlertPreferences } from '../finance/due-alert-preferences';
+import { validateTrainingPlan, type TrainingPlan } from '../workouts/workout-plan';
 
 export type BackupTask = { id: string; title: string; done: boolean; version: number; created_at: string; updated_at: string };
 export type BackupBudget = { id: string; month: string; category: string; limit_cents: number; created_at: string; updated_at: string };
+export type BackupTrainingPlan = { id: string; schema_version: 1; state: TrainingPlan; created_at: string; updated_at: string };
 export type AppBackup = {
   format: 'tuudo.app.backup';
   version: 1;
@@ -12,6 +14,7 @@ export type AppBackup = {
     category_budgets: BackupBudget[];
     finance_snapshot: { schema_version: 1; state: FinanceData; updated_at: string } | null;
     finance_notification_preferences: { days_ahead: 3 | 7 | 14 | 30; excluded_account_ids: string[]; excluded_card_ids: string[]; updated_at: string };
+    training_plans: BackupTrainingPlan[];
   };
 };
 
@@ -172,5 +175,15 @@ export function parseAppBackup(raw: string): AppBackup {
     excluded_card_ids: idList(rawPreferences?.excluded_card_ids, 'cartões'),
     updated_at: rawPreferences ? dateTime(rawPreferences.updated_at) : new Date().toISOString(),
   };
-  return { format: 'tuudo.app.backup', version: 1, exported_at: dateTime(root.exported_at), tables: { tasks, category_budgets: budgets, finance_snapshot, finance_notification_preferences } };
+  const plansSource=tables.training_plans===undefined?[]:tables.training_plans;
+  if(!Array.isArray(plansSource)||plansSource.length>1)throw new Error('A lista de planejamentos de treino está inválida.');
+  const training_plans=plansSource.map(value=>{
+    const item=row(value);
+    if(item.schema_version!==1)throw new Error('A versão do planejamento de treino não é compatível.');
+    const state=validateTrainingPlan(item.state);
+    const cleanState:TrainingPlan={schema_version:1,split:state.split,generatedAt:dateTime(state.generatedAt),profile:{goal:state.profile.goal,weightKg:state.profile.weightKg,heightCm:state.profile.heightCm,frequency:state.profile.frequency,weekdays:[...state.profile.weekdays],setup:state.profile.setup,focus:[...state.profile.focus],experience:state.profile.experience,limitations:state.profile.limitations},days:state.days.map(day=>({weekday:day.weekday,title:day.title,focus:[...day.focus],exercises:day.exercises.map(exercise=>({name:exercise.name,focus:exercise.focus,sets:exercise.sets,reps:exercise.reps,restSeconds:exercise.restSeconds}))}))};
+    return {id:uuid(item.id),schema_version:1 as const,state:cleanState,created_at:dateTime(item.created_at),updated_at:dateTime(item.updated_at)};
+  });
+  if(new Set(training_plans.map(item=>item.id)).size!==training_plans.length)throw new Error('Há planejamentos de treino duplicados no arquivo.');
+  return { format: 'tuudo.app.backup', version: 1, exported_at: dateTime(root.exported_at), tables: { tasks, category_budgets: budgets, finance_snapshot, finance_notification_preferences, training_plans } };
 }

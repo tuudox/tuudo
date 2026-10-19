@@ -35,6 +35,12 @@ export type Database = {
         Update: { days_ahead?: number; excluded_account_ids?: string[]; excluded_card_ids?: string[]; updated_at?: string };
         Relationships: [];
       };
+      training_plans: {
+        Row: { id: string; user_id: string; schema_version: number; state: Json; created_at: string; updated_at: string };
+        Insert: { id?: string; user_id: string; schema_version?: number; state: Json; created_at?: string; updated_at?: string };
+        Update: { schema_version?: number; state?: Json; updated_at?: string };
+        Relationships: [];
+      };
     };
     Views: { [_ in never]: never };
     Functions: {

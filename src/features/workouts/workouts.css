@@ -1,0 +1,63 @@
+.workout-screen { display:grid; gap:18px; min-width:0; }
+.workout-hero { display:flex; justify-content:space-between; align-items:center; gap:20px; padding:26px 28px; border-radius:24px; background:var(--mineral); color:#f6f9fa; }
+.workout-hero .eyebrow { color:#f2ce63; }
+.workout-hero h2 { margin:7px 0 5px; font:600 clamp(1.45rem,3vw,2.1rem)/1.15 var(--font-display,Sora,sans-serif); letter-spacing:-.04em; }
+.workout-hero p { margin:0; color:rgba(246,249,250,.76); max-width:650px; }
+.workout-hero>svg { flex:0 0 auto; color:#f2ce63; }
+.workout-welcome,.workout-wizard,.workout-plan-summary,.workout-day { padding:22px; }
+.workout-welcome { display:grid; justify-items:start; gap:10px; }
+.workout-welcome-icon { display:grid; place-items:center; width:46px; height:46px; border-radius:14px; color:var(--mineral); background:#f6edce; }
+.workout-welcome .eyebrow,.workout-wizard .eyebrow,.workout-plan-summary .eyebrow { color:var(--muted); font-size:.72rem; font-weight:650; letter-spacing:.06em; }
+.workout-welcome h3,.workout-wizard h3,.workout-plan-summary h3 { margin:0; color:var(--ink); font:600 1.35rem/1.25 var(--font-display,Sora,sans-serif); letter-spacing:-.025em; }
+.workout-welcome p,.workout-wizard-heading p,.workout-plan-summary p { margin:0; color:var(--muted); max-width:680px; }
+.workout-welcome>small,.workout-fieldset>small { color:var(--muted); font-size:.82rem; }
+.workout-welcome .primary,.workout-wizard-actions .primary { display:inline-flex; align-items:center; gap:8px; }
+.workout-wizard { display:grid; gap:18px; }
+.workout-wizard-heading,.workout-plan-summary { display:flex; align-items:flex-start; justify-content:space-between; gap:18px; }
+.workout-wizard-heading>div,.workout-plan-summary>div { display:grid; gap:7px; }
+.workout-progress { width:100%; height:6px; border-radius:99px; overflow:hidden; background:var(--surface-soft); }
+.workout-progress i { display:block; height:100%; border-radius:inherit; background:var(--gold,#f2ce63); transition:width .2s ease; }
+.workout-wizard form { display:grid; gap:18px; }
+.workout-fieldset { display:grid; gap:12px; min-width:0; margin:0; padding:0; border:0; }
+.workout-fieldset legend { margin-bottom:4px; color:var(--ink); font-weight:650; font-size:1.02rem; }
+.workout-fieldset>p { margin:0; color:var(--muted); font-size:.88rem; }
+.workout-choice-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
+.workout-choice { display:flex; align-items:center; gap:10px; min-height:50px; padding:10px 13px; border:1px solid var(--line); border-radius:12px; color:var(--ink); cursor:pointer; }
+.workout-choice input { accent-color:var(--mineral); }
+.workout-choice span { flex:1; }
+.workout-choice.selected,.workout-weekdays .selected,.workout-focus-options .selected { border-color:var(--mineral); background:color-mix(in srgb,var(--mineral) 8%,var(--surface)); }
+.workout-choice>svg { color:var(--mineral); }
+.workout-inline-label { display:grid; gap:6px; max-width:420px; color:var(--ink); font-size:.9rem; font-weight:600; }
+.workout-inline-label select,.workout-measure-grid input,.workout-limitations textarea { width:100%; min-height:44px; padding:10px 12px; border:1px solid var(--line); border-radius:11px; background:var(--surface); color:var(--ink); font:inherit; }
+.workout-weekdays,.workout-focus-options { display:flex; flex-wrap:wrap; gap:8px; }
+.workout-weekdays button,.workout-focus-options button { min-height:40px; padding:8px 13px; border:1px solid var(--line); border-radius:11px; background:var(--surface); color:var(--ink); cursor:pointer; }
+.workout-weekdays button[aria-pressed=true],.workout-focus-options button[aria-pressed=true] { font-weight:650; }
+.workout-measure-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; max-width:520px; }
+.workout-measure-grid label,.workout-limitations { display:grid; gap:6px; color:var(--ink); font-size:.88rem; font-weight:600; }
+.workout-limitations span { color:var(--muted); font-weight:400; }
+.workout-limitations textarea { resize:vertical; }
+.workout-privacy { display:flex; align-items:flex-start; gap:10px; padding:13px; border-radius:12px; background:var(--surface-soft); color:var(--muted); }
+.workout-privacy svg { flex:0 0 auto; color:var(--mineral); }
+.workout-privacy p { margin:0; font-size:.84rem; line-height:1.5; }
+.workout-consent { display:flex; align-items:flex-start; gap:9px; color:var(--ink); font-size:.88rem; }
+.workout-consent input { margin-top:4px; accent-color:var(--mineral); }
+.workout-wizard-actions { display:flex; justify-content:flex-end; gap:9px; }
+.workout-wizard-actions button { display:inline-flex; justify-content:center; align-items:center; gap:7px; min-height:42px; }
+.workout-error,.workout-status { margin:0; padding:11px 13px; border-radius:10px; font-size:.88rem; }
+.workout-error { color:#9b4141; background:#fff0ef; border:1px solid #efc2bd; }
+.workout-status { color:#256a5a; background:#ebf6f1; border:1px solid #bfded1; }
+.workout-day-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.workout-day { min-width:0; }
+.workout-day-head { display:grid; gap:4px; }
+.workout-day-head>span { color:var(--muted); font-size:.8rem; font-weight:650; text-transform:uppercase; letter-spacing:.05em; }
+.workout-day h3 { margin:0; color:var(--ink); font:600 1.15rem var(--font-display,Sora,sans-serif); }
+.workout-day>p { margin:7px 0 0; color:var(--muted); font-size:.83rem; }
+.workout-day ul { display:grid; gap:0; list-style:none; margin:13px 0 0; padding:0; }
+.workout-day li { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:11px 0; border-top:1px solid var(--line); }
+.workout-day li>span { display:grid; min-width:0; gap:3px; }
+.workout-day li b { color:var(--ink); font-size:.9rem; }
+.workout-day li small { color:var(--muted); font-size:.78rem; }
+.workout-day li>small { flex:0 0 auto; text-align:right; }
+.workout-disclaimer { margin:0 2px; color:var(--muted); font-size:.83rem; line-height:1.5; }
+.workout-loading { padding:22px; color:var(--muted); }
+@media(max-width:640px) { .workout-hero { padding:20px; }.workout-hero>svg { width:28px; }.workout-wizard-heading,.workout-plan-summary { flex-direction:column; align-items:stretch; }.workout-choice-grid,.workout-day-grid,.workout-measure-grid { grid-template-columns:1fr; }.workout-wizard,.workout-welcome,.workout-plan-summary,.workout-day { padding:17px; }.workout-day li { align-items:flex-start; } }

@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import "./App.css";
 const FinanceScreen = lazy(() => import("./features/finance/FinanceScreen").then(m => ({ default: m.FinanceScreen })));
+const WorkoutScreen = lazy(() => import("./features/workouts/WorkoutScreen").then(m => ({ default: m.WorkoutScreen })));
 import { CaptureDialog } from "./components/CaptureDialog";
 import { PwaStatus } from "./components/PwaStatus";
 import { CalendarPanel } from "./features/calendar/CalendarPanel";
@@ -341,14 +342,7 @@ function AppContent() {
             />
             <Route
               path="/treinos"
-              element={
-                <section className="panel module workout">
-                  <Dumbbell size={40} />
-                  <span className="eyebrow">SEU MOVIMENTO</span>
-                  <h2>Um passo de cada vez.</h2>
-                  <p>Seus treinos e registros aparecerão aqui.</p>
-                </section>
-              }
+              element={<Suspense fallback={<p role="status" className="task-feedback">Abrindo Treinos…</p>}><WorkoutScreen/></Suspense>}
             />
             <Route
               path="/metas"

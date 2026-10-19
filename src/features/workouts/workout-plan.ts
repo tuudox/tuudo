@@ -1,0 +1,119 @@
+export const workoutGoals = [
+  { value: 'hypertrophy', label: 'Ganho de massa muscular' },
+  { value: 'fat_loss', label: 'Perda de peso e condicionamento' },
+  { value: 'strength', label: 'Força' },
+  { value: 'wellbeing', label: 'Saúde e disposição' },
+] as const;
+export type WorkoutGoal = typeof workoutGoals[number]['value'];
+export const workoutFocusAreas = [
+  { value: 'chest', label: 'Peito' }, { value: 'back', label: 'Costas' },
+  { value: 'shoulders', label: 'Ombros' }, { value: 'arms', label: 'Braços' },
+  { value: 'legs', label: 'Pernas' }, { value: 'glutes', label: 'Glúteos' },
+  { value: 'core', label: 'Abdômen e core' },
+] as const;
+export type WorkoutFocus = typeof workoutFocusAreas[number]['value'];
+export type TrainingProfile = {
+  goal: WorkoutGoal;
+  weightKg?: number;
+  heightCm?: number;
+  frequency: number;
+  weekdays: number[];
+  setup: 'full_gym' | 'home_weights' | 'bodyweight' | 'studio';
+  focus: WorkoutFocus[];
+  experience: 'beginner' | 'intermediate' | 'advanced';
+  limitations?: string;
+};
+export type PlannedExercise = { name: string; focus: WorkoutFocus; sets: number; reps: string; restSeconds: number };
+export type PlannedWorkoutDay = { weekday: number; title: string; focus: WorkoutFocus[]; exercises: PlannedExercise[] };
+export type TrainingPlan = { schema_version: 1; profile: TrainingProfile; split: string; days: PlannedWorkoutDay[]; generatedAt: string };
+
+const labels = new Map<WorkoutFocus, string>(workoutFocusAreas.map(item => [item.value, item.label]));
+const groups: WorkoutFocus[] = ['legs', 'glutes', 'chest', 'back', 'shoulders', 'arms', 'core'];
+const exerciseBySetup: Record<TrainingProfile['setup'], Record<WorkoutFocus, string[]>> = {
+  full_gym: {
+    chest: ['Supino na máquina', 'Supino com halteres', 'Crucifixo na máquina'],
+    back: ['Puxada frontal', 'Remada sentada', 'Remada unilateral com halter'],
+    shoulders: ['Desenvolvimento na máquina', 'Elevação lateral', 'Face pull'],
+    arms: ['Rosca com halteres', 'Tríceps na polia', 'Rosca na máquina'],
+    legs: ['Leg press', 'Agachamento guiado', 'Mesa flexora'],
+    glutes: ['Elevação pélvica', 'Abdução de quadril', 'Extensão de quadril na polia'],
+    core: ['Prancha', 'Dead bug', 'Abdominal na máquina'],
+  },
+  home_weights: {
+    chest: ['Supino com halteres no chão', 'Flexão inclinada', 'Crucifixo com halteres'],
+    back: ['Remada unilateral com halter', 'Remada com elástico', 'Pullover com halter'],
+    shoulders: ['Desenvolvimento com halteres', 'Elevação lateral', 'Elevação posterior'],
+    arms: ['Rosca com halteres', 'Tríceps acima da cabeça', 'Rosca martelo'],
+    legs: ['Agachamento goblet', 'Afundo apoiado', 'Levantamento romeno com halteres'],
+    glutes: ['Elevação pélvica', 'Ponte de glúteos', 'Abdução com elástico'],
+    core: ['Prancha', 'Dead bug', 'Bird dog'],
+  },
+  bodyweight: {
+    chest: ['Flexão na parede ou inclinada', 'Flexão com joelhos apoiados', 'Flexão controlada'],
+    back: ['Superman controlado', 'Anjo reverso deitado', 'Elevação em Y deitado'],
+    shoulders: ['Flexão inclinada', 'Deslizamento na parede', 'Elevação em Y deitado'],
+    arms: ['Flexão fechada inclinada', 'Flexão na parede', 'Tríceps isométrico na parede'],
+    legs: ['Sentar e levantar da cadeira', 'Agachamento curto', 'Afundo com apoio'],
+    glutes: ['Ponte de glúteos', 'Elevação pélvica', 'Abdução de quadril deitado'],
+    core: ['Dead bug', 'Bird dog', 'Prancha inclinada'],
+  },
+  studio: {
+    chest: ['Press de peito', 'Flexão inclinada', 'Crucifixo com elástico'],
+    back: ['Remada sentada', 'Puxada com elástico', 'Remada unilateral'],
+    shoulders: ['Desenvolvimento leve', 'Elevação lateral', 'Face pull com elástico'],
+    arms: ['Rosca com halteres', 'Tríceps com elástico', 'Rosca martelo'],
+    legs: ['Agachamento guiado', 'Leg press', 'Mesa flexora'],
+    glutes: ['Elevação pélvica', 'Abdução de quadril', 'Ponte de glúteos'],
+    core: ['Prancha', 'Dead bug', 'Abdominal controlado'],
+  },
+};
+const dayNames = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+
+export function createTrainingPlan(profile: TrainingProfile, generatedAt = new Date().toISOString()): TrainingPlan {
+  const count = profile.frequency;
+  const splitByFrequency: Record<number, { split: string; names: string[]; targets: WorkoutFocus[][] }> = {
+    2: { split: 'Corpo inteiro · 2 dias', names: ['Corpo inteiro A', 'Corpo inteiro B'], targets: [groups, groups] },
+    3: { split: 'Corpo inteiro · 3 dias', names: ['Corpo inteiro A', 'Corpo inteiro B', 'Corpo inteiro C'], targets: [groups, groups, groups] },
+    4: { split: 'Superior e inferior · 4 dias', names: ['Superior A', 'Inferior A', 'Superior B', 'Inferior B'], targets: [['chest', 'back', 'shoulders', 'arms', 'core'], ['legs', 'glutes', 'core'], ['chest', 'back', 'shoulders', 'arms'], ['legs', 'glutes', 'core']] },
+    5: { split: 'Divisão equilibrada · 5 dias', names: ['Empurrar', 'Puxar', 'Pernas', 'Superior', 'Inferior'], targets: [['chest', 'shoulders', 'arms'], ['back', 'arms', 'core'], ['legs', 'glutes', 'core'], ['chest', 'back', 'shoulders'], ['legs', 'glutes']] },
+    6: { split: 'Empurrar, puxar e pernas · 6 dias', names: ['Empurrar A', 'Puxar A', 'Pernas A', 'Empurrar B', 'Puxar B', 'Pernas B'], targets: [['chest', 'shoulders', 'arms'], ['back', 'arms', 'core'], ['legs', 'glutes', 'core'], ['chest', 'shoulders', 'arms'], ['back', 'arms', 'core'], ['legs', 'glutes', 'core']] },
+  };
+  const template = splitByFrequency[count];
+  if (!template || profile.weekdays.length !== count || new Set(profile.weekdays).size !== count || profile.weekdays.some(day => !Number.isInteger(day) || day < 0 || day > 6)) throw new Error('Confira a quantidade e os dias de treino escolhidos.');
+  const sets = profile.experience === 'beginner' ? 2 : profile.experience === 'advanced' ? 4 : 3;
+  const reps = profile.goal === 'strength' ? '5–8' : profile.goal === 'hypertrophy' ? '8–12' : '8–15';
+  const restSeconds = profile.goal === 'strength' ? 120 : 90;
+  const days = profile.weekdays.slice().sort((a, b) => a - b).map((weekday, index) => {
+    const targets = template.targets[index];
+    const focus = profile.focus.find(item => targets.includes(item));
+    const orderedTargets = focus ? [...targets.filter(item => item !== focus), focus] : targets;
+    const dayFocus = [...new Set(orderedTargets)];
+    const exercises = dayFocus.map((area, exerciseIndex) => ({
+      name: exerciseBySetup[profile.setup][area][(index + exerciseIndex) % exerciseBySetup[profile.setup][area].length],
+      focus: area,
+      sets: area === focus ? sets + 1 : sets,
+      reps,
+      restSeconds,
+    }));
+    return { weekday, title: template.names[index], focus: dayFocus, exercises };
+  });
+  return { schema_version: 1, profile: { ...profile, focus: [...profile.focus], weekdays: [...profile.weekdays] }, split: template.split, days, generatedAt };
+}
+
+export function validateTrainingPlan(value: unknown): TrainingPlan {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('O planejamento de treino está inválido.');
+  const plan = value as Partial<TrainingPlan>;
+  const p = plan.profile;
+  if (plan.schema_version !== 1 || !p || !['hypertrophy', 'fat_loss', 'strength', 'wellbeing'].includes(p.goal) || !Number.isInteger(p.frequency) || p.frequency! < 2 || p.frequency! > 6 || !Array.isArray(p.weekdays) || p.weekdays.length !== p.frequency || new Set(p.weekdays).size !== p.frequency || p.weekdays.some(day => !Number.isInteger(day) || day < 0 || day > 6) || !['full_gym', 'home_weights', 'bodyweight', 'studio'].includes(p.setup) || !['beginner', 'intermediate', 'advanced'].includes(p.experience) || !Array.isArray(p.focus) || p.focus.length > 3 || !p.focus.every(item => workoutFocusAreas.some(area => area.value === item)) || new Set(p.focus).size !== p.focus.length || typeof plan.split !== 'string' || plan.split.length > 100 || !Array.isArray(plan.days) || plan.days.length !== p.frequency || !Number.isFinite(Date.parse(plan.generatedAt || ''))) throw new Error('O perfil ou a divisão de treinos está inválido.');
+  for (const number of [p.weightKg, p.heightCm]) if (number !== undefined && (!Number.isFinite(number) || number <= 0)) throw new Error('Peso e altura devem ser valores positivos.');
+  if (p.limitations !== undefined && (typeof p.limitations !== 'string' || p.limitations.length > 500)) throw new Error('A observação sobre limitações físicas está muito longa.');
+  for (const day of plan.days) {
+    if (!Number.isInteger(day.weekday) || day.weekday < 0 || day.weekday > 6 || typeof day.title !== 'string' || day.title.length > 100 || !Array.isArray(day.focus) || !day.focus.every(item => workoutFocusAreas.some(area => area.value === item)) || !Array.isArray(day.exercises) || day.exercises.length > 12) throw new Error('Há dias ou exercícios inválidos no planejamento.');
+    for (const exercise of day.exercises) if (typeof exercise.name !== 'string' || exercise.name.length > 100 || !workoutFocusAreas.some(area => area.value === exercise.focus) || !Number.isInteger(exercise.sets) || exercise.sets < 1 || exercise.sets > 8 || typeof exercise.reps !== 'string' || exercise.reps.length > 20 || !Number.isInteger(exercise.restSeconds) || exercise.restSeconds < 0 || exercise.restSeconds > 600) throw new Error('Há exercícios inválidos no planejamento.');
+  }
+  if (new Set(plan.days.map(day => day.weekday)).size !== plan.days.length || plan.days.some(day => !p.weekdays.includes(day.weekday))) throw new Error('Os dias planejados não correspondem aos dias escolhidos.');
+  return plan as TrainingPlan;
+}
+
+export const weekdayLabel = (weekday: number) => dayNames[weekday] || '';
+export const focusLabel = (focus: WorkoutFocus) => labels.get(focus) || focus;

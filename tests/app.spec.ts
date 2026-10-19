@@ -53,8 +53,19 @@ test("all routes work on mobile without horizontal overflow", async ({
     ).toBe(true);
   }
   await page.goto("/treinos");
-  await page.getByRole("button", { name: "Começar treino" }).click();
-  await expect(page.getByText("Sessão demonstrativa iniciada")).toBeVisible();
+  await page.getByRole("button", { name: "Montar meu planejamento" }).click();
+  await page.getByRole("radio", { name: /Ganho de massa muscular/ }).check();
+  await page.getByRole("button", { name: "Continuar" }).click();
+  await page.getByRole("button", { name: "Continuar" }).click();
+  await page.getByRole("button", { name: "Continuar" }).click();
+  await page.getByLabel("Peso (kg)").fill("82");
+  await page.getByLabel("Altura (cm)").fill("178");
+  await page.getByLabel("Entendi onde meu perfil e planejamento serão salvos.").check();
+  await page.getByRole("button", { name: "Gerar minha divisão" }).click();
+  await expect(page.getByRole("heading", { name: "Corpo inteiro · 3 dias" })).toBeVisible();
+  await expect(page.getByText("Peso no perfil: 82 kg.")).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Corpo inteiro · 3 dias" })).toBeVisible();
 });
 
 test("installed shell serves routes offline after initial visit", async ({

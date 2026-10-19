@@ -3,7 +3,7 @@ import { Download, FileUp, RefreshCw, ShieldCheck } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../auth/auth-state';
 import { supabase } from '../../lib/supabase';
-import { parseAppBackup, type AppBackup } from './backup';
+import { parseAppBackup, type AppBackup, type BackupTrainingPlan } from './backup';
 import type { FinanceData } from '../finance/finance-data';
 import type { Database } from '../../lib/database.types';
 import { defaultDueAlertPreferences } from '../finance/due-alert-preferences';
@@ -27,7 +27,7 @@ export function AppDataScreen() {
       const userId = auth.session.user.id;
       type TaskRow = Pick<Database['public']['Tables']['tasks']['Row'], 'id' | 'title' | 'done' | 'version' | 'created_at' | 'updated_at'>;
       type BudgetRow = Pick<Database['public']['Tables']['category_budgets']['Row'], 'id' | 'month' | 'category' | 'limit_cents' | 'created_at' | 'updated_at'>;
-      const [tasks, budgets, financeResult, preferencesResult] = await Promise.all([
+      const [tasks, budgets, financeResult, preferencesResult, trainingResult] = await Promise.all([
         (async () => {
           const rows: TaskRow[] = [];
           for (let offset = 0; offset < 50000; offset += 1000) {
@@ -50,8 +50,9 @@ export function AppDataScreen() {
         })(),
         supabase.from('finance_snapshots').select('schema_version,state,updated_at').eq('user_id', userId).maybeSingle(),
         supabase.from('finance_notification_preferences').select('days_ahead,excluded_account_ids,excluded_card_ids,updated_at').eq('user_id', userId).maybeSingle(),
+        supabase.from('training_plans').select('id,schema_version,state,created_at,updated_at').eq('user_id', userId).maybeSingle(),
       ]);
-      if (financeResult.error || preferencesResult.error) throw new Error('Não foi possível reunir todos os dados. Tente novamente.');
+      if (financeResult.error || preferencesResult.error || trainingResult.error) throw new Error('Não foi possível reunir todos os dados. Tente novamente.');
       const preferences = preferencesResult.data ?? {
         days_ahead: defaultDueAlertPreferences.daysAhead,
         excluded_account_ids: defaultDueAlertPreferences.excludedAccountIds,
@@ -74,6 +75,7 @@ export function AppDataScreen() {
             excluded_card_ids: preferences.excluded_card_ids,
             updated_at: preferences.updated_at,
           },
+          training_plans: trainingResult.data ? [{id:trainingResult.data.id,schema_version:1,state:trainingResult.data.state as BackupTrainingPlan['state'],created_at:trainingResult.data.created_at,updated_at:trainingResult.data.updated_at}] : [],
         },
       };
       const stamp = new Date().toLocaleString('sv-SE', { timeZone: 'America/Sao_Paulo' }).replace(/[: ]/g, '-');
@@ -82,7 +84,7 @@ export function AppDataScreen() {
       const anchor = document.createElement('a');
       anchor.href = url; anchor.download = `tuudo-backup-${stamp}.json`; anchor.click();
       URL.revokeObjectURL(url);
-      setMessage(`Cópia completa criada com ${payload.tables.tasks.length} tarefas, ${payload.tables.category_budgets.length} limites, preferências de lembretes e ${payload.tables.finance_snapshot ? 'dados financeiros' : 'sem base financeira'}.`);
+      setMessage(`Cópia completa criada com ${payload.tables.tasks.length} tarefas, ${payload.tables.category_budgets.length} limites, ${payload.tables.training_plans.length ? 'perfil e planejamento de treinos' : 'sem planejamento de treinos'}, preferências de lembretes e ${payload.tables.finance_snapshot ? 'dados financeiros' : 'sem base financeira'}.`);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Não foi possível criar o arquivo.');
     } finally { setWorking(false); }
@@ -101,7 +103,7 @@ export function AppDataScreen() {
 
   async function restore() {
     if (!backup || !supabase || !auth.session) return;
-    if (!window.confirm('A restauração vai substituir todos os dados do TUUDO salvos nesta conta: tarefas, orçamentos, preferências de lembretes e dados financeiros. Deseja continuar?')) return;
+    if (!window.confirm('A restauração vai substituir todos os dados do TUUDO salvos nesta conta: tarefas, orçamentos, preferências de lembretes, perfil e planejamento de treinos e dados financeiros. Deseja continuar?')) return;
     setWorking(true); setError(''); setMessage('');
     try {
       const { error: restoreError } = await supabase.rpc('replace_tuudo_app_backup', { p_backup: backup as unknown as import('../../lib/database.types').Json });
@@ -118,12 +120,12 @@ export function AppDataScreen() {
     <div className="app-data-hero"><div><span className="eyebrow">SEU ESPAÇO TUUDO</span><h2 id="app-data-title">Dados e backup</h2><p>Guarde uma cópia de todos os dados do TUUDO salvos na sua conta ou restaure-os a partir de um arquivo.</p></div><ShieldCheck size={38} aria-hidden="true"/></div>
     {!auth.session ? <div className="app-data-panel"><h3>Entre na sua conta para continuar</h3><p>O arquivo reúne os dados pessoais salvos no seu espaço TUUDO.</p><button className="primary" onClick={() => auth.setDemo(false)}>Entrar na conta</button></div> : <>
       <div className="app-data-grid">
-        <article className="app-data-panel"><span className="eyebrow">CRIAR CÓPIA</span><h3>Baixar todos os dados</h3><p>Inclui tarefas, orçamentos e tudo que está salvo em Finanças: contas, lançamentos, cartões, faturas, extratos conciliados, investimentos e câmbio.</p><button className="primary" disabled={working} onClick={() => void download()}><Download size={18}/>{working ? 'Preparando…' : 'Baixar arquivo completo'}</button></article>
+        <article className="app-data-panel"><span className="eyebrow">CRIAR CÓPIA</span><h3>Baixar todos os dados</h3><p>Inclui tarefas, orçamento por categoria, perfil e planejamento de treinos, preferências de lembretes e tudo que está salvo em Finanças: contas, lançamentos, cartões, faturas, extratos conciliados, investimentos e câmbio.</p><button className="primary" disabled={working} onClick={() => void download()}><Download size={18}/>{working ? 'Preparando…' : 'Baixar arquivo completo'}</button></article>
         <article className="app-data-panel"><span className="eyebrow">RESTAURAR CÓPIA</span><h3>Importar arquivo</h3><p>O arquivo será conferido antes de qualquer alteração. A restauração substitui os dados atuais da conta.</p><input ref={input} className="app-data-file" type="file" accept=".json,application/json" aria-label="Selecionar arquivo de dados TUUDO" onChange={event => void readFile(event.target.files?.[0])}/><button className="capture" disabled={working} onClick={() => input.current?.click()}><FileUp size={18}/>Selecionar arquivo</button></article>
       </div>
-      {backup && <section className="app-data-preview" aria-live="polite"><h3>Arquivo conferido</h3><p>Exportado em {new Date(backup.exported_at).toLocaleString('pt-BR')} · {backup.tables.tasks.length} tarefas · {backup.tables.category_budgets.length} limites de orçamento · lembretes configurados para {backup.tables.finance_notification_preferences.days_ahead} dias · {backup.tables.finance_snapshot ? 'dados financeiros incluídos' : 'sem dados financeiros'}.</p><button className="primary" disabled={working} onClick={() => void restore()}><RefreshCw size={17}/>{working ? 'Restaurando…' : 'Restaurar todos os dados'}</button></section>}
+      {backup && <section className="app-data-preview" aria-live="polite"><h3>Arquivo conferido</h3><p>Exportado em {new Date(backup.exported_at).toLocaleString('pt-BR')} · {backup.tables.tasks.length} tarefas · {backup.tables.category_budgets.length} limites de orçamento · {backup.tables.training_plans.length ? 'perfil e planejamento de treinos incluídos' : 'sem planejamento de treinos'} · lembretes configurados para {backup.tables.finance_notification_preferences.days_ahead} dias · {backup.tables.finance_snapshot ? 'dados financeiros incluídos' : 'sem dados financeiros'}.</p><button className="primary" disabled={working} onClick={() => void restore()}><RefreshCw size={17}/>{working ? 'Restaurando…' : 'Restaurar todos os dados'}</button></section>}
       {error && <p className="form-error" role="alert">{error}</p>}{message && <p className="app-data-message" role="status">{message} {reloadReady && <button className="finance-link" onClick={() => window.location.reload()}>Atualizar agora</button>}</p>}
-      <details className="app-data-scope"><summary>O que entra no arquivo</summary><p>O arquivo reúne os dados salvos na sua conta: tarefas, orçamentos, dados financeiros e preferências dos lembretes. Não inclui senha, sessão, credenciais de conexão, assinatura de notificações deste dispositivo ou eventos consultados diretamente no Google Agenda; essas conexões devem ser autorizadas neste dispositivo.</p></details>
+      <details className="app-data-scope"><summary>O que entra no arquivo</summary><p>O arquivo reúne os dados salvos na sua conta: tarefas, orçamentos por categoria, perfil e planejamento de treinos, dados financeiros e preferências dos lembretes. Não inclui senha, sessão, credenciais de conexão, assinatura de notificações deste dispositivo ou eventos consultados diretamente no Google Agenda; essas conexões devem ser autorizadas neste dispositivo.</p></details>
     </>}
     <Link className="app-data-back" to="/mais">Voltar para Mais</Link>
   </section>;
