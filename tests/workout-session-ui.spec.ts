@@ -104,3 +104,12 @@ test('measurements, photo comparison and pause controls work on mobile',async({p
   await page.getByRole('button',{name:'Retomar treino',exact:true}).click();
   await expect(page.locator('.workout-set-form').first().getByLabel('Quantidade')).toBeEnabled();
 });
+
+test('main goals page links to measurable training goals',async({page})=>{
+  const plan=createTrainingPlan({goal:'strength',frequency:2,weekdays:[1,4],setup:'full_gym',focus:[],experience:'beginner'});
+  await page.addInitScript(value=>{sessionStorage.setItem('tuudo.demo','true');localStorage.setItem('tuudo.demo.training-plan.v1',JSON.stringify(value));},plan);
+  await page.goto('/metas');
+  await page.getByRole('link',{name:'Ver metas de treino'}).click();
+  await expect(page.getByRole('heading',{name:'Metas mensuráveis'})).toBeVisible();
+  expect((await page.getByRole('heading',{name:'Metas mensuráveis'}).boundingBox())!.y).toBeLessThan(844);
+});

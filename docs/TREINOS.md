@@ -62,7 +62,7 @@ Atualizado em 19/10/2026. O usuário autorizou implementar a fila completa, sem 
 - [ ] Avisos, consulta de exercício e conclusão de séries diretamente no Apple Watch, após a etapa nativa.
 
 ## Validação e entrega
-- Build aprovado; 35 testes de lógica/backup e 11 testes de navegador em build de produção aprovados, incluindo os módulos e a tela Hoje após integrar o novo visual escuro aprovado. Fluxo móvel, fotos/medidas, pausa, importação GPX, prevenção de duplicatas, fila offline, conflitos e recarga/imagens sem rede conferidos.
+- Build aprovado; 35 testes de lógica/backup e 12 testes de navegador em build de produção aprovados, incluindo os módulos, a tela Hoje e o acesso às metas de treino após integrar o novo visual escuro aprovado. Fluxo móvel, fotos/medidas, pausa, importação GPX, prevenção de duplicatas, fila offline, conflitos e recarga/imagens sem rede conferidos.
 - Testes de navegador usam Chromium com viewport de celular; não substituem validação no Safari/iPhone físico.
-- Backend de lembretes já aplicado no Supabase. A entrega web está sendo publicada pelo fluxo GitHub → Vercel; conferir o relatório de importação e os arquivos da versão pública após a implantação. As alterações visuais remotas bc2c708 e 2f9ddea foram preservadas na integração.
+- Frontend publicado em https://tuudo-tuudox.vercel.app/treinos pelo fluxo GitHub → Vercel, commit de integração a5d28d6. Relatório de importação público conferido (HTTP 200, 871 exercícios) e teste na versão pública passou: visual escuro, catálogo, início de sessão, carga decimal e ausência de erros de execução/rolagem horizontal. Backend de lembretes já aplicado no Supabase. As alterações visuais remotas bc2c708 e 2f9ddea foram preservadas.
 - Não considerar toda a fila concluída enquanto as dependências externas acima permanecerem pendentes.

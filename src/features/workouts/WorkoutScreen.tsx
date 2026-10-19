@@ -10,7 +10,7 @@ import { BodyProgressPanel } from './BodyProgressPanel';
 import { CardioPanel } from './CardioPanel';
 import { WorkoutTargets } from './WorkoutTargets';
 import { WorkoutAnalysis } from './WorkoutAnalysis';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { ArrowLeft, ArrowRight, Check, Dumbbell, HeartPulse, Sparkles } from 'lucide-react';
 import { useAuth } from '../auth/auth-state';
 import { useTrainingPlan } from './use-training-plan';
@@ -66,6 +66,7 @@ export function WorkoutScreen(){
   const [editingDay,setEditingDay]=useState<number|null>(null);
   async function save(profile:TrainingProfile){await persistPlan({...createPersonalizedPlan(profile),sessions:plan?.sessions,targets:plan?.targets,cardio:plan?.cardio,measures:plan?.measures,workoutReminders:plan?.workoutReminders});}
   async function persistPlan(next:TrainingPlan){await persist(next);setEditing(false);setEditingDay(null);}
+  useEffect(()=>{if(!loading&&location.hash){const element=document.getElementById(location.hash.slice(1));element?.scrollIntoView({block:'start'});}},[loading,plan?.generatedAt]);
   if(loading)return <section className="panel workout-loading" role="status">Carregando sua área de treinos…</section>;
   return <section className="workout-screen" aria-labelledby="workout-title"><div className="workout-hero"><div><span className="eyebrow">Seu movimento</span><h2 id="workout-title">Encontre seu ritmo.</h2><p>Seu objetivo, seu tempo, seu treino.</p></div><Dumbbell size={36}/></div>
     {conflict&&<section className="panel workout-targets"><h3>Resolver sincronização</h3><p>As duas versões têm alterações. Exporte o histórico local antes de escolher a versão da conta.</p>{plan&&<WorkoutExport plan={plan}/>}<button className="capture" onClick={()=>void resolve(true)}>Manter versão deste aparelho</button><button className="capture" onClick={()=>void resolve(false)}>Usar versão da conta</button></section>}

@@ -291,7 +291,7 @@ function AppContent() {
                 <section className="panel module goals-empty">
                   <Target />
                   <h2>Suas metas</h2>
-                  <p>Nenhuma meta cadastrada.</p>
+                  <p>Acompanhe suas metas de treino, cardio e medidas na área de treinos.</p><NavLink className="primary" to="/treinos#workout-targets-title">Ver metas de treino</NavLink>
                 </section>
               }
             />
