@@ -365,6 +365,9 @@ html[data-theme="dark"] .due-alerts-list li.due-today .due-alerts-kind,html[data
 .investment-performance.negative { color:#a94d4d; }
 .investment-quote-controls { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:8px; min-width:0; }
 .investment-quote-controls small { color:var(--muted); font-size:.76rem; }
+.investment-asset-actions { display:flex; align-items:center; flex-wrap:wrap; gap:7px; grid-column:1/-1; }
+.investment-asset-action { display:inline-flex; align-items:center; gap:6px; min-height:34px; padding:6px 10px; font-size:.78rem; }
+.investment-asset-status { color:var(--muted); font-size:.76rem; }
 .investment-quote-spin { animation:investment-quote-spin .9s linear infinite; }
 @keyframes investment-quote-spin { to { transform:rotate(360deg); } }
 @media(max-width:600px) { .investment-quote-controls { justify-content:flex-start; } }

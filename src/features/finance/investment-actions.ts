@@ -93,9 +93,21 @@ export function mergeInvestmentQuotes(data:FinanceData,updates:InvestmentQuote[]
   const quotes=new Map((data.investmentQuotes||[]).map(quote=>[quote.ticker.toLocaleUpperCase('pt-BR'),quote]));
   for(const quote of updates){
     if(!quote.ticker.trim()||!Number.isFinite(quote.price)||quote.price<=0||!['BRL','USD'].includes(quote.currency)||!Number.isFinite(Date.parse(quote.fetchedAt))||(quote.currency==='USD'&&(!Number.isFinite(quote.fxRateToBrl)||quote.fxRateToBrl!<=0)))continue;
-    quotes.set(quote.ticker.toLocaleUpperCase('pt-BR'),{...quote,ticker:quote.ticker.toLocaleUpperCase('pt-BR')});
+    quotes.set(quote.ticker.toLocaleUpperCase('pt-BR'),{...quote,source:quote.source||'automatic',ticker:quote.ticker.toLocaleUpperCase('pt-BR')});
   }
   return captureInvestmentHistory({...data,investmentQuotes:[...quotes.values()],edited:true});
+}
+
+export function saveManualInvestmentQuote(data:FinanceData,ticker:string,price:number,fxRateToBrl?:number):FinanceData{
+  const normalized=ticker.trim().toLocaleUpperCase('pt-BR');
+  const position=investmentPositions(data).find(item=>item.ticker.toLocaleUpperCase('pt-BR')===normalized);
+  if(!position)throw new Error('Ativo não encontrado na carteira.');
+  if(!Number.isFinite(price)||price<=0)throw new Error('Informe uma cotação maior que zero.');
+  const currency=position.currency==='USD'?'USD':'BRL';
+  if(currency==='USD'&&(!Number.isFinite(fxRateToBrl)||fxRateToBrl!<=0))throw new Error('Informe uma cotação válida do dólar em reais.');
+  const now=new Date();
+  const marketTime=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+  return mergeInvestmentQuotes(data,[{ticker:normalized,price,currency,fxRateToBrl:currency==='USD'?fxRateToBrl:undefined,fetchedAt:now.toISOString(),marketTime,source:'manual'}]);
 }
 
 export function saveInvestmentOperation(data:FinanceData,input:InvestmentOperationInput):FinanceData{

@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import type { FinanceData } from '../src/features/finance/finance-data';
-import { captureInvestmentHistory, investmentCashDelta, investmentOperationBrl, investmentPositions, investmentPerformance, mergeInvestmentQuotes, saveInvestmentOperation, deleteInvestmentOperation } from '../src/features/finance/investment-actions';
+import { captureInvestmentHistory, investmentCashDelta, investmentOperationBrl, investmentPositions, investmentPerformance, mergeInvestmentQuotes, saveInvestmentOperation, saveManualInvestmentQuote, deleteInvestmentOperation } from '../src/features/finance/investment-actions';
 import { parseAppBackup } from '../src/features/data/backup';
 import { removeAccount } from '../src/features/finance/account-actions';
 import { monthlyDividendHistory, monthlyPortfolioHistory, positionInsights } from '../src/features/finance/investment-insights';
@@ -97,6 +97,15 @@ test('US quote converts the position to BRL while preserving USD return when acq
   expect(position).toMatchObject({currentValueBrl:120000,costValueBrl:110000,costValueNative:20000});
   expect(investmentPerformance(position)).toEqual({gainLossBrl:10000,percent:10000/110000,nativeGainLoss:4000,nativePercent:0.2});
   expect(updated.accounts).toEqual(data.accounts);
+});
+
+test('manual quote validates native price and FX and marks the saved value as manual',()=>{
+  const updated=saveManualInvestmentQuote(structuredClone(data),'AAPL',125,5.2);
+  expect(updated.investmentQuotes?.[0]).toMatchObject({ticker:'AAPL',price:125,currency:'USD',fxRateToBrl:5.2,source:'manual'});
+  expect(investmentPositions(updated).find(item=>item.ticker==='AAPL')?.currentValueBrl).toBe(130000);
+  expect(updated.investmentHistory).toBeUndefined();
+  expect(()=>saveManualInvestmentQuote(data,'AAPL',125)).toThrow('cotação válida do dólar');
+  expect(()=>saveManualInvestmentQuote(data,'ITUB4',0)).toThrow('maior que zero');
 });
 
 test('legacy US position reports BRL return with FX disclosure when native cost is unknown',()=>{
@@ -217,4 +226,17 @@ test('investment screen refreshes NOMAD quotes in USD and shows conversion rate'
   await expect(page.locator('.investment-list')).toContainText('USD/BRL 5,00');
   await expect(page.locator('.investment-list')).toContainText('+20% em R$ · inclui câmbio');
   await expect(page.locator('.investment-list')).toContainText('em 19/10/2026');
+});
+
+test('asset quote can be retried individually and entered manually when unavailable',async({page})=>{
+  const userId='550e8400-e29b-41d4-a716-446655440013';
+  await page.addInitScript((id)=>localStorage.setItem('tuudo.auth.v1',JSON.stringify({access_token:'test.test.test',token_type:'bearer',expires_in:3600,expires_at:4102444800,refresh_token:'test-refresh',user:{id,aud:'authenticated',role:'authenticated',email:'test@example.com',app_metadata:{provider:'email',providers:['email']},user_metadata:{},created_at:'2026-10-17T12:00:00.000Z'}})),userId);
+  const snapshot={imported:true,balanceDate:'2026-10-17',accounts:[{id:'nomad',name:'NOMAD',currency:'USD',balance:25000}],movements:[],transfers:[],cards:[],charges:[],investments:[{id:'aapl',ticker:'AAPL',name:'Apple',type:'Stocks',quantity:2,currency:'USD',broker:'NOMAD',accountId:'nomad',currentValueBrl:110000,costValueBrl:100000,active:true}],investmentOperations:[],exchanges:[]};
+  await page.route('**/rest/v1/finance_snapshots**',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({state:snapshot,schema_version:1,updated_at:'2026-10-17T12:00:00.000Z'})}));
+  let requested:unknown[]=[];
+  await page.route('**/functions/v1/investment-quotes',route=>{requested=route.request().postDataJSON().symbols;return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({quotes:[],unavailable:['AAPL']})});});
+  await page.setViewportSize({width:390,height:844});await page.goto('/financas');await page.locator('.finance-mobile-menu summary').click();await page.locator('.finance-mobile-menu-list').getByRole('button',{name:'Patrimônio'}).click();
+  await page.getByRole('button',{name:'Atualizar cotação'}).click();await expect(page.locator('.investment-list')).toContainText('Sem cotação automática para AAPL');expect(requested).toEqual(['AAPL']);
+  await page.getByRole('button',{name:'Informar cotação'}).click();const dialog=page.getByRole('dialog');await dialog.getByLabel('Cotação manual',{exact:true}).fill('125,00');await dialog.getByLabel('Cotação manual do dólar').fill('5,20');await dialog.getByRole('button',{name:'Salvar cotação'}).click();
+  await expect(page.locator('.investment-list')).toContainText('US$ 125,00');await expect(page.locator('.investment-list')).toContainText('informada manualmente');await expect(page.locator('.investment-list')).toContainText('R$ 1.300,00');
 });
