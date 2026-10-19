@@ -1,4 +1,4 @@
-import type { FinanceData, Investment, InvestmentOperation, InvestmentQuote } from './finance-data';
+import type { FinanceData, Investment, InvestmentOperation, InvestmentQuote, InvestmentHistoryPoint } from './finance-data';
 
 export type InvestmentOperationInput = Omit<InvestmentOperation, 'id'|'cashApplied'> & { id?:string; cashApplied?:boolean };
 const validDate=(value:string)=>/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(Date.parse(`${value}T12:00:00Z`))&&new Date(`${value}T12:00:00Z`).toISOString().slice(0,10)===value;
@@ -66,13 +66,36 @@ export function investmentPerformance(item:Pick<Investment,'currentValueBrl'|'co
   return {gainLossBrl,percent};
 }
 
+function localDateKey(date=new Date()){
+  return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
+}
+
+export function captureInvestmentHistory(data:FinanceData,date=localDateKey()):FinanceData{
+  const positions=investmentPositions(data);
+  if(!positions.length||positions.some(position=>!position.quote))return data;
+  const now=Date.now();
+  if(positions.some(position=>!position.quote?.fetchedAt||!Number.isFinite(Date.parse(position.quote.fetchedAt))||now-Date.parse(position.quote.fetchedAt)>48*60*60*1000))return data;
+  const point:InvestmentHistoryPoint={
+    date,
+    valueBrl:positions.reduce((sum,position)=>sum+position.currentValueBrl,0),
+    costBrl:positions.reduce((sum,position)=>sum+position.costValueBrl,0),
+    quotesAsOf:positions.map(position=>position.quote?.marketTime||position.quote?.fetchedAt||'').filter(Boolean).sort().at(-1)||'',
+    assetCount:positions.length,
+  };
+  const previous=data.investmentHistory||[];
+  const existing=previous.find(item=>item.date===date);
+  if(existing&&existing.valueBrl===point.valueBrl&&existing.costBrl===point.costBrl&&existing.assetCount===point.assetCount)return data;
+  const history=[...previous.filter(item=>item.date!==date),point].sort((a,b)=>a.date.localeCompare(b.date)).slice(-365);
+  return {...data,investmentHistory:history,edited:true};
+}
+
 export function mergeInvestmentQuotes(data:FinanceData,updates:InvestmentQuote[]):FinanceData{
   const quotes=new Map((data.investmentQuotes||[]).map(quote=>[quote.ticker.toLocaleUpperCase('pt-BR'),quote]));
   for(const quote of updates){
     if(!quote.ticker.trim()||!Number.isFinite(quote.price)||quote.price<=0||!['BRL','USD'].includes(quote.currency)||!Number.isFinite(Date.parse(quote.fetchedAt))||(quote.currency==='USD'&&(!Number.isFinite(quote.fxRateToBrl)||quote.fxRateToBrl!<=0)))continue;
     quotes.set(quote.ticker.toLocaleUpperCase('pt-BR'),{...quote,ticker:quote.ticker.toLocaleUpperCase('pt-BR')});
   }
-  return {...data,investmentQuotes:[...quotes.values()],edited:true};
+  return captureInvestmentHistory({...data,investmentQuotes:[...quotes.values()],edited:true});
 }
 
 export function saveInvestmentOperation(data:FinanceData,input:InvestmentOperationInput):FinanceData{
@@ -97,14 +120,14 @@ export function saveInvestmentOperation(data:FinanceData,input:InvestmentOperati
   }
   const next=[...current.filter(item=>item.id!==operation.id),operation];
   replay(data,next);
-  return {...data,accounts:accountsAfterCashOperation(data,previous?.cashApplied?previous:undefined,operation),investmentOperations:next,edited:true};
+  return captureInvestmentHistory({...data,accounts:accountsAfterCashOperation(data,previous?.cashApplied?previous:undefined,operation),investmentOperations:next,edited:true});
 }
 
 export function deleteInvestmentOperation(data:FinanceData,id:string):FinanceData{
   const next=(data.investmentOperations||[]).filter(item=>item.id!==id);
   replay(data,next);
   const previous=(data.investmentOperations||[]).find(item=>item.id===id);
-  return {...data,accounts:accountsAfterCashOperation(data,previous?.cashApplied?previous:undefined,undefined),investmentOperations:next,edited:true};
+  return captureInvestmentHistory({...data,accounts:accountsAfterCashOperation(data,previous?.cashApplied?previous:undefined,undefined),investmentOperations:next,edited:true});
 }
 
 export function investmentOperationBrl(operation:InvestmentOperation){return brl(operation.amountCents-operation.feeCents,operation.fxRateToBrl);}

@@ -382,8 +382,40 @@ html[data-theme="dark"] .due-alerts-list li.due-today .due-alerts-kind,html[data
 .investment-overview { grid-template-columns:repeat(4,minmax(0,1fr)); }
 .investment-overview article>span svg { color:#4e9b8d; }
 .investment-overview article small { line-height:1.45; }
+ .investment-insights-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; min-width:0; }
+.investment-highlights,.investment-dividend-history { min-width:0; }
+.investment-performance-counts { display:flex; gap:10px; margin:16px 0; }
+.investment-performance-counts>div { display:grid; gap:2px; min-width:80px; padding:10px 12px; border-radius:12px; background:var(--surface-soft); }
+.investment-performance-counts strong { color:var(--ink); font-size:1.1rem; font-variant-numeric:tabular-nums; }
+.investment-performance-counts span,.investment-highlight-row span,.investment-highlight-row small,.investment-dividend-caption { color:var(--muted); font-size:.78rem; }
+.investment-highlight-row { display:grid; grid-template-columns:1fr auto auto; align-items:center; gap:4px 12px; padding:12px 0; border-top:1px solid var(--line); }
+.investment-highlight-row b { color:var(--ink); }
+.investment-highlight-row strong { font-variant-numeric:tabular-nums; }
+.investment-highlight-row small { grid-column:1/-1; }
+.investment-highlight-row .positive { color:#2d806a; }
+.investment-highlight-row .negative { color:#b2544e; }
+.investment-dividend-bars { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); align-items:end; gap:6px; height:116px; margin:18px 0 10px; }
+.investment-dividend-month { display:grid; justify-items:center; align-content:end; gap:7px; height:100%; min-width:0; }
+.investment-dividend-track { display:flex; align-items:end; justify-content:center; width:100%; height:88px; border-radius:7px; background:var(--surface-soft); overflow:hidden; }
+.investment-dividend-track i { display:block; width:100%; min-height:0; border-radius:7px 7px 2px 2px; background:linear-gradient(180deg,#55a48d,var(--mineral)); }
+.investment-dividend-month small { color:var(--muted); font-size:.68rem; text-transform:capitalize; }
+.investment-dividend-total { display:block; color:var(--ink); font-size:1.18rem; font-variant-numeric:tabular-nums; }
+.investment-dividend-caption { display:block; margin-top:2px; }
+.investment-history-legend { display:flex; flex-wrap:wrap; gap:16px; margin:18px 0 2px; color:var(--muted); font-size:.78rem; }
+.investment-history-legend span { display:flex; align-items:center; gap:6px; }
+.investment-history-legend i { display:inline-block; width:18px; height:3px; border-radius:4px; }
+.investment-history-legend i.value { background:var(--mineral); }
+.investment-history-legend i.cost { background:#d2ad44; }
+.investment-history-chart { display:block; width:100%; height:auto; max-height:180px; overflow:visible; margin:8px 0 0; }
+.investment-history-value-line,.investment-history-cost-line { fill:none; stroke-width:3; stroke-linecap:round; stroke-linejoin:round; }
+.investment-history-value-line { stroke:var(--mineral); }
+.investment-history-cost-line { stroke:#d2ad44; stroke-dasharray:5 4; }
+.investment-history-point { fill:var(--mineral); stroke:var(--surface); stroke-width:2; }
+.investment-history-dates { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); gap:4px; color:var(--muted); font-size:.67rem; text-align:center; }
+.investment-history-note { display:block; margin-top:10px; color:var(--muted); font-size:.77rem; }
 @media(max-width:1000px) { .investment-overview { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:720px) { .investment-overview { grid-template-columns:repeat(2,minmax(0,1fr)); } .investment-overview article { padding:14px; } .investment-overview article strong { font-size:1rem; overflow-wrap:anywhere; } .investment-overview article small { font-size:.76rem; } }
+@media(max-width:720px) { .investment-insights-grid { grid-template-columns:minmax(0,1fr); } .investment-dividend-bars { gap:4px; } .investment-dividend-month small { font-size:.62rem; } }
 .investment-baseline { margin:-5px 2px 0; color:var(--muted); font-size:.82rem; }
 .investment-operations-panel { display:grid; gap:15px; }
 .investment-filters { display:flex; flex-wrap:wrap; gap:7px; }

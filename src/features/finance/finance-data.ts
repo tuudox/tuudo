@@ -6,13 +6,14 @@ export type CardRecurring = {id:string;cardId:string;title:string;category:strin
 export type Investment = {id:string;ticker:string;name:string;type:string;quantity:number;currency:string;broker:string;accountId?:string;currentValueBrl:number;costValueBrl:number;active:boolean};
 export type InvestmentOperation = { id:string; kind:'compra'|'venda'|'dividendo'; date:string; broker:string; accountId?:string; ticker:string; name:string; assetType:string; quantity:number; amountCents:number; feeCents:number; currency:'BRL'|'USD'; fxRateToBrl:number; dividendType?:'dividendo'|'jcp'|'rendimento'|'outro'; notes?:string; cashApplied?:boolean };
 export type InvestmentQuote = {ticker:string;price:number;currency:'BRL'|'USD';fxRateToBrl?:number;fetchedAt:string;marketTime?:string};
+export type InvestmentHistoryPoint = {date:string;valueBrl:number;costBrl:number;quotesAsOf:string;assetCount:number};
 export type Exchange = {id:string;date:string;fromCurrency:string;toCurrency:string;sourceCents:number;targetCents:number;rate:number;description:string};
 export type Transfer = {id:string; fromId:string; toId:string; date:string; title:string; cents:number; status:'pago'|'pendente'};
 export type InvoiceLink = {cardId:string;month:string;accountId:string;movementIds:string[];adjustments?:{id:string;cents:number;reason:string;recordedAt:string}[]};
 export type AccountReconciliation = {id:string;accountId:string;date:string;appBalanceCents:number;statementBalanceCents:number;note:string;recordedAt:string};
 export type StatementLine = {id:string;date:string;description:string;signedCents:number;matchedMovementId?:string;matchedTransferId?:string};
 export type StatementImport = {id:string;accountId:string;sourceName:string;fingerprint:string;importedAt:string;startDate:string;endDate:string;rows:StatementLine[]};
-export type FinanceData = { accounts: Account[]; movements: Movement[]; transfers:Transfer[]; cards: Card[]; charges: CardCharge[]; imported: boolean; balanceDate: string | null; edited?:boolean; cardRecurring?:CardRecurring[]; invoiceLinks?:InvoiceLink[]; investments?:Investment[]; investmentOperations?:InvestmentOperation[]; investmentQuotes?:InvestmentQuote[]; exchanges?:Exchange[]; accountReconciliations?:AccountReconciliation[]; statementImports?:StatementImport[] };
+export type FinanceData = { accounts: Account[]; movements: Movement[]; transfers:Transfer[]; cards: Card[]; charges: CardCharge[]; imported: boolean; balanceDate: string | null; edited?:boolean; cardRecurring?:CardRecurring[]; invoiceLinks?:InvoiceLink[]; investments?:Investment[]; investmentOperations?:InvestmentOperation[]; investmentQuotes?:InvestmentQuote[]; investmentHistory?:InvestmentHistoryPoint[]; exchanges?:Exchange[]; accountReconciliations?:AccountReconciliation[]; statementImports?:StatementImport[] };
 type Row = Record<string, unknown>;
 const object = (v: unknown): Row => {
   if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error('Estrutura do backup inválida.');

@@ -1,8 +1,9 @@
 import { test, expect } from '@playwright/test';
 import type { FinanceData } from '../src/features/finance/finance-data';
-import { investmentCashDelta, investmentOperationBrl, investmentPositions, investmentPerformance, mergeInvestmentQuotes, saveInvestmentOperation, deleteInvestmentOperation } from '../src/features/finance/investment-actions';
+import { captureInvestmentHistory, investmentCashDelta, investmentOperationBrl, investmentPositions, investmentPerformance, mergeInvestmentQuotes, saveInvestmentOperation, deleteInvestmentOperation } from '../src/features/finance/investment-actions';
 import { parseAppBackup } from '../src/features/data/backup';
 import { removeAccount } from '../src/features/finance/account-actions';
+import { monthlyDividendHistory, positionInsights } from '../src/features/finance/investment-insights';
 
 const data:FinanceData={
   imported:true,balanceDate:'2026-10-17',
@@ -37,6 +38,39 @@ test('investment performance shows gain, loss and unavailable percentages correc
   expect(investmentPerformance({currentValueBrl:110000,costValueBrl:100000})).toEqual({gainLossBrl:10000,percent:0.1});
   expect(investmentPerformance({currentValueBrl:90000,costValueBrl:100000})).toEqual({gainLossBrl:-10000,percent:-0.1});
   expect(investmentPerformance({currentValueBrl:10000,costValueBrl:0})).toEqual({gainLossBrl:10000,percent:undefined});
+});
+
+test('investment insights rank by native return and aggregate registered dividends by month',()=>{
+  const positions=investmentPositions(structuredClone(data));
+  const insights=positionInsights(positions);
+  expect(insights.profitable).toBe(2);
+  expect(insights.losing).toBe(0);
+  expect(insights.best?.position.ticker).toBe('ITUB4');
+  expect(insights.worst?.position.ticker).toBe('AAPL');
+  const operations=[
+    {id:'usd-dividend',kind:'dividendo' as const,date:'2026-10-10',broker:'NOMAD',ticker:'AAPL',name:'Apple',assetType:'Stocks',quantity:0,amountCents:1000,feeCents:0,currency:'USD' as const,fxRateToBrl:5.5},
+    {id:'brl-dividend',kind:'dividendo' as const,date:'2026-10-11',broker:'RICO',ticker:'ITUB4',name:'Itaú',assetType:'Ações',quantity:0,amountCents:4000,feeCents:0,currency:'BRL' as const,fxRateToBrl:1},
+  ];
+  const months=monthlyDividendHistory(operations,new Date(2026,9,19));
+  expect(months).toHaveLength(12);
+  expect(months.at(-1)).toMatchObject({key:'2026-10',cents:9500});
+  expect(months.at(-2)).toMatchObject({key:'2026-09',cents:0});
+});
+
+test('portfolio history starts only with quoted positions and updates its daily point',()=>{
+  const noQuotes=structuredClone(data);
+  expect(captureInvestmentHistory(noQuotes,'2026-10-19')).toBe(noQuotes);
+  const partial=mergeInvestmentQuotes(noQuotes,[{ticker:'AAPL',price:120,currency:'USD',fxRateToBrl:5,fetchedAt:new Date().toISOString(),marketTime:'2026-10-19'}]);
+  expect(partial.investmentHistory).toBeUndefined();
+  const quoted=mergeInvestmentQuotes(noQuotes,[
+    {ticker:'AAPL',price:120,currency:'USD',fxRateToBrl:5,fetchedAt:new Date().toISOString(),marketTime:'2026-10-19'},
+    {ticker:'ITUB4',price:50,currency:'BRL',fetchedAt:new Date().toISOString(),marketTime:'2026-10-19'},
+  ]);
+  const first=captureInvestmentHistory(quoted,'2026-10-19');
+  expect(first.investmentHistory).toEqual([{date:'2026-10-19',valueBrl:170000,costBrl:135000,quotesAsOf:'2026-10-19',assetCount:2}]);
+  const revised=mergeInvestmentQuotes(first,[{ticker:'ITUB4',price:55,currency:'BRL',fetchedAt:new Date().toISOString(),marketTime:'2026-10-19'}]);
+  expect(revised.investmentHistory).toHaveLength(1);
+  expect(revised.investmentHistory?.[0]).toMatchObject({date:'2026-10-19',valueBrl:175000,costBrl:135000});
 });
 
 test('B3 quotes update market valuation without changing the recorded cost or cash ledger',()=>{
@@ -104,6 +138,7 @@ test('mobile investment screen records a dollar purchase and dividend against NO
   await expect(page.locator('.investment-overview')).toContainText('US$ 250,00');
   await expect(page.locator('.investment-overview')).toContainText('sem conversão entre moedas');
   await expect(page.locator('.investment-list')).toContainText('+10%');
+  await expect(page.locator('.investment-highlights')).toContainText('Maior alta');
   await page.getByRole('button',{name:'Registrar operação'}).first().click();
   let dialog=page.getByRole('dialog');
   await dialog.getByLabel('Tipo de operação').selectOption('compra');
@@ -128,6 +163,7 @@ test('mobile investment screen records a dollar purchase and dividend against NO
   await expect(page.locator('.investment-overview')).toContainText('110,00');
   await expect(page.locator('.investment-account-grid')).toContainText('220,00');
   await expect(page.locator('.investment-operation-list')).toContainText('JCP');
+  await expect(page.locator('.investment-dividend-history')).toContainText('110,00');
   await expect(page.locator('.investment-list')).toContainText('3 unidades');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
@@ -145,6 +181,7 @@ test('investment screen refreshes stale Brazilian quotes and shows per-asset ret
   await page.locator('.finance-mobile-menu-list').getByRole('button',{name:'Patrimônio'}).click();
   await expect(page.getByRole('button',{name:'Atualizar cotações'})).toBeEnabled();
   await expect(page.locator('.investment-quote-controls')).toContainText('1 ativo atualizado');
+  await expect(page.locator('.investment-history-panel')).toContainText('Histórico iniciado');
   expect(quoteLookupCalled).toBe(true);
   await expect(page.locator('.investment-list')).toContainText('R$ 500,00');
   await expect(page.locator('.investment-list')).toContainText('+R$ 150,00');
