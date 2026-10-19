@@ -1,6 +1,7 @@
 import {WorkoutSetEntry} from './WorkoutSetEntry';
 import {useEffect,useRef,useState,type FormEvent,type ReactNode} from 'react';
 import {createPortal} from 'react-dom';
+import {Clock3,ListChecks,Minus,Plus} from 'lucide-react';
 import {ExerciseVisual} from './ExerciseVisual';
 import {findLibraryExercise} from './exercise-library';
 import {recordWorkoutSet,previousWorkoutSet,remainingRest,type WorkoutSession} from './workout-session';
@@ -11,9 +12,10 @@ export function WorkoutSessionPanel({session,history,storageScope,onSave,notific
   const [selected,setSelected]=useState(()=>Math.max(0,session.exercises.findIndex((exercise,index)=>session.sets.filter(set=>set.exerciseIndex===index).length<exercise.sets)));
   const [sheet,setSheet]=useState<'list'|'instructions'|'notifications'|'finish'|'records'|null>(null);
   const panel=useRef<HTMLElement>(null);
+  const content=useRef<HTMLDivElement>(null);
   const dialog=useRef<HTMLDialogElement>(null);
   useEffect(()=>{if(sheet&&dialog.current&&!dialog.current.open)dialog.current.showModal();},[sheet]);
-  useEffect(()=>{const timer=window.setInterval(()=>setNow(Date.now()),500);const overflow=document.body.style.overflow;document.body.style.overflow='hidden';panel.current?.focus();return()=>{window.clearInterval(timer);document.body.style.overflow=overflow;};},[]);
+  useEffect(()=>{const timer=window.setInterval(()=>setNow(Date.now()),500);const overflow=document.body.style.overflow;document.body.style.overflow='hidden';panel.current?.focus({preventScroll:true});content.current?.scrollTo(0,0);return()=>{window.clearInterval(timer);document.body.style.overflow=overflow;};},[]);
   useEffect(()=>{if(session.restUntil||!('serviceWorker' in navigator))return;void navigator.serviceWorker.getRegistration().then(async registration=>{if(!registration)return;const notifications=await registration.getNotifications({tag:`tuudo-workout-${session.id}`});notifications.forEach(notification=>notification.close());}).catch(()=>{});},[session.id,session.restUntil]);
   const exerciseIndex=Math.min(selected,session.exercises.length-1),exercise=session.exercises[exerciseIndex];
   const rest=remainingRest(session.restUntil,now),paused=session.pausedRestSeconds!==undefined;
@@ -23,21 +25,34 @@ export function WorkoutSessionPanel({session,history,storageScope,onSave,notific
   const completed=session.sets.filter(set=>set.exerciseIndex===exerciseIndex);
   const previous=setIndex!==undefined?previousWorkoutSet(history,session,exercise.name,setIndex):undefined;
   const library=findLibraryExercise(exercise.name);
+  useEffect(()=>{content.current?.scrollTo(0,0);},[exerciseIndex]);
+  const elapsed=Math.max(0,Math.floor((now-Date.parse(session.startedAt))/1000));
+  const elapsedLabel=`${String(Math.floor(elapsed/60)).padStart(2,'0')}:${String(elapsed%60).padStart(2,'0')}`;
+  const volume=session.sets.reduce((sum,set)=>sum+(set.unit==='reps'?set.loadKg*set.value:0),0);
   async function save(next:WorkoutSession){setSaving(true);setError('');try{await onSave(next);return true;}catch(reason){setError(reason instanceof Error?reason.message:'Não foi possível salvar a série.');return false;}finally{setSaving(false);}}
+  async function changeSeriesCount(delta:number){
+    const nextCount=exercise.sets+delta;
+    if(nextCount<1||nextCount>8)return;
+    const removed=session.sets.find(set=>set.exerciseIndex===exerciseIndex&&set.setIndex>=nextCount);
+    if(removed&&!window.confirm('A última série já foi registrada. Quer removê-la também do histórico deste treino?'))return;
+    await save({...session,exercises:session.exercises.map((item,index)=>index===exerciseIndex?{...item,sets:nextCount}:item),sets:session.sets.filter(set=>set.exerciseIndex!==exerciseIndex||set.setIndex<nextCount)});
+  }
   async function handleComplete(event:FormEvent<HTMLFormElement>){
     event.preventDefault();if(setIndex===undefined)return false;
     const data=new FormData(event.currentTarget);
     try{return await save(recordWorkoutSet(session,{exerciseIndex,setIndex,value:Number(data.get('value')),unit:data.get('unit') as 'reps'|'seconds',loadKg:Number(String(data.get('load')||'0').replace(',','.')),kind:data.get('kind') as 'work'|'warmup',effort:data.get('effort')?Number(data.get('effort')):undefined}));}catch(reason){setError(reason instanceof Error?reason.message:'Não foi possível registrar a série.');return false;}
   }
+  const seriesControls=<div className="workout-player-set-manager"><button type="button" className="capture" aria-label="Excluir última série" disabled={saving||exercise.sets<=1} onClick={()=>void changeSeriesCount(-1)}><Minus size={17}/><span>Excluir</span></button><span>{exercise.sets} séries</span><button type="button" className="capture" aria-label="Adicionar série" disabled={saving||exercise.sets>=8} onClick={()=>void changeSeriesCount(1)}><Plus size={17}/><span>Adicionar</span></button></div>;
   return createPortal(<section ref={panel} tabIndex={-1} className="workout-player" aria-labelledby="session-title">
-    <header className="workout-player-head"><button className="capture workout-player-list-button" onClick={()=>setSheet('list')}>☷ Exercícios <span>{session.exercises.length}</span></button><div><h3 id="session-title">{session.title}</h3><small>{session.sets.length}/{total} séries salvas</small></div><button className="capture" onClick={()=>setSheet('notifications')}>Avisos</button><button className="capture" onClick={()=>setSheet('finish')}>Finalizar</button></header>
-    <div className="workout-player-content">
+    <header className="workout-player-head"><button aria-label="Abrir lista de exercícios" className="capture workout-player-list-button" onClick={()=>setSheet('list')}><ListChecks size={19}/><span>{session.exercises.length}</span></button><div><h3 id="session-title">{session.title}</h3><small>{session.sets.length}/{total} séries salvas</small></div><button aria-label="Avisos do treino" className="capture workout-player-icon-button" onClick={()=>setSheet('notifications')}><Clock3 size={19}/></button><button className="primary" onClick={()=>setSheet('finish')}>Finalizar</button></header>
+    <div className="workout-player-stats" aria-label="Resumo do treino"><div><small>Duração</small><strong>{elapsedLabel}</strong></div><div><small>Volume</small><strong>{volume.toLocaleString('pt-BR')} kg</strong></div><div><small>Séries</small><strong>{session.sets.length}</strong></div></div>
+    <div ref={content} className="workout-player-content">
       <div className="workout-player-exercise"><h4>{exercise.name}</h4><span>{exercise.sets} séries × {exercise.reps} · {exercise.restSeconds} s de descanso</span></div>
       <ExerciseVisual key={exercise.name} name={exercise.name} focus={exercise.focus}/>
       <div className="workout-player-tools"><button className="capture" onClick={()=>setSheet('instructions')}>Como executar</button><button className="capture" onClick={()=>setSheet('records')}>Séries salvas ({completed.length}/{exercise.sets})</button></div>
-      <div className="workout-player-rest"><strong role="timer" aria-label="Descanso restante">{Math.floor(displayedRest/60)}:{String(displayedRest%60).padStart(2,'0')}</strong><span>{paused?'Treino pausado':rest?'Descansando':session.restUntil?'Pronto para continuar':'Descanso após cada série'}</span><div><button className="capture" disabled={saving} onClick={()=>void save(paused?{...session,restUntil:Date.now()+displayedRest*1000,pausedRestSeconds:undefined}:{...session,pausedRestSeconds:remainingRest(session.restUntil,Date.now()),restUntil:undefined})}>{paused?'Retomar treino':'Pausar treino'}</button><button className="capture" disabled={saving||paused} onClick={()=>void save({...session,restUntil:Math.max(Date.now(),session.restUntil||0)+30000})}>Mais 30 s</button><button className="capture" disabled={saving||paused||!session.restUntil} onClick={()=>void save({...session,restUntil:undefined})}>Encerrar descanso</button></div></div>
+      <div className="workout-player-rest"><strong role="timer" aria-label="Descanso restante">{Math.floor(displayedRest/60)}:{String(displayedRest%60).padStart(2,'0')}</strong><span>{paused?'Pausado':rest?'Descansando':session.restUntil?'Pronto':'Intervalo'}</span><div><button className="capture" disabled={saving} onClick={()=>void save(paused?{...session,restUntil:Date.now()+displayedRest*1000,pausedRestSeconds:undefined}:{...session,pausedRestSeconds:remainingRest(session.restUntil,Date.now()),restUntil:undefined})}>{paused?'Retomar':'Pausar'}</button><button className="capture" disabled={saving||paused} onClick={()=>void save({...session,restUntil:Math.max(Date.now(),session.restUntil||0)+30000})}>+30 s</button><button className="capture" disabled={saving||paused||!session.restUntil} onClick={()=>void save({...session,restUntil:undefined})}>Pular</button></div></div>
       {error&&<p role="alert" className="workout-error">{error}</p>}
-      {setIndex!==undefined?<WorkoutSetEntry key={`${exerciseIndex}-${setIndex}`} storageKey={`tuudo.workout.draft.${storageScope}.${session.id}.${exerciseIndex}.${setIndex}`} previous={previous||(exercise.loadKg!==undefined?{exerciseIndex,setIndex,value:0,unit:/\bs\b|segundo/i.test(exercise.reps)?'seconds':'reps',loadKg:exercise.loadKg,completedAt:session.startedAt}:undefined)} timed={/\bs\b|segundo/i.test(exercise.reps)} index={setIndex} disabled={saving||paused} onComplete={handleComplete}/>:<div className="workout-player-done"><strong>Exercício concluído!</strong><p>{completed.length} séries salvas.</p></div>}
+      {setIndex!==undefined?<WorkoutSetEntry key={`${exerciseIndex}-${setIndex}`} storageKey={`tuudo.workout.draft.${storageScope}.${session.id}.${exerciseIndex}.${setIndex}`} previous={previous||(exercise.loadKg!==undefined?{exerciseIndex,setIndex,value:0,unit:/\bs\b|segundo/i.test(exercise.reps)?'seconds':'reps',loadKg:exercise.loadKg,completedAt:session.startedAt}:undefined)} timed={/\bs\b|segundo/i.test(exercise.reps)} index={setIndex} disabled={saving||paused} onComplete={handleComplete} tools={seriesControls}/>:<><div className="workout-player-done"><strong>Exercício concluído!</strong><p>{completed.length} séries salvas.</p></div>{seriesControls}</>}
     </div>
     <footer className="workout-player-nav"><button className="capture" disabled={exerciseIndex===0||saving} onClick={()=>setSelected(index=>index-1)}>Anterior</button><span>{exerciseIndex+1}/{session.exercises.length}</span>{exerciseIndex<session.exercises.length-1?<button className="primary" disabled={saving} onClick={()=>setSelected(index=>index+1)}>Próximo exercício</button>:<button className="primary" onClick={()=>setSheet('finish')}>Concluir treino</button>}</footer>
     {sheet&&<dialog ref={dialog} className="workout-player-sheet" aria-label={sheet==='finish'?'Finalizar treino':sheet==='notifications'?'Avisos de descanso':sheet==='records'?'Séries salvas':sheet==='list'?'Lista de exercícios':'Como executar'} onCancel={event=>{event.preventDefault();setSheet(null);}}><button autoFocus className="capture workout-sheet-close" onClick={()=>setSheet(null)}>Voltar ao exercício</button>

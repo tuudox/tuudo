@@ -105,9 +105,9 @@ test('measurements, photo comparison and pause controls work on mobile',async({p
   await page.screenshot({path:'docs/validation/workouts-mobile.png'});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
   await page.getByRole('button',{name:'Iniciar treino de Segunda',exact:true}).click();
-  await page.getByRole('button',{name:'Pausar treino',exact:true}).click();
+  await page.getByRole('button',{name:'Pausar',exact:true}).click();
   await expect(page.locator('.workout-set-form').first().getByLabel('Quantidade')).toBeDisabled();
-  await page.getByRole('button',{name:'Retomar treino',exact:true}).click();
+  await page.getByRole('button',{name:'Retomar',exact:true}).click();
   await expect(page.locator('.workout-set-form').first().getByLabel('Quantidade')).toBeEnabled();
 });
 
@@ -129,6 +129,14 @@ test('focused mobile workout shows images, one set and navigation without page s
   await expect(page.locator('.workout-day').first()).toContainText('Treino A');
   await page.getByRole('button',{name:'Iniciar treino de Segunda',exact:true}).click();
   await expect(page.locator('.workout-set-form')).toHaveCount(1);
+  await expect(page.locator('.workout-player-exercise h4')).toBeInViewport();
+  const weight=page.locator('.workout-set-form').first().getByLabel('Carga (kg)');
+  await expect(weight).toHaveValue('');
+  await page.getByRole('button',{name:'Adicionar série'}).click();
+  await expect(page.locator('.workout-player-exercise')).toContainText('3 séries');
+  await page.getByRole('button',{name:'Excluir última série'}).click();
+  await expect(page.locator('.workout-player-exercise')).toContainText('2 séries');
+  await page.locator('.workout-player').evaluate(node=>{(document.activeElement as HTMLElement|null)?.blur();node.scrollTop=0;node.querySelector('.workout-player-content')?.scrollTo(0,0);});
   const image=page.locator('.workout-execution-frames img').first();
   await expect(image).toBeVisible();
   await expect.poll(()=>image.evaluate(node=>(node as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
@@ -140,7 +148,7 @@ test('focused mobile workout shows images, one set and navigation without page s
   }
   await page.setViewportSize({width:390,height:844});
   await page.screenshot({path:'docs/validation/workout-player-mobile.png'});
-  await page.getByRole('button',{name:'Avisos',exact:true}).click();
+  await page.getByRole('button',{name:'Avisos do treino'}).click();
   await expect(page.getByRole('button',{name:'Ativar avisos de treino'})).toBeVisible();
   await page.getByRole('button',{name:'Voltar ao exercício'}).click();
   await page.getByRole('button',{name:'Próximo exercício'}).click();
@@ -148,7 +156,7 @@ test('focused mobile workout shows images, one set and navigation without page s
   await expect(page.locator('.workout-set-form')).toHaveCount(1);
   await page.getByRole('button',{name:'Anterior',exact:true}).click();
   await expect(page.locator('.workout-player-exercise h4')).toHaveText(plan.days[0].exercises[0].name);
-  await page.getByRole('button',{name:/Exercícios/}).click();
+  await page.getByRole('button',{name:'Abrir lista de exercícios'}).click();
   await expect(page.getByRole('heading',{name:'Lista de exercícios'})).toBeVisible();
   await expect(page.locator('.workout-player-exercise-row')).toHaveCount(plan.days[0].exercises.length);
   await page.locator('.workout-player-exercise-row').nth(1).click();
