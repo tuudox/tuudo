@@ -9,11 +9,12 @@ export function createPersonalizedPlan(profile:TrainingProfile){
   const gear=profile.equipment||[];
   for(const [dayIndex,day] of plan.days.entries()){
     for(const [index,exercise] of day.exercises.entries()){
-      if(!gear.length&&!excluded.has(normalize(exercise.name)))continue;
       const setupGear=profile.setup==='bodyweight'?['Peso corporal']:profile.setup==='home_weights'?['Peso corporal','Halteres','Halter e banco','Halteres e banco','Elásticos','Kettlebell']:undefined;
       const candidates=exerciseLibrary.filter(item=>item.focus===exercise.focus&&!excluded.has(normalize(item.name))&&(!item.category||item.category==='strength')&&(profile.experience==='beginner'?(!item.level||item.level==='beginner'):profile.experience==='intermediate'?item.level!=='expert':true)&&(gear.length?gear.includes(item.equipment):!setupGear||setupGear.includes(item.equipment)));
       if(!candidates.length)throw new Error(`Nenhum exercício de ${focusLabel(exercise.focus)} combina com os equipamentos e exclusões. Ajuste as preferências antes de gerar.`);
-      exercise.name=candidates[(dayIndex+index)%candidates.length].name;
+      const illustrated=candidates.filter(item=>item.hasImages!==false);
+      const available=illustrated.length?illustrated:candidates;
+      exercise.name=available[(dayIndex+index)%available.length].name;
     }
     if(profile.minutes)plan.days[dayIndex]=quickWorkout(day,profile.minutes);
   }

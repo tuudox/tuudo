@@ -3,7 +3,7 @@ import catalog from './exercise-catalog.json' with { type: 'json' };
 
 export type LibraryExercise = {
   id: string; name: string; focus: WorkoutFocus; equipment: string;
-  primary: string; secondary: string; instructions: string[]; aliases?: string[];hasImages?:boolean;secondaryRegions?:WorkoutFocus[];category?:string;level?:string;
+  primary: string; secondary: string; instructions: string[]; aliases?: string[];hasImages?:boolean;sourceImagePaths?:string[];secondaryRegions?:WorkoutFocus[];category?:string;level?:string;
 };
 
 // Curadoria inicial em português. IDs e imagens: yuhonas/free-exercise-db (Unlicense).

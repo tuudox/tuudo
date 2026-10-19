@@ -8,7 +8,8 @@
     "Side_Bridge",
     "Side_Jackknife"
   ],
+  "sourceImageReferenceCount": 868,
   "translationSource": "https://github.com/gugeldev/exercicios-bd-ptbr",
   "translationLicense": "CC0-1.0",
-  "images": "Only the 13 previously imported exercises have local images. No additional media imported."
+  "images": "Image file references are retained in the catalog, but additional files are not bundled or displayed until their individual rights are verified. Only the 13 previously imported exercises have local images."
 }

@@ -44,7 +44,7 @@ test('mobile session saves sets, resumes after reload and displays history',asyn
   await expect(page.locator('.workout-completed-set').first()).toContainText('Aquecimento');
   await expect(page.locator('.workout-completed-set').first()).toContainText('Esforço 4/10');
   await page.reload();
-  await expect(page.getByRole('heading',{name:/Treino em andamento/})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Corpo inteiro A'})).toBeVisible();
   await page.getByRole('button',{name:/Séries salvas/}).click();
   await expect(page.locator('.workout-completed-set')).toHaveCount(1);
   await page.getByRole('button',{name:'Voltar ao exercício'}).click();
@@ -144,8 +144,13 @@ test('focused mobile workout shows images, one set and navigation without page s
   await expect(page.getByRole('button',{name:'Ativar avisos de treino'})).toBeVisible();
   await page.getByRole('button',{name:'Voltar ao exercício'}).click();
   await page.getByRole('button',{name:'Próximo exercício'}).click();
-  await expect(page.getByLabel('Exercício do treino')).toHaveValue('1');
+  await expect(page.locator('.workout-player-exercise h4')).toHaveText(plan.days[0].exercises[1].name);
   await expect(page.locator('.workout-set-form')).toHaveCount(1);
   await page.getByRole('button',{name:'Anterior',exact:true}).click();
-  await expect(page.getByLabel('Exercício do treino')).toHaveValue('0');
+  await expect(page.locator('.workout-player-exercise h4')).toHaveText(plan.days[0].exercises[0].name);
+  await page.getByRole('button',{name:/Exercícios/}).click();
+  await expect(page.getByRole('heading',{name:'Lista de exercícios'})).toBeVisible();
+  await expect(page.locator('.workout-player-exercise-row')).toHaveCount(plan.days[0].exercises.length);
+  await page.locator('.workout-player-exercise-row').nth(1).click();
+  await expect(page.locator('.workout-player-exercise h4')).toHaveText(plan.days[0].exercises[1].name);
 });

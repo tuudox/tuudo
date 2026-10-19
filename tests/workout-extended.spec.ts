@@ -5,6 +5,7 @@ import {createTrainingPlan,validateTrainingPlan} from '../src/features/workouts/
 import {targetProgress,validateWorkoutTargets,type WorkoutTarget} from '../src/features/workouts/workout-targets';
 import {analyzeWorkouts} from '../src/features/workouts/workout-analysis';
 import {createPersonalizedPlan} from '../src/features/workouts/personalized-plan';
+import {findLibraryExercise} from '../src/features/workouts/exercise-library';
 const plan=()=>createTrainingPlan({goal:'hypertrophy',frequency:3,weekdays:[1,3,5],setup:'full_gym',focus:[],experience:'beginner'});
 
 test('measurement validation handles photos, invalid dates, duplicates and backup round trip',()=>{
@@ -29,6 +30,10 @@ test('personalized plans exclude exact names, respect explicit gear and reject i
   const result=createPersonalizedPlan(profile);
   expect(result.days.flatMap(day=>day.exercises).some(exercise=>exercise.name==='Prancha')).toBe(false);
   expect(result.days.every(day=>estimatedDaySeconds(day)<=1200)).toBe(true);
+  const generated=createPersonalizedPlan(plan().profile);
+  const generatedExercises=generated.days.flatMap(day=>day.exercises);
+  expect(generatedExercises.every(exercise=>findLibraryExercise(exercise.name))).toBe(true);
+  expect(generatedExercises.some(exercise=>findLibraryExercise(exercise.name)?.hasImages!==false)).toBe(true);
   expect(()=>createPersonalizedPlan({...profile,equipment:['Equipamento inexistente']})).toThrow();
 });
 
