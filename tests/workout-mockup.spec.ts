@@ -61,8 +61,14 @@ test('workout overview uses Tuudo navigation and avoids sample-only metrics', as
   await page.getByRole('button', { name: 'Salvar registro' }).click();
   await expect(page.locator('.body-measurement-cards')).toContainText('81,2');
   await expect(page.locator('.body-measurement-table-wrap')).toContainText('81.2 kg');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect(await page.locator('.body-measurement-table-wrap').evaluate(element => element.clientWidth <= window.innerWidth)).toBe(true);
   page.once('dialog', dialog => dialog.accept());
-  await page.getByRole('button', { name: 'Excluir registro de 2026-10-19' }).click();
+  const mobileRecord=page.locator('.body-measure-swipe-row');
+  await mobileRecord.locator('article').focus();
+  await expect(mobileRecord.getByRole('button',{name:'Editar'})).toBeVisible();
+  await expect(mobileRecord.getByRole('button',{name:'Excluir'})).toBeVisible();
+  await mobileRecord.getByRole('button', { name: 'Excluir' }).click();
   await expect(page.locator('.body-measurement-history')).toContainText('Os registros salvos aparecerão aqui.');
   await page.goto('/treinos?view=legacy');
   await expect(page.getByRole('heading', { name: 'Medidas e fotos' })).toHaveCount(0);

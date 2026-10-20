@@ -101,9 +101,11 @@ test('measurements, photo comparison and pause controls work on mobile',async({p
   const body=page.getByRole('region',{name:'Seu acompanhamento'});
   for(const [date,weight] of [['2026-10-18','82'],['2026-10-19','81']]){
     await body.getByRole('button',{name:'Adicionar registro'}).click();
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
     await body.getByLabel('Data da medição').fill(date);
     await body.getByLabel('Peso (kg)',{exact:true}).fill(weight);
     await body.getByLabel('Foto (opcional)').setInputFiles({name:'evolucao.png',mimeType:'image/png',buffer:image});
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
     await body.getByRole('button',{name:'Salvar registro'}).click();
   }
   await body.locator('.body-measurement-more > summary').click();
