@@ -3,13 +3,13 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
-      "source": "/((?!assets/|sw.js|workbox-|manifest.webmanifest|registerSW.js|icon-).*)",
+      "source": "/((?!api/|assets/|sw.js|workbox-|manifest.webmanifest|registerSW.js|icon-).*)",
       "destination": "/index.html"
     }
   ],
   "headers": [
     {
-      "source": "/((?!assets/|sw.js|workbox-|manifest.webmanifest|registerSW.js|icon-).*)",
+      "source": "/((?!api/|assets/|sw.js|workbox-|manifest.webmanifest|registerSW.js|icon-).*)",
       "headers": [{ "key": "Cache-Control", "value": "no-store, no-cache, must-revalidate, max-age=0" }]
     },
     {
