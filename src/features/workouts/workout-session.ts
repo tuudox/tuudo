@@ -1,7 +1,7 @@
 import { quickWorkout } from './workout-adaptation';
 import type { PlannedWorkoutDay, TrainingPlan } from './workout-plan';
 
-export type CompletedSet = { exerciseIndex:number; setIndex:number; value:number; unit:'reps'|'seconds'; loadKg:number; completedAt:string; kind?:'work'|'warmup'; effort?:number };
+export type CompletedSet = { exerciseIndex:number; setIndex:number; value:number; unit:'reps'|'seconds'; loadKg:number; completedAt:string; kind?:'work'|'warmup'; effort?:number; rir?:number };
 export type WorkoutSession = { id:string; weekday:number; title:string; exercises:PlannedWorkoutDay['exercises']; startedAt:string; finishedAt?:string; sets:CompletedSet[]; pausedRestSeconds?:number; fatigue?:number; soreness?:number; restUntil?:number };
 
 export function validateWorkoutSessions(value: unknown): asserts value is WorkoutSession[] {
@@ -17,7 +17,7 @@ export function validateWorkoutSessions(value: unknown): asserts value is Workou
     const keys = new Set<string>();
     for (const set of session.sets) {
       if (!set) throw new Error('Série registrada inválida.');
-      if (set.kind!==undefined&&!['work','warmup'].includes(set.kind) || set.effort!==undefined&&(!Number.isInteger(set.effort)||set.effort<1||set.effort>10)) throw new Error('Tipo ou esforço da série inválido.');
+      if (set.kind!==undefined&&!['work','warmup'].includes(set.kind) || set.effort!==undefined&&(!Number.isInteger(set.effort)||set.effort<1||set.effort>10) || set.rir!==undefined&&(!Number.isInteger(set.rir)||set.rir<0||set.rir>10)) throw new Error('Tipo, esforço ou RIR da série inválido.');
       const key = `${set.exerciseIndex}:${set.setIndex}`;
       if (!set || !Number.isInteger(set.exerciseIndex) || !session.exercises[set.exerciseIndex] || !Number.isInteger(set.setIndex) || set.setIndex<0 || set.setIndex>=session.exercises[set.exerciseIndex].sets || keys.has(key) || !Number.isInteger(set.value) || set.value<1 || set.value>36000 || !['reps','seconds'].includes(set.unit) || !Number.isFinite(set.loadKg) || set.loadKg<0 || set.loadKg>2000 || !Number.isFinite(Date.parse(set.completedAt))) throw new Error('Série registrada inválida.');
       keys.add(key);

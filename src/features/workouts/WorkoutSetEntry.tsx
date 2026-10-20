@@ -1,11 +1,11 @@
 import { useState, type FormEvent,type ReactNode } from 'react';
-import { Check, MoreHorizontal } from 'lucide-react';
+import { Check } from 'lucide-react';
 import type { CompletedSet } from './workout-session';
 
-type Draft = { value:string; unit:string; load:string; kind:string; effort:string };
+type Draft = { value:string; unit:string; load:string; kind:string; effort:string; rir:string };
 function readDraft(key:string, previous:CompletedSet|undefined, timed:boolean):Draft {
-  const fallback={value:previous?.value?String(previous.value):'',unit:previous?.unit||(timed?'seconds':'reps'),load:previous?.loadKg?String(previous.loadKg):'',kind:'work',effort:''};
-  try { const raw=JSON.parse(localStorage.getItem(key)||'null');if(!raw||!Object.keys(fallback).every(field=>typeof raw[field]==='string'&&raw[field].length<=30))return fallback;return {...raw,load:!previous&&raw.load==='0'?'':raw.load}; } catch { return fallback; }
+  const fallback={value:previous?.value?String(previous.value):'',unit:previous?.unit||(timed?'seconds':'reps'),load:previous?.loadKg?String(previous.loadKg):'',kind:'work',effort:'',rir:previous?.rir===undefined?'':String(previous.rir)};
+  try { const raw=JSON.parse(localStorage.getItem(key)||'null');const fields=['value','unit','load','kind','effort'];if(!raw||!fields.every(field=>typeof raw[field]==='string'&&raw[field].length<=30))return fallback;return {...fallback,value:raw.value,unit:raw.unit,load:!previous&&raw.load==='0'?'':raw.load,kind:raw.kind,effort:raw.effort,rir:typeof raw.rir==='string'&&raw.rir.length<=30?raw.rir:fallback.rir}; } catch { return fallback; }
 }
 
 export function WorkoutSetEntry({storageKey,previous,timed,index,disabled,onComplete,tools,compact=false}:{storageKey:string;previous?:CompletedSet;timed:boolean;index:number;disabled:boolean;onComplete:(event:FormEvent<HTMLFormElement>)=>Promise<boolean>;tools?:ReactNode;compact?:boolean}) {
@@ -20,11 +20,7 @@ export function WorkoutSetEntry({storageKey,previous,timed,index,disabled,onComp
       {previous&&previous.value>0&&<p className="workout-set-visually-hidden">Referência anterior: {previous.value} {previous.unit==='seconds'?'s':'rep'} · {previous.loadKg.toLocaleString('pt-BR')} kg</p>}
       <label><span className="workout-set-visually-hidden">Carga da série {index+1} em kg</span><input aria-label={`Carga (kg) série ${index+1}`} name="load" type="text" inputMode="decimal" pattern="[0-9]+([.,][0-9]+)?" placeholder="0" value={draft.load} onChange={event=>change('load',event.target.value)}/></label>
       <label><span className="workout-set-visually-hidden">Repetições da série {index+1}</span><input aria-label={`Quantidade · repetições da série ${index+1}`} name="value" required type="number" min={1} max={36000} step={1} value={draft.value} onChange={event=>change('value',event.target.value)}/></label>
-      <details className="workout-set-options"><summary aria-label={`Mais opções da série ${index+1}`}><MoreHorizontal size={16}/></summary><div>
-        <label>Unidade<select name="unit" value={draft.unit} onChange={event=>change('unit',event.target.value)}><option value="reps">Repetições</option><option value="seconds">Segundos</option></select></label>
-        <label>Tipo de série<select name="kind" value={draft.kind} onChange={event=>change('kind',event.target.value)}><option value="work">Trabalho</option><option value="warmup">Aquecimento</option></select></label>
-        <label>Esforço (opcional, 1–10)<input name="effort" type="number" min={1} max={10} step={1} value={draft.effort} onChange={event=>change('effort',event.target.value)}/></label>
-      </div></details>
+      <label className="workout-set-rir"><span className="workout-set-visually-hidden">RIR (repetições em reserva) da série {index+1}</span><input aria-label={`RIR (repetições em reserva) série ${index+1}`} title="Quantas repetições você ainda conseguiria fazer antes de falhar" name="rir" type="number" inputMode="numeric" min={0} max={10} step={1} placeholder="RIR" value={draft.rir} onChange={event=>change('rir',event.target.value)}/></label>
       <button className="workout-player-set-check" type="submit" aria-label={`Concluir série ${index+1}`}><Check size={16}/></button>
     </>:<>
     {previous&&previous.value>0&&<p className="workout-previous-set">Referência anterior: {previous.value} {previous.unit==='seconds'?'s':'rep'} · {previous.loadKg.toLocaleString('pt-BR')} kg</p>}

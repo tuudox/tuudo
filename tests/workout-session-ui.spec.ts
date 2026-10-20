@@ -146,8 +146,11 @@ test('mobile workout follows the set-card layout, keeps exercise images and cont
   await expect(page.locator('.workout-player-exercise-card')).toHaveCount(plan.days[0].exercises.length);
   const quantity=page.locator('.workout-set-form').first().getByLabel('Quantidade');
   const weight=page.locator('.workout-set-form').first().getByLabel('Carga (kg)');
+  const rir=page.locator('.workout-set-form').first().getByLabel(/RIR \(repetições em reserva\)/);
   await expect(quantity).toHaveValue('11');
   await expect(weight).toHaveValue('15');
+  await expect(rir).toBeVisible();
+  await expect(rir).toHaveValue('');
   const firstCard=page.locator('.workout-player-exercise-card').first();
   await firstCard.locator('.workout-player-series-edit summary').click();
   await firstCard.getByRole('button',{name:'Adicionar série'}).click();
@@ -162,12 +165,15 @@ test('mobile workout follows the set-card layout, keeps exercise images and cont
   const imageDialog=page.getByRole('dialog',{name:'Imagem ampliada: Supino com halteres'});
   await expect(imageDialog).toBeVisible();
   await expect(imageDialog.locator('img')).toBeVisible();
+  await expect(imageDialog.getByRole('heading',{name:'Como executar: Supino com halteres'})).toBeVisible();
+  await expect(imageDialog.locator('ol li').first()).toBeVisible();
   await page.getByRole('button',{name:'Fechar imagem'}).click();
   await expect(imageDialog).toHaveCount(0);
   await expect(weight).toHaveCSS('font-size','16px');
   const loadBox=await weight.boundingBox(),repsBox=await quantity.boundingBox(),checkBox=await page.getByRole('button',{name:'Concluir série 1'}).boundingBox();
   expect(loadBox?.y).toBe(repsBox?.y);
   expect(loadBox?.y).toBe(checkBox?.y);
+  expect(loadBox?.y).toBe((await rir.boundingBox())?.y);
   await expect(page.locator('.workout-player-rest')).toHaveCount(0);
   for(const size of [{width:390,height:844},{width:375,height:667}]){
     await page.setViewportSize(size);

@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { createTrainingPlan, validateTrainingPlan } from '../src/features/workouts/workout-plan';
-import { startWorkout, saveWorkoutSession, remainingRest, validateWorkoutSessions, previousWorkoutSet } from '../src/features/workouts/workout-session';
+import { startWorkout, saveWorkoutSession, remainingRest, validateWorkoutSessions, previousWorkoutSet, recordWorkoutSet } from '../src/features/workouts/workout-session';
 
 const makePlan=()=>createTrainingPlan({goal:'hypertrophy',frequency:3,weekdays:[1,3,5],setup:'full_gym',focus:[],experience:'beginner'});
 
@@ -22,6 +22,13 @@ test('records sets, finishes a partial workout and preserves previous sessions',
   const finished=saveWorkoutSession(saved,{...session,finishedAt:new Date().toISOString(),restUntil:undefined});
   expect(startWorkout(finished,3).sessions).toHaveLength(2);
   expect(validateTrainingPlan(finished)).toEqual(finished);
+});
+
+test('records RIR on a set and preserves it in the session history',()=>{
+  const session=startWorkout(makePlan(),1).sessions![0];
+  const saved=recordWorkoutSet(session,{exerciseIndex:0,setIndex:0,value:10,unit:'reps',loadKg:20,kind:'work',rir:2},Date.parse('2026-10-19T12:00:00Z'));
+  expect(saved.sets[0].rir).toBe(2);
+  expect(()=>validateWorkoutSessions([saved])).not.toThrow();
 });
 
 test('rejects duplicated, invalid or unlinked sets',()=>{
@@ -53,11 +60,15 @@ test('previous performance matches names across reordered exercises and skips wa
   expect(previousWorkoutSet([previous],current,previous.exercises[0].name,0)).toBeUndefined();
 });
 
-test('validates optional effort and kind while supporting old records',()=>{
+test('validates optional effort, RIR and kind while supporting old records',()=>{
   const session=startWorkout(makePlan(),1).sessions![0];
   const set={exerciseIndex:0,setIndex:0,value:10,unit:'reps' as const,loadKg:0,completedAt:session.startedAt};
   expect(()=>validateWorkoutSessions([{...session,sets:[set]}])).not.toThrow();
   expect(()=>validateWorkoutSessions([{...session,sets:[{...set,kind:'warmup',effort:4}]}])).not.toThrow();
+  expect(()=>validateWorkoutSessions([{...session,sets:[{...set,rir:0}]}])).not.toThrow();
+  expect(()=>validateWorkoutSessions([{...session,sets:[{...set,rir:2}]}])).not.toThrow();
   expect(()=>validateWorkoutSessions([{...session,sets:[{...set,effort:11}]}])).toThrow();
+  expect(()=>validateWorkoutSessions([{...session,sets:[{...set,rir:11}]}])).toThrow();
+  expect(()=>validateWorkoutSessions([{...session,sets:[{...set,rir:-1}]}])).toThrow();
   expect(()=>validateWorkoutSessions([{...session,sets:[{...set,kind:'invalid'}]}])).toThrow();
 });

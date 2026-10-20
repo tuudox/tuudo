@@ -23,7 +23,7 @@ export function progressionCandidates(plan:TrainingPlan){
       const match=exercise.reps.match(/^\s*(\d+)(?:\s*[–—-]\s*(\d+))?\s*$/);if(!match)return false;
       const upper=Number(match[2]||match[1]);
       const sets=session.sets.filter(set=>set.exerciseIndex===index&&set.kind!=='warmup');
-      return sets.length>=exercise.sets&&sets.every(set=>set.unit==='reps'&&set.value>=upper&&(set.effort===undefined||set.effort<=8));
+      return sets.length>=exercise.sets&&sets.every(set=>set.unit==='reps'&&set.value>=upper&&(set.effort===undefined||set.effort<=8)&&(set.rir===undefined||set.rir>=2));
     });
   });
 }
