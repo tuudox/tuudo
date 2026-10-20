@@ -1,6 +1,6 @@
 # Treinos do Tuudo — implantação e pendências
 
-Atualizado em 19/10/2026. O usuário autorizou implementar a fila completa, sem atualizações intermediárias, exceto dúvidas e decisões fora do plano. Uso principal: iPhone, pelo atalho do Safari na Tela de Início. Integrações com Apple Watch foram originalmente previstas para uma aquisição futura.
+Atualizado em 20/10/2026. O usuário autorizou implementar a fila completa, sem atualizações intermediárias, exceto dúvidas e decisões fora do plano. Uso principal: iPhone, pelo atalho do Safari na Tela de Início. Integrações com Apple Watch foram originalmente previstas para uma aquisição futura.
 
 ## Biblioteca e fichas
 - [x] Catálogo local com 871 exercícios em português, nomes, instruções, músculos e equipamentos. Fonte Free Exercise DB + tradução comunitária CC0 de gugeldev/exercicios-bd-ptbr; correções de nomes ambíguos e tradução adicional de três movimentos. Cinco registros sem instruções de origem foram excluídos e listados em public/exercises/import-report.json.
@@ -11,6 +11,9 @@ Atualizado em 19/10/2026. O usuário autorizou implementar a fila completa, sem 
 - [x] Corpo inteiro (sem prioridade) ou todas as regiões desejadas, sem limite de três; considera todas as prioridades.
 - [x] Equipamentos disponíveis e exclusões por nome exato; geração bloqueia configurações sem exercício compatível. Observações sobre lesões são armazenadas, sem interpretação clínica automática.
 - [x] Tempo disponível de 10 a 120 minutos e sessão rápida de 20 minutos. Estimativa de duração usa 45 s por série mais descanso; não é garantia do tempo real. Adaptação altera a sessão, preservando a ficha regular.
+- [x] Fluxo separado para começar uma ficha totalmente em branco e depois preencher os exercícios manualmente. Permite selecionar 1–7 dias; ao substituir a programação, mantém histórico, metas, cardio e medidas.
+- [x] Geração generativa via Gemini no backend, restrita ao catálogo local e com validação dos exercícios retornados. A pessoa precisa entrar na conta, consentir com o envio de preferências básicas e editar a sugestão antes de salvar.
+- [ ] Configurar `GEMINI_API_KEY` como variável secreta do projeto TUUDO na Vercel. A chave não deve ser enviada na conversa nem exposta no frontend. Para manter uso sem cobrança, usar projeto/chave no Free Tier e manter faturamento desativado; solicitações param ao atingir a cota. Confirmar a configuração antes de considerar a geração publicada.
 
 ## Treino no celular
 - [x] Sessão com cópia da ficha, repetições/segundos, carga decimal, esforço opcional (1–10), aquecimento/trabalho, desfazer e encerramento parcial.

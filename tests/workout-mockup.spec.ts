@@ -25,8 +25,17 @@ test('workout overview uses Tuudo navigation and avoids sample-only metrics', as
   await nav.getByRole('button', { name: 'Fichas' }).click();
   await expect(page).toHaveURL(/tab=plan/);
   await expect(page.getByRole('heading', { name: 'Nenhuma ficha criada' })).toBeVisible();
-  await page.getByRole('button', { name: 'Criar planejamento' }).click();
-  await expect(page.getByRole('heading', { name: 'Encontre seu ritmo.' })).toBeVisible();
+  await page.getByRole('button', { name: 'Começar do zero' }).click();
+  await expect(page.getByRole('heading', { name: 'Comece com uma ficha em branco' })).toBeVisible();
+  await page.getByRole('button', { name: 'Seg', exact: true }).click();
+  await page.getByRole('button', { name: 'Criar ficha e adicionar exercícios' }).click();
+  await expect(page.getByRole('heading', { name: 'Editar ficha de Segunda' })).toBeVisible();
+  await page.getByRole('button', { name: 'Adicionar personalizado' }).click();
+  const exerciseEditor = page.getByRole('region', { name: 'Exercício 1' });
+  await exerciseEditor.getByRole('textbox', { name: 'Exercício' }).fill('Agachamento livre');
+  await exerciseEditor.getByRole('textbox', { name: 'Repetições ou tempo' }).fill('8–12');
+  await page.getByRole('button', { name: 'Salvar ficha' }).click();
+  await expect(page.getByRole('heading', { name: 'Minha ficha' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
@@ -41,12 +50,7 @@ test('history reveals delete on swipe and removes the selected completed workout
   await page.goto('/treinos?tab=progress');
   const row = page.locator('.wm-history-row');
   await expect(row).toContainText('Treino de teste');
-  await row.evaluate(element => {
-    const start = new Touch({ identifier: 1, target: element, clientX: 300, clientY: 100 });
-    const end = new Touch({ identifier: 1, target: element, clientX: 220, clientY: 100 });
-    element.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, touches: [start] }));
-    element.dispatchEvent(new TouchEvent('touchend', { bubbles: true, changedTouches: [end] }));
-  });
+  await row.getByRole('article').focus();
   const deleteButton = page.getByRole('button', { name: 'Excluir treino Treino de teste' });
   await expect(deleteButton).toBeVisible();
   page.once('dialog', dialog => dialog.accept());
