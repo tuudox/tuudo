@@ -130,7 +130,7 @@ test('main goals page links to measurable training goals',async({page})=>{
   expect((await page.getByRole('heading',{name:'Metas mensuráveis'}).boundingBox())!.y).toBeLessThan(844);
 });
 
-test('focused mobile workout shows images, one set and navigation without page scrolling',async({page})=>{
+test('mobile workout follows the set-card layout, keeps exercise images and controls',async({page})=>{
   const plan=createTrainingPlan({goal:'strength',frequency:2,weekdays:[1,4],setup:'full_gym',focus:[],experience:'beginner'});
   plan.days[0].exercises[0].name='Supino com halteres';
   const previous=structuredClone(plan.days[0].exercises);
@@ -140,16 +140,20 @@ test('focused mobile workout shows images, one set and navigation without page s
   await expect(page.getByRole('button',{name:'Ativar avisos de treino'})).toBeVisible();
   await expect(page.locator('.workout-day').first()).toContainText('Treino A');
   await page.getByRole('button',{name:'Iniciar treino de Segunda',exact:true}).click();
-  await expect(page.locator('.workout-set-form')).toHaveCount(1);
-  await expect(page.locator('.workout-player-exercise h4')).toBeInViewport();
+  const plannedSetCount=plan.days[0].exercises.reduce((sum,item)=>sum+item.sets,0);
+  await expect(page.locator('.workout-set-form')).toHaveCount(plannedSetCount);
+  await expect(page.locator('.workout-player-card-head h4').first()).toBeInViewport();
+  await expect(page.locator('.workout-player-exercise-card')).toHaveCount(plan.days[0].exercises.length);
   const quantity=page.locator('.workout-set-form').first().getByLabel('Quantidade');
   const weight=page.locator('.workout-set-form').first().getByLabel('Carga (kg)');
   await expect(quantity).toHaveValue('11');
   await expect(weight).toHaveValue('15');
-  await page.getByRole('button',{name:'Adicionar série'}).click();
-  await expect(page.locator('.workout-player-exercise')).toContainText('3 séries');
-  await page.getByRole('button',{name:'Excluir última série'}).click();
-  await expect(page.locator('.workout-player-exercise')).toContainText('2 séries');
+  const firstCard=page.locator('.workout-player-exercise-card').first();
+  await firstCard.locator('.workout-player-series-edit summary').click();
+  await firstCard.getByRole('button',{name:'Adicionar série'}).click();
+  await expect(firstCard.locator('.workout-player-card-head')).toContainText('3 séries');
+  await firstCard.getByRole('button',{name:'Excluir última série'}).click();
+  await expect(firstCard.locator('.workout-player-card-head')).toContainText('2 séries');
   await page.locator('.workout-player').evaluate(node=>{(document.activeElement as HTMLElement|null)?.blur();node.scrollTop=0;node.querySelector('.workout-player-content')?.scrollTo(0,0);});
   const image=page.locator('.workout-execution-frames img').first();
   await expect(image).toBeVisible();
@@ -166,14 +170,9 @@ test('focused mobile workout shows images, one set and navigation without page s
   await page.getByRole('button',{name:'Avisos do treino'}).click();
   await expect(page.getByRole('button',{name:'Ativar avisos de treino'})).toBeVisible();
   await page.getByRole('button',{name:'Voltar ao exercício'}).click();
-  await page.getByRole('button',{name:'Próximo exercício'}).click();
-  await expect(page.locator('.workout-player-exercise h4')).toHaveText(plan.days[0].exercises[1].name);
-  await expect(page.locator('.workout-set-form')).toHaveCount(1);
-  await page.getByRole('button',{name:'Anterior',exact:true}).click();
-  await expect(page.locator('.workout-player-exercise h4')).toHaveText(plan.days[0].exercises[0].name);
   await page.getByRole('button',{name:'Abrir lista de exercícios'}).click();
   await expect(page.getByRole('heading',{name:'Lista de exercícios'})).toBeVisible();
   await expect(page.locator('.workout-player-exercise-row')).toHaveCount(plan.days[0].exercises.length);
   await page.locator('.workout-player-exercise-row').nth(1).click();
-  await expect(page.locator('.workout-player-exercise h4')).toHaveText(plan.days[0].exercises[1].name);
+  await expect(page.locator('.workout-player-card-head h4').nth(1)).toHaveText(plan.days[0].exercises[1].name);
 });
