@@ -335,7 +335,6 @@ summary:focus-visible { outline:2px solid var(--mineral); outline-offset:2px; }
 .workout-player-card-head h4 { overflow:hidden; margin:0; color:#f5f7fb; font-size:1rem; font-weight:750; line-height:1.18; text-overflow:ellipsis; }
 .workout-player-card-head small { color:#a7b3c6; font-size:.74rem; }
 .workout-player-card-number { display:grid; place-items:center; width:34px; height:34px; flex:0 0 auto; border-radius:10px; color:#d7e1ef; background:#202e43; font-size:.9rem; font-weight:800; }
-.workout-player-card-info { display:grid; place-items:center; width:34px; height:34px; min-height:34px!important; flex:0 0 auto; padding:0; border:0; border-radius:50%; color:#9db0c9; background:#1a2940; }
 .workout-player-exercise-card .workout-execution-frames,.workout-player-exercise-card .workout-execution-fallback { height:clamp(84px,12dvh,112px); border-radius:12px; }
 .workout-player-exercise-card .workout-execution-frames figure { width:50%; }
 .workout-player-exercise-card .workout-execution-frames img { object-fit:contain; }
@@ -354,7 +353,9 @@ summary:focus-visible { outline:2px solid var(--mineral); outline-offset:2px; }
 .workout-player .workout-set-form-compact input { display:block; width:100%; min-width:0; min-height:44px; height:44px; padding:4px 3px; border:1px solid #34445c; border-radius:8px; color:#f4f7fb; background:#0e192a; font-size:16px; font-weight:700; text-align:center; }
 .workout-player .workout-set-form-compact input:focus { border-color:#39b8e7; outline:2px solid #39b8e744; }
 .workout-player-set-check { display:grid; place-items:center; width:44px; min-width:44px; height:44px; min-height:44px!important; padding:0; border:0; border-radius:9px; color:#f1f4f8; background:#26364c; }
-.workout-player .workout-set-form-compact button.workout-player-set-check { grid-column:4; }
+.workout-player .workout-set-form-compact button.workout-player-set-check { grid-column:4; background:#26364c; color:#9fb0c7; }
+.workout-player .workout-set-form-compact button.workout-player-set-check:not(:disabled) { background:#087eaa; color:#fff; }
+.workout-player .workout-set-form-compact button.workout-player-set-check:disabled { cursor:not-allowed; opacity:.65; }
 .workout-player-set-check.completed { color:#06241e; background:#14c79b; }
 .workout-player-set-row.completed { background:#0a1322; }
 .workout-player-set-row.completed .workout-player-set-index { background:#202d41; }

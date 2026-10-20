@@ -152,6 +152,10 @@ test('mobile workout follows the set-card layout, keeps exercise images and cont
   await expect(rir).toBeVisible();
   await expect(rir).toHaveValue('');
   const firstCard=page.locator('.workout-player-exercise-card').first();
+  await expect(quantity).toHaveAttribute('inputmode','numeric');
+  await expect(firstCard.getByRole('button',{name:'Concluir série 2'})).toBeDisabled();
+  await expect(firstCard.getByRole('button',{name:/Informações de/})).toHaveCount(0);
+  await expect(firstCard.getByRole('button',{name:'Como executar'})).toHaveCount(0);
   await firstCard.locator('.workout-player-series-edit summary').click();
   await firstCard.getByRole('button',{name:'Adicionar série'}).click();
   await expect(firstCard.locator('.workout-player-card-head')).toContainText('3 séries');
@@ -170,10 +174,13 @@ test('mobile workout follows the set-card layout, keeps exercise images and cont
   await page.getByRole('button',{name:'Fechar imagem'}).click();
   await expect(imageDialog).toHaveCount(0);
   await expect(weight).toHaveCSS('font-size','16px');
-  const loadBox=await weight.boundingBox(),repsBox=await quantity.boundingBox(),checkBox=await page.getByRole('button',{name:'Concluir série 1'}).boundingBox();
+  const loadBox=await weight.boundingBox(),repsBox=await quantity.boundingBox(),rirBox=await rir.boundingBox(),checkBox=await firstCard.getByRole('button',{name:'Concluir série 1'}).boundingBox();
   expect(loadBox?.y).toBe(repsBox?.y);
   expect(loadBox?.y).toBe(checkBox?.y);
-  expect(loadBox?.y).toBe((await rir.boundingBox())?.y);
+  expect(loadBox?.y).toBe(rirBox?.y);
+  expect(repsBox!.x).toBeLessThan(loadBox!.x);
+  expect(loadBox!.x).toBeLessThan(rirBox!.x);
+  expect(rirBox!.x).toBeLessThan(checkBox!.x);
   await expect(page.locator('.workout-player-rest')).toHaveCount(0);
   for(const size of [{width:390,height:844},{width:375,height:667}]){
     await page.setViewportSize(size);
@@ -183,6 +190,14 @@ test('mobile workout follows the set-card layout, keeps exercise images and cont
   }
   await page.setViewportSize({width:390,height:844});
   await page.screenshot({path:'docs/validation/workout-player-mobile.png'});
+  await rir.fill('2');
+  await firstCard.getByRole('button',{name:'Concluir série 1'}).click();
+  await expect(page.getByRole('dialog',{name:'Descanso entre séries'})).toBeVisible();
+  await page.getByRole('button',{name:'Iniciar série 2'}).click();
+  await firstCard.getByRole('button',{name:/Séries salvas/}).click();
+  await expect(page.locator('.workout-completed-set').first()).toContainText('RIR 2');
+  await expect(page.locator('.workout-completed-set').first()).toContainText('Trabalho');
+  await page.getByRole('button',{name:'Voltar ao exercício'}).click();
   await page.getByRole('button',{name:'Avisos do treino'}).click();
   await expect(page.getByRole('button',{name:'Ativar avisos de treino'})).toBeVisible();
   await page.getByRole('button',{name:'Voltar ao exercício'}).click();
