@@ -607,50 +607,6 @@ main {
 .icon-button:hover {
   background: var(--surface-soft);
 }
-.movement {
-  background: var(--signal);
-  border-radius: 18px;
-  padding: 29px;
-  position: relative;
-  display: flex;
-  align-items: flex-start;
-  gap: 18px;
-  min-height: 205px;
-}
-.movement > svg {
-  flex-shrink: 0;
-  stroke-width: 1.4;
-  margin-top: 2px;
-}
-.movement .eyebrow {
-  color: #594914;
-  font-size: 13px;
-}
-.movement h3 {
-  font-size: 23px;
-  line-height: 1.35;
-  font-weight: 400;
-  margin: 12px 0;
-}
-.movement p {
-  font-size: 13px;
-  color: #594914;
-}
-.movement > a {
-  position: absolute;
-  right: 20px;
-  bottom: 20px;
-  border: 1px solid #a58a34;
-  border-radius: 50%;
-  width: 42px;
-  height: 42px;
-  display: grid;
-  place-items: center;
-  transition: transform 0.18s;
-}
-.movement > a:hover {
-  transform: rotate(10deg);
-}
 footer {
   border-top: 1px solid var(--line);
   text-align: left;
@@ -994,13 +950,6 @@ footer {
   .amount {
     font-size: 33px;
   }
-  .movement h3 {
-    font-size: 21px;
-  }
-  .movement {
-    padding: 25px;
-    gap: 12px;
-  }
   .panel-heading h2 {
     font-size: 18px;
   }
@@ -1221,18 +1170,6 @@ footer {
   .task {
     font-size: 16px;
     min-height: 54px;
-  }
-  .movement {
-    min-height: 210px;
-    padding: 27px;
-    gap: 20px;
-  }
-  .movement h3 {
-    font-size: 25px;
-  }
-  .movement > a {
-    right: 24px;
-    bottom: 24px;
   }
   footer {
     font-size: 11px;

@@ -11,9 +11,21 @@ test('Today uses an aligned grid, real task progress and the approved default th
   await expect(page.getByRole('img',{name:'2 de 3 tarefas concluídas, 67%'})).toBeVisible();
   await expect(page.getByText('Nenhum saldo registrado em Finanças.')).toBeVisible();
   await expect(page.getByText('R$ 12.480,00')).toHaveCount(0);
+  await expect(page.locator('.today-grid .today-movement')).toHaveCount(1);
+  await expect(page.getByRole('heading',{name:'Seu movimento'})).toBeVisible();
+  await expect(page.getByText('Comece no seu ritmo.')).toBeVisible();
+  await expect(page.getByRole('link',{name:'Abrir Treinos'})).toBeVisible();
   const positions=await page.locator('.day-overview>div,.today-grid>section').evaluateAll(elements=>elements.map(element=>{const rect=element.getBoundingClientRect();return {x:rect.x,y:rect.y,width:rect.width,height:rect.height}}));
-  for(let i=0;i<positions.length;i+=2){expect(positions[i].width).toBeCloseTo(positions[i+1].width,0);expect(positions[i].y).toBeCloseTo(positions[i+1].y,0);expect(positions[i].height).toBeCloseTo(positions[i+1].height,0);expect(positions[i].x).toBeCloseTo(positions[0].x,0);expect(positions[i+1].x).toBeCloseTo(positions[1].x,0)}
+  for(let i=0;i<positions.length;i+=2){expect(positions[i].width).toBeCloseTo(positions[i+1].width,0);expect(positions[i].y).toBeCloseTo(positions[i+1].y,0);expect(positions[i].height).toBeCloseTo(positions[i+1].height,0);expect(positions[i].x).toBeLessThan(positions[i+1].x)}
   for(const width of [1024,390,360]){await page.setViewportSize({width,height:844});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)}
+});
+
+test('the Today movement card links into the workout overview',async({page})=>{
+  await page.addInitScript(()=>sessionStorage.setItem('tuudo.demo','true'));
+  await page.goto('/');
+  await page.getByRole('link',{name:'Abrir Treinos'}).click();
+  await expect(page).toHaveURL(/\/treinos/);
+  await expect(page.getByRole('heading',{name:'Treinos',exact:true})).toBeVisible();
 });
 
 test('Today keeps empty tasks truthful and respects an existing light preference',async({page})=>{

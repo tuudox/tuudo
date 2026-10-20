@@ -1,9 +1,13 @@
 import type { ReactNode } from 'react';
-import { ArrowUpRight, CalendarDays, Check, Dumbbell, Plus, Sparkles, Wallet } from 'lucide-react';
+import { ArrowUpRight, CalendarDays, Check, ChevronRight, Dumbbell, Plus, Sparkles, Wallet } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
 import { DayOverview } from './DayOverview';
 import { CalendarPanel } from '../features/calendar/CalendarPanel';
 import type { GoogleCalendarState } from '../features/calendar/useGoogleCalendar';
+import { useAuth } from '../features/auth/auth-state';
+import { useTrainingPlan } from '../features/workouts/use-training-plan';
+import { completedWorkoutSessions, workoutGamification } from '../features/workouts/workout-gamification';
+import { focusLabel } from '../features/workouts/workout-plan';
 import { money } from '../features/finance/finance-data';
 import type { Task } from '../features/tasks/useTasks';
 
@@ -17,6 +21,21 @@ type Props = {
 export function TodayDashboard({ tasks, loading, error, taskList, calendar, demo, financeBalance, financeBalanceLoading, onCapture, onEnter }: Props) {
   const completed = tasks.filter(task => task.done).length;
   const available = !loading && !error;
+  const auth = useAuth();
+  const { plan } = useTrainingPlan(auth.session?.user.id);
+  const now = new Date(calendar.now);
+  const todayPlan = plan?.days.find(day => day.weekday === now.getDay() && day.exercises.length > 0);
+  const sessions = plan?.sessions || [];
+  const activeSession = sessions.find(session => !session.finishedAt);
+  const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const cardioToday = (plan?.cardio || []).filter(entry => entry.date === todayKey);
+  const cardioTodayMinutes = cardioToday.reduce((total, entry) => total + entry.minutes, 0);
+  const cardioTodayModes = [...new Set(cardioToday.map(entry => entry.mode))].join(' · ');
+  const doneThisWeek = plan ? workoutGamification(sessions, plan.cardio || [], plan.profile.frequency, now) : null;
+  const completedToday = completedWorkoutSessions(sessions).some(session => {
+    const date = new Date(session.startedAt);
+    return date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth() && date.getDate() === now.getDate();
+  });
   return <div className="today-screen">
     <DayOverview pending={tasks.length - completed} completed={completed} total={tasks.length} available={available} demo={demo} calendar={calendar} />
     <div className="today-grid">
@@ -30,7 +49,25 @@ export function TodayDashboard({ tasks, loading, error, taskList, calendar, demo
         <button className="today-add-task" onClick={onCapture} disabled={loading || Boolean(error)}><Plus size={16} /> Adicionar tarefa</button>
       </section>
       <CalendarPanel calendar={calendar} demo={demo} onEnter={onEnter} />
-      <section className="movement today-movement" aria-labelledby="today-movement-title"><div className="panel-heading"><h2 id="today-movement-title">Seu movimento</h2><Dumbbell size={22} /></div><div className="today-movement-body"><span className="today-movement-mark"><Dumbbell size={42} strokeWidth={1.4} /></span><div><h3>Encontre seu ritmo.</h3><p>Seu planejamento de treinos.</p></div></div><NavLink to="/treinos" className="today-movement-link">Abrir treinos <ArrowUpRight size={18} /></NavLink></section>
+      <section className="panel today-movement" aria-labelledby="today-movement-title">
+        <div className="panel-heading"><h2 id="today-movement-title">Seu movimento</h2><Dumbbell size={21} /></div>
+        <div className="today-movement-content">
+          <div className="today-movement-plan">
+            <span className="today-tile-icon"><Dumbbell size={23} /></span>
+            <div>
+              <span className="today-movement-status">{activeSession ? 'Treino em andamento' : completedToday ? 'Treino concluído hoje' : cardioTodayMinutes ? 'Cardio registrado hoje' : todayPlan ? 'Previsto para hoje' : 'Movimento da semana'}</span>
+              <h3>{activeSession?.title || (completedToday ? `Bom trabalho. ${todayPlan?.title || 'Treino feito.'}` : cardioTodayMinutes ? `${cardioTodayMinutes} min de cardio` : todayPlan?.title || (plan ? 'Hoje também pode ser dia de descanso.' : 'Comece no seu ritmo.'))}</h3>
+              <p>{activeSession ? 'Você pode continuar de onde parou.' : completedToday ? 'Você concluiu uma atividade e avançou na sua meta semanal.' : cardioTodayMinutes ? cardioTodayModes : todayPlan ? `${todayPlan.exercises.length} exercícios · ${todayPlan.focus.map(focusLabel).join(' · ')}` : plan ? 'Confira seu progresso e escolha quando voltar a treinar.' : 'Crie sua ficha ou registre um cardio na área de Treinos.'}</p>
+            </div>
+          </div>
+          {doneThisWeek && <div className="today-movement-progress">
+            <div className="today-movement-progress-label"><strong>{doneThisWeek.weeklyWorkouts} de {doneThisWeek.weeklyTarget} treinos nesta semana</strong><span>Nível {doneThisWeek.level} · {doneThisWeek.xp} XP{doneThisWeek.weeklyCardioMinutes ? ` · ${doneThisWeek.weeklyCardioMinutes} min de cardio` : ''}</span></div>
+            <progress max={doneThisWeek.weeklyTarget} value={Math.min(doneThisWeek.weeklyWorkouts, doneThisWeek.weeklyTarget)} aria-label={`${Math.min(doneThisWeek.weeklyWorkouts, doneThisWeek.weeklyTarget)} de ${doneThisWeek.weeklyTarget} treinos nesta semana`} />
+            <p>{doneThisWeek.weeklyWorkouts >= doneThisWeek.weeklyTarget ? 'Meta semanal alcançada. Continue no seu ritmo!' : `Falta${doneThisWeek.weeklyTarget - doneThisWeek.weeklyWorkouts === 1 ? '' : 'm'} ${doneThisWeek.weeklyTarget - doneThisWeek.weeklyWorkouts} treino${doneThisWeek.weeklyTarget - doneThisWeek.weeklyWorkouts === 1 ? '' : 's'} para alcançar sua meta.`}</p>
+          </div>}
+        </div>
+        <NavLink to="/treinos" className="today-movement-link">{activeSession ? 'Retomar treino' : todayPlan && !completedToday ? 'Abrir treino de hoje' : 'Abrir Treinos'} <ChevronRight size={18} /></NavLink>
+      </section>
     </div>
     <NavLink className="today-assistant" to="/assistente"><span className="today-tile-icon"><Sparkles size={20} /></span><span>Um próximo passo, de cada vez.</span><b>Organizar minhas ideias</b><ArrowUpRight size={18} /></NavLink>
     <div className="today-data-note"><Check size={14}/><span>{demo ? 'Demonstração · tarefas de exemplo neste dispositivo' : 'Seu espaço pessoal · dados da sua conta'}</span><CalendarDays size={14}/><span>{calendar.connected ? 'Google Agenda conectado' : 'Agenda não conectada'}</span></div>
