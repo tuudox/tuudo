@@ -10,12 +10,15 @@ import {recordWorkoutSet,previousWorkoutSet,remainingRest,type WorkoutSession} f
 export function WorkoutSessionPanel({session,history,storageScope,onSave,notifications}:{session:WorkoutSession;history:WorkoutSession[];storageScope:string;onSave:(session:WorkoutSession)=>Promise<void>;notifications?:ReactNode}){
   const [now,setNow]=useState(()=>Date.now());
   const [saving,setSaving]=useState(false),[error,setError]=useState('');
+  const [enlargedImage,setEnlargedImage]=useState<{src:string;name:string}|null>(null);
   const [selected,setSelected]=useState(()=>Math.max(0,session.exercises.findIndex((exercise,index)=>session.sets.filter(set=>set.exerciseIndex===index).length<exercise.sets)));
   const [sheet,setSheet]=useState<'list'|'instructions'|'notifications'|'finish'|'records'|'rest'|null>(()=>session.restUntil!==undefined||session.pausedRestSeconds!==undefined?'rest':null);
   const panel=useRef<HTMLElement>(null);
   const content=useRef<HTMLDivElement>(null);
   const dialog=useRef<HTMLDialogElement>(null);
+  const imageDialog=useRef<HTMLDialogElement>(null);
   useEffect(()=>{if(sheet&&dialog.current&&!dialog.current.open)dialog.current.showModal();},[sheet]);
+  useEffect(()=>{if(enlargedImage&&imageDialog.current&&!imageDialog.current.open)imageDialog.current.showModal();},[enlargedImage]);
   useEffect(()=>{const timer=window.setInterval(()=>setNow(Date.now()),500);const overflow=document.body.style.overflow;document.body.style.overflow='hidden';panel.current?.focus({preventScroll:true});content.current?.scrollTo(0,0);return()=>{window.clearInterval(timer);document.body.style.overflow=overflow;};},[]);
   useEffect(()=>{if(session.restUntil||!('serviceWorker' in navigator))return;void navigator.serviceWorker.getRegistration().then(async registration=>{if(!registration)return;const notifications=await registration.getNotifications({tag:`tuudo-workout-${session.id}`});notifications.forEach(notification=>notification.close());}).catch(()=>{});},[session.id,session.restUntil]);
   const exerciseIndex=Math.min(selected,session.exercises.length-1),exercise=session.exercises[exerciseIndex];
@@ -56,7 +59,7 @@ export function WorkoutSessionPanel({session,history,storageScope,onSave,notific
       {session.exercises.map((item,targetIndex)=>{
         const itemSets=session.sets.filter(set=>set.exerciseIndex===targetIndex);
         return <article className={`workout-player-exercise-card${targetIndex===exerciseIndex?' active':''}`} key={`${item.name}-${targetIndex}`}>
-          <header className="workout-player-card-head"><ExerciseVisual key={item.name} name={item.name} focus={item.focus} compact/><span className="workout-player-card-number">{targetIndex+1}</span><div><h4>{item.name}</h4><small>{item.sets} séries · {item.reps} reps · {item.restSeconds} s de descanso</small></div><button className="workout-player-card-info" aria-label={`Informações de ${item.name}`} onClick={()=>{setSelected(targetIndex);setSheet('instructions');}}><Info size={16}/></button></header>
+          <header className="workout-player-card-head"><ExerciseVisual key={item.name} name={item.name} focus={item.focus} compact onExpand={(src,name)=>setEnlargedImage({src,name})}/><span className="workout-player-card-number">{targetIndex+1}</span><div><h4>{item.name}</h4><small>{item.sets} séries · {item.reps} reps · {item.restSeconds} s de descanso</small></div><button className="workout-player-card-info" aria-label={`Informações de ${item.name}`} onClick={()=>{setSelected(targetIndex);setSheet('instructions');}}><Info size={16}/></button></header>
           <div className="workout-player-set-table"><div className="workout-player-set-labels"><span>Série</span><span>Anterior</span><span>Kg / reps</span><span>Status</span></div>
             {Array.from({length:item.sets},(_,targetSetIndex)=>{
               const saved=session.sets.find(set=>set.exerciseIndex===targetIndex&&set.setIndex===targetSetIndex);
@@ -82,5 +85,6 @@ export function WorkoutSessionPanel({session,history,storageScope,onSave,notific
       {sheet==='records'&&<><h3>Séries de {exercise.name}</h3>{completed.length?completed.map(set=><div className="workout-completed-set" key={set.setIndex}><span><strong>Série {set.setIndex+1} · {set.kind==='warmup'?'Aquecimento':'Trabalho'}</strong><br/>{set.value} {set.unit==='seconds'?'s':'repetições'} · {set.loadKg.toLocaleString('pt-BR')} kg{set.effort!==undefined&&` · Esforço ${set.effort}/10`}</span><button className="capture" disabled={saving} onClick={()=>void save({...session,restUntil:undefined,sets:session.sets.filter(item=>item!==set)})}>Desfazer série {set.setIndex+1}</button></div>):<p>Nenhuma série registrada neste exercício.</p>}</>}
       {sheet==='finish'&&<form onSubmit={event=>{event.preventDefault();const data=new FormData(event.currentTarget);void save({...session,finishedAt:new Date().toISOString(),restUntil:undefined,pausedRestSeconds:undefined,fatigue:data.get('fatigue')?Number(data.get('fatigue')):undefined,soreness:data.get('soreness')?Number(data.get('soreness')):undefined});}}><h3>Finalizar treino</h3><p>{session.sets.length} de {total} séries registradas. Você pode encerrar um treino parcial.</p><fieldset disabled={saving} className="workout-session-review"><legend>Como foi o treino? (opcional)</legend><label>Cansaço, de 0 a 10<input name="fatigue" type="number" min={0} max={10}/></label><label>Dor muscular, de 0 a 10<input name="soreness" type="number" min={0} max={10}/></label><button className="primary" type="submit">Encerrar treino ({session.sets.length}/{total} séries)</button></fieldset></form>}
     </dialog>}
+    {enlargedImage&&<dialog ref={imageDialog} className="workout-image-dialog" aria-label={`Imagem ampliada: ${enlargedImage.name}`} onCancel={event=>{event.preventDefault();setEnlargedImage(null);}} onClick={event=>{if(event.target===event.currentTarget)setEnlargedImage(null);}}><button className="workout-image-close" aria-label="Fechar imagem" onClick={()=>setEnlargedImage(null)}>×</button><img src={enlargedImage.src} alt={`Demonstração de ${enlargedImage.name}`}/><p>{enlargedImage.name}</p></dialog>}
   </section>,document.body);
 }

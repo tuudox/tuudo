@@ -158,6 +158,16 @@ test('mobile workout follows the set-card layout, keeps exercise images and cont
   const image=page.locator('.workout-execution-visual-compact img').first();
   await expect(image).toBeVisible();
   await expect.poll(()=>image.evaluate(node=>(node as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  await page.getByRole('button',{name:'Ampliar imagem de Supino com halteres'}).click();
+  const imageDialog=page.getByRole('dialog',{name:'Imagem ampliada: Supino com halteres'});
+  await expect(imageDialog).toBeVisible();
+  await expect(imageDialog.locator('img')).toBeVisible();
+  await page.getByRole('button',{name:'Fechar imagem'}).click();
+  await expect(imageDialog).toHaveCount(0);
+  await expect(weight).toHaveCSS('font-size','16px');
+  const loadBox=await weight.boundingBox(),repsBox=await quantity.boundingBox(),checkBox=await page.getByRole('button',{name:'Concluir série 1'}).boundingBox();
+  expect(loadBox?.y).toBe(repsBox?.y);
+  expect(loadBox?.y).toBe(checkBox?.y);
   await expect(page.locator('.workout-player-rest')).toHaveCount(0);
   for(const size of [{width:390,height:844},{width:375,height:667}]){
     await page.setViewportSize(size);
