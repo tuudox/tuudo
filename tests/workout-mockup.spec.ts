@@ -50,8 +50,23 @@ test('workout overview uses Tuudo navigation and avoids sample-only metrics', as
   await expect(page.getByRole('heading', { name: 'Minha ficha' })).toBeVisible();
   await page.goto('/treinos?tab=profile');
   await page.getByRole('button', { name: 'Dados e medidas' }).click();
-  await expect(page).toHaveURL(/view=legacy#body-progress-title/);
-  await expect(page.getByRole('heading', { name: 'Medidas e fotos' })).toBeVisible();
+  await expect(page).toHaveURL(/tab=measurements/);
+  await expect(page.getByRole('heading', { name: 'Dados e medidas', exact: true })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Navegação interna de treinos' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Histórico de registros' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Voltar ao perfil' })).toBeVisible();
+  await page.getByRole('button', { name: 'Adicionar registro' }).click();
+  await page.getByLabel('Data da medição').fill('2026-10-19');
+  await page.getByLabel('Peso (kg)', { exact: true }).fill('81.2');
+  await page.getByRole('button', { name: 'Salvar registro' }).click();
+  await expect(page.locator('.body-measurement-cards')).toContainText('81,2');
+  await expect(page.locator('.body-measurement-table-wrap')).toContainText('81.2 kg');
+  page.once('dialog', dialog => dialog.accept());
+  await page.getByRole('button', { name: 'Excluir registro de 2026-10-19' }).click();
+  await expect(page.locator('.body-measurement-history')).toContainText('Os registros salvos aparecerão aqui.');
+  await page.goto('/treinos?view=legacy');
+  await expect(page.getByRole('heading', { name: 'Medidas e fotos' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Medidas' })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 

@@ -96,21 +96,23 @@ test('mobile session saves sets, resumes after reload and displays history',asyn
 test('measurements, photo comparison and pause controls work on mobile',async({page})=>{
   const plan=createTrainingPlan({goal:'hypertrophy',frequency:3,weekdays:[1,3,5],setup:'full_gym',focus:[],experience:'beginner'});
   await page.addInitScript(value=>{sessionStorage.setItem('tuudo.demo','true');if(!localStorage.getItem('tuudo.demo.training-plan.v1'))localStorage.setItem('tuudo.demo.training-plan.v1',JSON.stringify(value));},plan);
-  await page.goto('/treinos?view=legacy');
+  await page.goto('/treinos?tab=measurements');
   const image=await page.screenshot({clip:{x:0,y:0,width:32,height:32}});
-  const body=page.getByRole('region',{name:'Medidas e fotos'});
+  const body=page.getByRole('region',{name:'Seu acompanhamento'});
   for(const [date,weight] of [['2026-10-18','82'],['2026-10-19','81']]){
-    await body.getByRole('button',{name:'Registrar medidas ou foto'}).click();
+    await body.getByRole('button',{name:'Adicionar registro'}).click();
     await body.getByLabel('Data da medição').fill(date);
     await body.getByLabel('Peso (kg)',{exact:true}).fill(weight);
     await body.getByLabel('Foto (opcional)').setInputFiles({name:'evolucao.png',mimeType:'image/png',buffer:image});
-    await body.getByRole('button',{name:'Salvar medição'}).click();
+    await body.getByRole('button',{name:'Salvar registro'}).click();
   }
+  await body.locator('.body-measurement-more > summary').click();
   await expect(body.getByRole('img',{name:/Evolução corporal/})).toHaveCount(2);
   await expect(body.getByRole('img',{name:'Evolução de Peso (kg)'})).toBeVisible();
   await body.scrollIntoViewIfNeeded();
   await page.screenshot({path:'docs/validation/workouts-mobile.png'});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+  await page.goto('/treinos?view=legacy');
   await page.getByRole('button',{name:'Iniciar treino de Segunda',exact:true}).click();
   const form=page.locator('.workout-set-form').first();
   await form.getByLabel('Quantidade').fill('10');
