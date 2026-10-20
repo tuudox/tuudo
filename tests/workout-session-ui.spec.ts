@@ -155,7 +155,7 @@ test('mobile workout follows the set-card layout, keeps exercise images and cont
   await firstCard.getByRole('button',{name:'Excluir última série'}).click();
   await expect(firstCard.locator('.workout-player-card-head')).toContainText('2 séries');
   await page.locator('.workout-player').evaluate(node=>{(document.activeElement as HTMLElement|null)?.blur();node.scrollTop=0;node.querySelector('.workout-player-content')?.scrollTo(0,0);});
-  const image=page.locator('.workout-execution-frames img').first();
+  const image=page.locator('.workout-execution-visual-compact img').first();
   await expect(image).toBeVisible();
   await expect.poll(()=>image.evaluate(node=>(node as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
   await expect(page.locator('.workout-player-rest')).toHaveCount(0);

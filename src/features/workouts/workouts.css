@@ -327,6 +327,9 @@ summary:focus-visible { outline:2px solid var(--mineral); outline-offset:2px; }
 .workout-player-content.workout-player-exercise-list-full { display:grid; align-content:start; gap:12px; flex:1 1 auto; min-height:0; overflow-y:auto; padding:12px 0 16px; scrollbar-width:thin; scrollbar-color:#39485e transparent; }
 .workout-player-exercise-card { display:grid; gap:9px; padding:12px; border:1px solid #27364d; border-radius:17px; background:#101a2b; }
 .workout-player-exercise-card.active { border-color:#41516b; }
+.workout-player-card-head .workout-execution-visual-compact { width:42px; height:42px; flex:0 0 42px; overflow:hidden; border-radius:10px; background:#fff; }
+.workout-player-card-head .workout-execution-visual-compact img { width:100%; height:100%; object-fit:contain; }
+.workout-player-card-head:has(.workout-execution-visual-compact) .workout-player-card-number { display:none; }
 .workout-player-card-head { display:flex; align-items:center; gap:10px; }
 .workout-player-card-head>div { display:grid; flex:1; gap:2px; min-width:0; }
 .workout-player-card-head h4 { overflow:hidden; margin:0; color:#f5f7fb; font-size:1rem; font-weight:750; line-height:1.18; text-overflow:ellipsis; }

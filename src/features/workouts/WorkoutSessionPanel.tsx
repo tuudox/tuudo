@@ -56,8 +56,7 @@ export function WorkoutSessionPanel({session,history,storageScope,onSave,notific
       {session.exercises.map((item,targetIndex)=>{
         const itemSets=session.sets.filter(set=>set.exerciseIndex===targetIndex);
         return <article className={`workout-player-exercise-card${targetIndex===exerciseIndex?' active':''}`} key={`${item.name}-${targetIndex}`}>
-          <header className="workout-player-card-head"><span className="workout-player-card-number">{targetIndex+1}</span><div><h4>{item.name}</h4><small>{item.sets} séries · {item.reps} reps · {item.restSeconds} s de descanso</small></div><button className="workout-player-card-info" aria-label={`Informações de ${item.name}`} onClick={()=>{setSelected(targetIndex);setSheet('instructions');}}><Info size={16}/></button></header>
-          <ExerciseVisual key={item.name} name={item.name} focus={item.focus}/>
+          <header className="workout-player-card-head"><ExerciseVisual key={item.name} name={item.name} focus={item.focus} compact/><span className="workout-player-card-number">{targetIndex+1}</span><div><h4>{item.name}</h4><small>{item.sets} séries · {item.reps} reps · {item.restSeconds} s de descanso</small></div><button className="workout-player-card-info" aria-label={`Informações de ${item.name}`} onClick={()=>{setSelected(targetIndex);setSheet('instructions');}}><Info size={16}/></button></header>
           <div className="workout-player-set-table"><div className="workout-player-set-labels"><span>Série</span><span>Anterior</span><span>Kg / reps</span><span>Status</span></div>
             {Array.from({length:item.sets},(_,targetSetIndex)=>{
               const saved=session.sets.find(set=>set.exerciseIndex===targetIndex&&set.setIndex===targetSetIndex);
