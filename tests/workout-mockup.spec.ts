@@ -56,6 +56,8 @@ test('workout overview uses Tuudo navigation and avoids sample-only metrics', as
   await expect(page.getByRole('heading', { name: 'Histórico de registros' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Voltar ao perfil' })).toBeVisible();
   await page.getByRole('button', { name: 'Adicionar registro' }).click();
+  await expect(page.locator('.body-measurement-form')).toBeInViewport({ ratio: 0.1 });
+  await expect(page.getByLabel('Data da medição')).toBeInViewport({ ratio: 1 });
   expect(await page.getByLabel('Peso (kg)', { exact: true }).evaluate(element => getComputedStyle(element).fontSize)).toBe('16px');
   await page.getByLabel('Data da medição').fill('2026-10-19');
   await page.getByLabel('Peso (kg)', { exact: true }).fill('81.2');
