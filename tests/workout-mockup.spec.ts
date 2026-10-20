@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { createTrainingPlan } from '../src/features/workouts/workout-plan';
+import { workoutGamification } from '../src/features/workouts/workout-gamification';
 
 test('workout overview uses Tuudo navigation and avoids sample-only metrics', async ({ page }) => {
   await page.addInitScript(() => sessionStorage.setItem('tuudo.demo', 'true'));
@@ -52,4 +53,36 @@ test('history reveals delete on swipe and removes the selected completed workout
   await deleteButton.click();
   await expect(row).toHaveCount(0);
   await expect(page.getByText('Seu histórico será formado pelos treinos concluídos.')).toBeVisible();
+});
+
+test('gamification totals XP, weekly workouts and cardio from recorded activity', () => {
+  const now = new Date('2026-10-19T12:00:00');
+  const plan = createTrainingPlan({ goal: 'hypertrophy', frequency: 3, weekdays: [1, 3, 5], setup: 'full_gym', focus: [], experience: 'beginner' });
+  const sessions = [0, 1].map(index => ({
+    id: `gamification-${index}`, weekday: 1, title: 'Treino de teste', exercises: plan.days[0].exercises,
+    startedAt: new Date(now.getTime() - index * 60_000).toISOString(), finishedAt: now.toISOString(),
+    sets: [{ exerciseIndex: 0, setIndex: 0, value: 10, unit: 'reps' as const, loadKg: 20, completedAt: now.toISOString() }],
+  }));
+  const stats = workoutGamification(sessions, [{ id: 'cardio-1', date: '2026-10-19', mode: 'Caminhada', minutes: 20, intensity: 'Moderada' }], 3, now);
+  expect(stats.xp).toBe(150);
+  expect(stats.level).toBe(1);
+  expect(stats.weeklyWorkouts).toBe(2);
+  expect(stats.weeklyCardioMinutes).toBe(20);
+  expect(stats.badges.find(badge => badge.id === 'first-workout')?.unlocked).toBe(true);
+  expect(stats.badges.find(badge => badge.id === 'cardio-hour')?.progress).toBe(20);
+});
+
+test('incentives appear on overview and stay out of the evolution page', async ({ page }) => {
+  const plan = createTrainingPlan({ goal: 'hypertrophy', frequency: 3, weekdays: [1, 3, 5], setup: 'full_gym', focus: [], experience: 'beginner' });
+  await page.addInitScript(value => {
+    sessionStorage.setItem('tuudo.demo', 'true');
+    localStorage.setItem('tuudo.demo.training-plan.v1', JSON.stringify(value));
+  }, plan);
+  await page.goto('/treinos');
+  const incentives = page.getByRole('region', { name: 'Incentivos de treino' });
+  await expect(incentives).toBeVisible();
+  await expect(incentives).toContainText('Nível 1');
+  await expect(incentives).toContainText('Desafio desta semana');
+  await page.getByRole('navigation', { name: 'Navegação interna de treinos' }).getByRole('button', { name: 'Evolução' }).click();
+  await expect(page.getByRole('region', { name: 'Incentivos de treino' })).toHaveCount(0);
 });

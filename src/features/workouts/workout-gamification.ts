@@ -1,0 +1,29 @@
+import type { CardioEntry } from './cardio';
+import type { WorkoutSession } from './workout-session';
+
+export const xpPerLevel = 300;
+
+export function workoutGamification(sessions: WorkoutSession[], cardio: CardioEntry[], weeklyTarget: number, now = new Date()) {
+  const completed = sessions.filter(session => session.finishedAt && session.sets.some(set => set.kind !== 'warmup'));
+  const workSets = completed.reduce((total, session) => total + session.sets.filter(set => set.kind !== 'warmup').length, 0);
+  const cardioMinutes = cardio.reduce((total, entry) => total + entry.minutes, 0);
+  const xp = completed.length * 50 + workSets * 5 + Math.floor(cardioMinutes / 5) * 10;
+  const level = Math.floor(xp / xpPerLevel) + 1;
+  const levelXp = xp % xpPerLevel;
+  const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
+  const weeklyWorkouts = completed.filter(session => new Date(session.startedAt) >= monday && new Date(session.startedAt) <= now).length;
+  const weeklyCardioMinutes = cardio.filter(entry => {
+    const [year, month, day] = entry.date.split('-').map(Number);
+    const date = new Date(year, month - 1, day);
+    return date >= monday && date <= now;
+  }).reduce((total, entry) => total + entry.minutes, 0);
+  const badges = [
+    { id: 'first-workout', title: 'Primeiro treino', value: completed.length, target: 1, unit: 'treino' },
+    { id: 'five-workouts', title: 'Ritmo constante', value: completed.length, target: 5, unit: 'treinos' },
+    { id: 'ten-workouts', title: '10 treinos completos', value: completed.length, target: 10, unit: 'treinos' },
+    { id: 'cardio-hour', title: 'Uma hora de cardio', value: cardioMinutes, target: 60, unit: 'min' },
+    { id: 'hundred-sets', title: '100 séries de trabalho', value: workSets, target: 100, unit: 'séries' },
+  ].map(badge => ({ ...badge, progress: Math.min(badge.value, badge.target), unlocked: badge.value >= badge.target }));
+  return { xp, level, levelXp, levelProgress: Math.round(levelXp / xpPerLevel * 100), weeklyTarget: Math.max(1, weeklyTarget), weeklyWorkouts, weeklyCardioMinutes, completedCount: completed.length, workSets, cardioMinutes, badges };
+}
