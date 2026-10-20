@@ -53,6 +53,20 @@
 .wm-day-card { display:grid; gap:11px; }.wm-day-heading { display:flex; align-items:center; justify-content:space-between; color:var(--wm-muted); font-size:12px; font-weight:700; }.wm-day-card>h2 { font-size:19px; }.wm-day-card>p { color:var(--wm-muted); font-size:13px; }.wm-exercise-list { display:grid; gap:0; border-top:1px solid var(--wm-border); }.wm-exercise-list>div { display:flex; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid var(--wm-border); }.wm-exercise-list>div>div { display:grid; gap:2px; }.wm-exercise-list b { font-size:13px; }.wm-exercise-list small { font-size:11px; }.wm-number { display:grid; place-items:center; width:30px; height:30px; flex:0 0 auto; border-radius:9px; color:var(--wm-blue); background:var(--surface-soft,#e7eff3); font-size:12px; font-weight:800; }.wm-group-chips { display:flex; flex-wrap:wrap; gap:8px; }.wm-group-chips span { padding:8px 12px; border:1px solid var(--wm-border); border-radius:99px; color:var(--wm-blue); background:var(--wm-card); font-size:13px; font-weight:650; }
 .wm-exercise-thumb { width:52px; height:52px; flex:0 0 auto; object-fit:cover; border:1px solid var(--wm-border); border-radius:11px; background:white; }.wm-exercise-list .planned-exercise-details { margin-top:3px; color:var(--wm-blue); font-size:11px; }.wm-exercise-list .planned-exercise-details>summary { cursor:pointer; font-weight:650; }
 .wm-profile { display:flex; align-items:center; gap:13px; }.wm-avatar-large { width:56px; height:56px; }.wm-profile h2 { margin:0; font-size:18px; }.wm-profile small { display:block; margin-top:3px; color:var(--wm-muted); }.wm-settings { overflow:hidden; border:1px solid var(--wm-border); border-radius:15px; background:var(--wm-card); }.wm-settings button { display:flex; align-items:center; gap:11px; width:100%; min-height:54px; padding:12px 15px; border:0; border-bottom:1px solid var(--wm-border); color:var(--wm-text); background:transparent; text-align:left; font-size:13px; cursor:pointer; }.wm-settings button:last-child { border-bottom:0; }.wm-settings button>svg:first-child { color:var(--wm-blue); }.wm-settings button span { flex:1; }.wm-settings button>svg:last-child { color:var(--wm-muted); }.wm-message { padding:11px 14px; border:1px solid var(--wm-border); border-radius:12px; color:var(--wm-muted); background:var(--wm-card); font-size:13px; }
+.wm-settings>.wm-setting-reminder { display:grid; grid-template-columns:20px minmax(0,1fr) auto; align-items:center; gap:11px; min-height:60px; padding:12px 15px; border-bottom:1px solid var(--wm-border); }
+.wm-setting-reminder>svg { color:var(--wm-blue); }
+.wm-setting-reminder-copy { display:grid; gap:3px; min-width:0; }
+.wm-setting-reminder-copy strong { font-size:14px; font-weight:600; }
+.wm-setting-reminder-copy small { color:var(--wm-muted); font-size:12px; }
+.wm-switch { position:relative; display:block; width:44px; height:26px; flex:0 0 auto; cursor:pointer; }
+.wm-switch input { position:absolute; width:1px; height:1px; opacity:0; }
+.wm-switch>span { position:absolute; inset:0; border-radius:99px; background:var(--wm-border); transition:background .18s ease; }
+.wm-switch>span::after { position:absolute; top:3px; left:3px; width:20px; height:20px; border-radius:50%; background:#fff; content:""; transition:transform .18s ease; }
+.wm-switch input:checked+span { background:var(--accent,#f28a12); }
+.wm-switch input:checked+span::after { transform:translateX(18px); }
+.wm-switch input:focus-visible+span { outline:3px solid var(--wm-blue); outline-offset:3px; }
+.wm-switch input:disabled+span { opacity:.55; cursor:not-allowed; }
+.wm-setting-reminder-error { grid-column:1/-1; margin:0; }
 @media(max-width:600px) { .workout-mockup { gap:13px; }.wm-nav { top:2px; }.wm-nav button { min-height:42px; padding-inline:12px; }.wm-user { flex-wrap:wrap; }.wm-user-tag { max-width:none; margin-left:56px; }.wm-today,.wm-empty { padding:16px; }.wm-quick-stats { gap:8px; }.wm-quick-stats article { padding:11px 9px; }.wm-quick-stats article b { font-size:16px; } }
 
 /* Shared card and type rhythm across overview, plans, evolution and profile. */
@@ -88,8 +102,9 @@
 .wm-recent-list article b { font-size:14px; }
 .wm-recent-list article small,.wm-recent-list article>span { font-size:12px; }
 .wm-settings button { min-height:60px; font-size:14px; }
+.wm-settings>.wm-setting-reminder { min-height:60px; }
 .wm-primary-label:hover { filter:brightness(1.04); }
-.wm-nav button:focus-visible,.wm-primary-label:focus-visible,.wm-account-button:focus-visible,.wm-section-heading button:focus-visible,.wm-text-action:focus-visible,.wm-settings button:focus-visible { outline:3px solid #ef8019; outline-offset:3px; }
+.wm-nav button:focus-visible,.wm-primary-label:focus-visible,.wm-account-button:focus-visible,.wm-section-heading button:focus-visible,.wm-text-action:focus-visible,.wm-settings button:focus-visible,.wm-switch input:focus-visible+span { outline:3px solid #ef8019; outline-offset:3px; }
 @media(max-width:600px) {
   .workout-mockup { font-size:16px; }
   .wm-page > section:not(.wm-settings) { padding:15px; }
@@ -97,4 +112,5 @@
   .wm-page h2,.wm-card h2,.wm-section-title,.wm-section-heading h2 { font-size:18px; }
   .wm-exercise-thumb { width:58px; height:58px; }
   .wm-settings button { min-height:58px; }
+  .wm-settings>.wm-setting-reminder { min-height:58px; }
 }

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Activity, ArrowRight, Bell, CalendarDays, ChevronRight, Clock3, Dumbbell, UserRound } from 'lucide-react';
+import { Activity, ArrowRight, CalendarDays, ChevronRight, Clock3, Dumbbell, UserRound } from 'lucide-react';
 import { useAuth } from '../auth/auth-state';
 import { AccountProfileEditor } from '../auth/AccountProfileEditor';
 import { useTrainingPlan } from './use-training-plan';
@@ -10,6 +10,7 @@ import { PlannedExerciseDetails } from './ExerciseLibrary';
 import { WorkoutAnalysis } from './WorkoutAnalysis';
 import { WorkoutBodyPanel } from './WorkoutBodyPanel';
 import { WorkoutGamification } from './WorkoutGamification';
+import { WorkoutNotifications } from './WorkoutNotifications';
 import { startWorkout } from './workout-session';
 import type { WorkoutSession } from './workout-session';
 import './workouts.css';
@@ -107,7 +108,7 @@ export function WorkoutMockup() {
 
       {tab === 'progress' && <div className="wm-page wm-stack"><div className="wm-progress-title"><div><span className="eyebrow">SEU HISTÓRICO REAL</span><h2>Evolução</h2></div><span>Últimos 7 dias</span></div><div className="wm-quick-stats"><article><span className="wm-icon wm-cyan"><Dumbbell size={20}/></span><div><small>Treinos concluídos</small><b>{completeRecent.length}</b></div></article><article><span className="wm-icon wm-accent"><Clock3 size={20}/></span><div><small>Tempo registrado</small><b>{loggedMinutes ? formatDuration(loggedMinutes) : 'Sem registros'}</b></div></article></div><article className="wm-card"><h2>Séries registradas</h2><strong className="wm-big-number">{completedSets}</strong><small>Contagem de séries válidas nos treinos concluídos deste período.</small></article><section><h2 className="wm-section-title">Grupos trabalhados</h2>{trainedGroups.length ? <div className="wm-group-chips">{trainedGroups.map(group => <span key={group}>{focusLabel(group)}</span>)}</div> : <p className="wm-muted-card">Ainda não há séries registradas neste período. Seus dados aparecerão aqui após os treinos.</p>}</section><WorkoutAnalysis sessions={sessions}/><WorkoutBodyPanel sessions={sessions}/><section><h2 className="wm-section-title">Histórico</h2>{sessions.filter(session=>session.finishedAt).length ? <div className="wm-recent-list">{sessions.filter(session=>session.finishedAt).slice().sort((a,b) => Date.parse(b.startedAt) - Date.parse(a.startedAt)).slice(0,20).map(historyRow)}</div> : <p className="wm-muted-card">Seu histórico será formado pelos treinos concluídos.</p>}</section></div>}
 
-      {tab === 'profile' && <div className="wm-page wm-stack"><article className="wm-card wm-profile"><div className="wm-avatar wm-avatar-large">{initial}</div><div><h2>{name}</h2><small>{auth.session?.user.email || 'Perfil deste dispositivo'}</small></div></article><AccountProfileEditor/><section className="wm-settings"><button onClick={() => navigate('/treinos?view=legacy')}><Dumbbell size={18}/><span>Gerenciar meus treinos</span><ChevronRight size={14}/></button><button onClick={() => navigate('/treinos?view=legacy#workout-notifications')}><Bell size={18}/><span>Lembretes e notificações de treino</span><ChevronRight size={14}/></button><button onClick={() => navigate('/treinos?view=legacy#body-progress-title')}><UserRound size={18}/><span>Dados e medidas</span><ChevronRight size={14}/></button></section></div>}
+      {tab === 'profile' && <div className="wm-page wm-stack"><article className="wm-card wm-profile"><div className="wm-avatar wm-avatar-large">{initial}</div><div><h2>{name}</h2><small>{auth.session?.user.email || 'Perfil deste dispositivo'}</small></div></article><AccountProfileEditor/><section className="wm-settings"><button onClick={() => navigate('/treinos?view=legacy')}><Dumbbell size={18}/><span>Gerenciar meus treinos</span><ChevronRight size={14}/></button><WorkoutNotifications plan={plan||undefined} userId={auth.session?.user.id} onSave={persist}/><button onClick={() => navigate('/treinos?view=legacy#body-progress-title')}><UserRound size={18}/><span>Dados e medidas</span><ChevronRight size={14}/></button></section></div>}
     </div>
   </section>;
 }

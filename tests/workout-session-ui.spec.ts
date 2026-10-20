@@ -225,9 +225,7 @@ test('mobile workout follows the set-card layout, keeps exercise images and cont
   await expect(page.locator('.workout-completed-set').first()).toContainText('RIR 2');
   await expect(page.locator('.workout-completed-set').first()).toContainText('Trabalho');
   await page.getByRole('button',{name:'Voltar ao exercício'}).click();
-  await page.getByRole('button',{name:'Avisos do treino'}).click();
-  await expect(page.getByRole('button',{name:'Ativar avisos de treino'})).toBeVisible();
-  await page.getByRole('button',{name:'Voltar ao exercício'}).click();
+  await expect(page.getByRole('button',{name:'Avisos do treino'})).toHaveCount(0);
   await page.getByRole('button',{name:'Abrir lista de exercícios'}).click();
   await expect(page.getByRole('heading',{name:'Lista de exercícios'})).toBeVisible();
   await expect(page.locator('.workout-player-exercise-row')).toHaveCount(plan.days[0].exercises.length);

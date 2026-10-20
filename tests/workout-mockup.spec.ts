@@ -21,13 +21,11 @@ test('workout overview uses Tuudo navigation and avoids sample-only metrics', as
   await nav.getByRole('button', { name: 'Perfil' }).click();
   await expect(page).toHaveURL(/tab=profile/);
   await expect(page.getByRole('button', { name: 'Gerenciar meus treinos' })).toBeVisible();
-  await page.getByRole('button', { name: 'Lembretes e notificações de treino' }).click();
-  await expect(page).toHaveURL(/view=legacy#workout-notifications/);
-  await expect(page.getByRole('region', { name: 'Avisos de descanso' })).toBeVisible();
-  await page.goto('/treinos?tab=profile');
-  await page.getByRole('button', { name: 'Dados e medidas' }).click();
-  await expect(page).toHaveURL(/view=legacy#body-progress-title/);
-  await expect(page.getByRole('heading', { name: 'Medidas e fotos' })).toBeVisible();
+  const reminders = page.getByRole('switch', { name: 'Lembretes e notificações de treino' });
+  await expect(reminders).toBeVisible();
+  await expect(reminders).toBeDisabled();
+  await expect(page).toHaveURL(/tab=profile/);
+  await expect(page.getByRole('region', { name: 'Avisos de descanso' })).toHaveCount(0);
 
   await page.goto('/treinos?tab=plan');
   await nav.getByRole('button', { name: 'Fichas' }).click();
@@ -50,6 +48,10 @@ test('workout overview uses Tuudo navigation and avoids sample-only metrics', as
   await exerciseEditor.getByRole('textbox', { name: 'Repetições ou tempo' }).fill('8–12');
   await page.getByRole('button', { name: 'Salvar ficha' }).click();
   await expect(page.getByRole('heading', { name: 'Minha ficha' })).toBeVisible();
+  await page.goto('/treinos?tab=profile');
+  await page.getByRole('button', { name: 'Dados e medidas' }).click();
+  await expect(page).toHaveURL(/view=legacy#body-progress-title/);
+  await expect(page.getByRole('heading', { name: 'Medidas e fotos' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
