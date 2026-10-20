@@ -56,6 +56,7 @@ test('workout overview uses Tuudo navigation and avoids sample-only metrics', as
   await expect(page.getByRole('heading', { name: 'Histórico de registros' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Voltar ao perfil' })).toBeVisible();
   await page.getByRole('button', { name: 'Adicionar registro' }).click();
+  expect(await page.getByLabel('Peso (kg)', { exact: true }).evaluate(element => getComputedStyle(element).fontSize)).toBe('16px');
   await page.getByLabel('Data da medição').fill('2026-10-19');
   await page.getByLabel('Peso (kg)', { exact: true }).fill('81.2');
   await page.getByRole('button', { name: 'Salvar registro' }).click();
@@ -65,10 +66,11 @@ test('workout overview uses Tuudo navigation and avoids sample-only metrics', as
   expect(await page.locator('.body-measurement-table-wrap').evaluate(element => element.clientWidth <= window.innerWidth)).toBe(true);
   page.once('dialog', dialog => dialog.accept());
   const mobileRecord=page.locator('.body-measure-swipe-row');
+  expect(await mobileRecord.evaluate(element => element.getBoundingClientRect().height)).toBeLessThan(100);
   await mobileRecord.locator('article').focus();
-  await expect(mobileRecord.getByRole('button',{name:'Editar'})).toBeVisible();
-  await expect(mobileRecord.getByRole('button',{name:'Excluir'})).toBeVisible();
-  await mobileRecord.getByRole('button', { name: 'Excluir' }).click();
+  await expect(mobileRecord.getByRole('button',{name:/Editar medidas/})).toBeVisible();
+  await expect(mobileRecord.getByRole('button',{name:/Excluir registro/})).toBeVisible();
+  await mobileRecord.getByRole('button', { name: /Excluir registro/ }).click();
   await expect(page.locator('.body-measurement-history')).toContainText('Os registros salvos aparecerão aqui.');
   await page.goto('/treinos?view=legacy');
   await expect(page.getByRole('heading', { name: 'Medidas e fotos' })).toHaveCount(0);
