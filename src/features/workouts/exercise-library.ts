@@ -38,5 +38,21 @@ export function secondaryExerciseRegions(name:string):WorkoutFocus[]{
 export function filterExercises(query: string, focus: string) {
   const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const term = normalize(query.trim());
-  return exerciseLibrary.filter(exercise => (!focus || exercise.focus === focus) && normalize(`${exercise.name} ${exercise.primary} ${exercise.secondary} ${exercise.equipment}`).includes(term));
+  return exerciseLibrary.filter(exercise => (!focus || exercise.focus === focus) && normalize(`${exercise.name} ${exercise.aliases?.join(' ')||''} ${exercise.primary} ${exercise.secondary} ${exercise.equipment}`).includes(term));
+}
+
+export function exerciseEquipmentGroup(value:string){
+  const normalized=value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  if(normalized.includes('barra'))return 'Barra';
+  if(normalized.includes('halter'))return 'Halteres';
+  if(normalized.includes('polia')||normalized.includes('cabo'))return 'Polia';
+  if(normalized.includes('maquina'))return 'Máquina';
+  if(normalized.includes('peso corporal'))return 'Peso corporal';
+  if(normalized.includes('smith'))return 'Smith';
+  return value;
+}
+
+export function findSimilarExercises(exercise:LibraryExercise){
+  return exerciseLibrary.filter(item=>item.id!==exercise.id&&item.category==='strength'&&(item.primary===exercise.primary||item.focus===exercise.focus))
+    .sort((a,b)=>Number(b.primary===exercise.primary)-Number(a.primary===exercise.primary)||Number(exerciseEquipmentGroup(b.equipment)===exerciseEquipmentGroup(exercise.equipment))-Number(exerciseEquipmentGroup(a.equipment)===exerciseEquipmentGroup(exercise.equipment))||a.name.localeCompare(b.name,'pt-BR'));
 }

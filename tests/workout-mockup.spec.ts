@@ -21,22 +21,56 @@ test('workout overview uses Tuudo navigation and avoids sample-only metrics', as
   await nav.getByRole('button', { name: 'Perfil' }).click();
   await expect(page).toHaveURL(/tab=profile/);
   await expect(page.getByRole('button', { name: 'Gerenciar meus treinos' })).toBeVisible();
+  await page.getByRole('button', { name: 'Lembretes e notificações de treino' }).click();
+  await expect(page).toHaveURL(/view=legacy#workout-notifications/);
+  await expect(page.getByRole('region', { name: 'Avisos de descanso' })).toBeVisible();
+  await page.goto('/treinos?tab=profile');
+  await page.getByRole('button', { name: 'Dados e medidas' }).click();
+  await expect(page).toHaveURL(/view=legacy#body-progress-title/);
+  await expect(page.getByRole('heading', { name: 'Medidas e fotos' })).toBeVisible();
 
+  await page.goto('/treinos?tab=plan');
   await nav.getByRole('button', { name: 'Fichas' }).click();
   await expect(page).toHaveURL(/tab=plan/);
   await expect(page.getByRole('heading', { name: 'Nenhuma ficha criada' })).toBeVisible();
   await page.getByRole('button', { name: 'Começar do zero' }).click();
-  await expect(page.getByRole('heading', { name: 'Comece com uma ficha em branco' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Defina sua programação' })).toBeVisible();
   await page.getByRole('button', { name: 'Seg', exact: true }).click();
-  await page.getByRole('button', { name: 'Criar ficha e adicionar exercícios' }).click();
-  await expect(page.getByRole('heading', { name: 'Editar ficha de Segunda' })).toBeVisible();
+  await page.getByRole('button', { name: 'Continuar para adicionar exercícios' }).click();
+  await expect(page.getByRole('heading', { name: 'Treino de Segunda' })).toBeVisible();
+  await page.getByText('Adicionar da biblioteca', { exact: true }).click();
+  const exerciseSearch=page.getByRole('searchbox',{name:'Buscar exercício'});
+  await exerciseSearch.fill('Leg Press com Postura Fechada');
+  const exerciseCard=page.locator('.exercise-picker-card').filter({has:page.locator('h4',{hasText:/^Leg Press com Postura Fechada$/i})}).first();
+  await expect(exerciseCard).toContainText('Quadríceps');
+  await exerciseCard.getByRole('button',{name:'Adicionar à ficha'}).click();
   await page.getByRole('button', { name: 'Adicionar personalizado' }).click();
-  const exerciseEditor = page.getByRole('region', { name: 'Exercício 1' });
-  await exerciseEditor.getByRole('textbox', { name: 'Exercício' }).fill('Agachamento livre');
+  const exerciseEditor = page.getByRole('region', { name: 'Exercício 2' });
+  await exerciseEditor.getByRole('textbox', { name: 'Nome do exercício' }).fill('Agachamento livre');
   await exerciseEditor.getByRole('textbox', { name: 'Repetições ou tempo' }).fill('8–12');
   await page.getByRole('button', { name: 'Salvar ficha' }).click();
   await expect(page.getByRole('heading', { name: 'Minha ficha' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test('AI workout setup separates preferences into five clear mobile steps', async ({ page }) => {
+  await page.addInitScript(() => sessionStorage.setItem('tuudo.demo', 'true'));
+  await page.goto('/treinos?view=legacy');
+  await expect(page.getByRole('heading', { name: 'Como quer montar sua ficha?' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Gerar sugestão com IA' })).toBeVisible();
+  await page.getByRole('button', { name: 'Gerar sugestão com IA' }).click();
+
+  const steps = page.getByRole('navigation', { name: 'Etapas da sugestão' });
+  await expect(steps).toContainText('Objetivo');
+  await expect(steps).toContainText('Dias');
+  await expect(steps).toContainText('Regiões');
+  await expect(steps).toContainText('Equipamentos');
+  await expect(steps).toContainText('Revisão');
+  for (const heading of ['Seu objetivo', 'Sua rotina semanal', 'Regiões do corpo', 'Equipamentos e tempo', 'Revisão e privacidade']) {
+    await expect(page.getByRole('heading', { name: heading })).toBeVisible();
+    if (heading !== 'Revisão e privacidade') await page.getByRole('button', { name: 'Continuar' }).click();
+  }
+  await expect(page.getByRole('button', { name: 'Gerar ficha com IA' })).toBeDisabled();
 });
 
 test('history reveals delete on swipe and removes the selected completed workout', async ({ page }) => {

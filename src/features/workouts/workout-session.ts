@@ -8,7 +8,7 @@ export function validateWorkoutSessions(value: unknown): asserts value is Workou
   if (!Array.isArray(value) || value.length > 5000) throw new Error('Histórico de treinos inválido.');
   const ids = new Set<string>();
   for (const session of value as WorkoutSession[]) {
-    if (!session || typeof session.id !== 'string' || !session.id || ids.has(session.id) || !Number.isInteger(session.weekday) || session.weekday < 0 || session.weekday > 6 || typeof session.title !== 'string' || session.title.length > 100 || !Number.isFinite(Date.parse(session.startedAt)) || (session.finishedAt !== undefined && (!Number.isFinite(Date.parse(session.finishedAt)) || Date.parse(session.finishedAt)<Date.parse(session.startedAt))) || (session.restUntil !== undefined && (!Number.isFinite(session.restUntil) || session.restUntil < 0)) || !Array.isArray(session.exercises) || !session.exercises.length || session.exercises.length > 12 || !Array.isArray(session.sets)) throw new Error('Histórico de treinos inválido.');
+    if (!session || typeof session.id !== 'string' || !session.id || ids.has(session.id) || !Number.isInteger(session.weekday) || session.weekday < 0 || session.weekday > 6 || typeof session.title !== 'string' || session.title.length > 100 || !Number.isFinite(Date.parse(session.startedAt)) || (session.finishedAt !== undefined && (!Number.isFinite(Date.parse(session.finishedAt)) || Date.parse(session.finishedAt)<Date.parse(session.startedAt))) || (session.restUntil !== undefined && (!Number.isFinite(session.restUntil) || session.restUntil < 0)) || !Array.isArray(session.exercises) || !session.exercises.length || session.exercises.length > 24 || !Array.isArray(session.sets)) throw new Error('Histórico de treinos inválido.');
     for(const score of [session.fatigue,session.soreness])if(score!==undefined&&(!Number.isInteger(score)||score<0||score>10))throw new Error('Avaliação do treino inválida.');
     if(session.pausedRestSeconds!==undefined&&(!Number.isInteger(session.pausedRestSeconds)||session.pausedRestSeconds<0||session.pausedRestSeconds>86400))throw new Error('Descanso pausado inválido.');
     ids.add(session.id);
@@ -39,6 +39,25 @@ export function saveWorkoutSession(plan:TrainingPlan, session:WorkoutSession):Tr
   validateWorkoutSessions([session]);
   if (!plan.sessions?.some(item=>item.id===session.id)) throw new Error('Treino não encontrado.');
   return {...plan,sessions:plan.sessions.map(item=>item.id===session.id?session:item)};
+}
+
+export function replaceWorkoutExercise(session:WorkoutSession,exerciseIndex:number,replacement:PlannedWorkoutDay['exercises'][number]){
+  const current=session.exercises[exerciseIndex];
+  if(!current||!replacement.name.trim()||current.name===replacement.name)throw new Error('Escolha outro exercício para fazer a troca.');
+  const completed=session.sets.filter(set=>set.exerciseIndex===exerciseIndex);
+  const nextExercise:PlannedWorkoutDay['exercises'][number]={name:replacement.name,focus:replacement.focus,sets:current.sets,reps:current.reps,restSeconds:current.restSeconds};
+  let exercises=[...session.exercises],sets=[...session.sets],selectedIndex=exerciseIndex;
+  if(completed.length){
+    if(session.exercises.length>=24)throw new Error('Este treino chegou ao limite de exercícios para preservar as séries já feitas.');
+    const previousSetCount=Math.max(...completed.map(set=>set.setIndex+1));
+    const remainingSets=Math.max(1,current.sets-completed.length);
+    exercises.splice(exerciseIndex,1,{...current,sets:previousSetCount},{...nextExercise,sets:remainingSets});
+    sets=sets.map(set=>set.exerciseIndex>exerciseIndex?{...set,exerciseIndex:set.exerciseIndex+1}:set);
+    selectedIndex=exerciseIndex+1;
+  }else{
+    exercises[exerciseIndex]=nextExercise;
+  }
+  return {session:{...session,exercises,sets,restUntil:undefined,pausedRestSeconds:undefined},selectedIndex};
 }
 
 export const remainingRest = (until:number|undefined, now:number) => Math.max(0,Math.ceil(((until||0)-now)/1000));

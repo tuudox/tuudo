@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { createTrainingPlan, validateTrainingPlan } from '../src/features/workouts/workout-plan';
-import { startWorkout, saveWorkoutSession, remainingRest, validateWorkoutSessions, previousWorkoutSet, recordWorkoutSet } from '../src/features/workouts/workout-session';
+import { startWorkout, saveWorkoutSession, remainingRest, validateWorkoutSessions, previousWorkoutSet, recordWorkoutSet, replaceWorkoutExercise } from '../src/features/workouts/workout-session';
 
 const makePlan=()=>createTrainingPlan({goal:'hypertrophy',frequency:3,weekdays:[1,3,5],setup:'full_gym',focus:[],experience:'beginner'});
 
@@ -29,6 +29,22 @@ test('records RIR on a set and preserves it in the session history',()=>{
   const saved=recordWorkoutSet(session,{exerciseIndex:0,setIndex:0,value:10,unit:'reps',loadKg:20,kind:'work',rir:2},Date.parse('2026-10-19T12:00:00Z'));
   expect(saved.sets[0].rir).toBe(2);
   expect(()=>validateWorkoutSessions([saved])).not.toThrow();
+});
+
+test('swapping a partially completed exercise preserves its sets and shifts later set references',()=>{
+  const session=startWorkout(makePlan(),1).sessions![0];
+  const target=session.exercises[0], later=session.exercises[1];
+  session.sets=[
+    {exerciseIndex:0,setIndex:0,value:10,unit:'reps',loadKg:20,completedAt:session.startedAt},
+    {exerciseIndex:1,setIndex:0,value:12,unit:'reps',loadKg:15,completedAt:session.startedAt},
+  ];
+  const result=replaceWorkoutExercise(session,0,{name:'Alternativa semelhante',focus:target.focus,sets:target.sets,reps:target.reps,restSeconds:target.restSeconds});
+  expect(result.selectedIndex).toBe(1);
+  expect(result.session.exercises[0]).toMatchObject({name:target.name,sets:1});
+  expect(result.session.exercises[1]).toMatchObject({name:'Alternativa semelhante',sets:target.sets-1});
+  expect(result.session.exercises[2].name).toBe(later.name);
+  expect(result.session.sets.map(set=>set.exerciseIndex)).toEqual([0,2]);
+  expect(()=>validateWorkoutSessions([result.session])).not.toThrow();
 });
 
 test('rejects duplicated, invalid or unlinked sets',()=>{

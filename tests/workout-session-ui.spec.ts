@@ -133,6 +133,30 @@ test('main goals page links to measurable training goals',async({page})=>{
   expect((await page.getByRole('heading',{name:'Metas mensuráveis'}).boundingBox())!.y).toBeLessThan(844);
 });
 
+test('replacing a partially completed exercise keeps completed sets with the original movement',async({page})=>{
+  const plan=createTrainingPlan({goal:'hypertrophy',frequency:3,weekdays:[1,3,5],setup:'full_gym',focus:[],experience:'beginner'});
+  await page.addInitScript(value=>{sessionStorage.setItem('tuudo.demo','true');localStorage.setItem('tuudo.demo.training-plan.v1',JSON.stringify(value));},plan);
+  await page.goto('/treinos?view=legacy');
+  await page.getByRole('button',{name:'Iniciar treino de Segunda',exact:true}).click();
+  const originalName=plan.days[0].exercises[0].name;
+  const firstCard=page.locator('.workout-player-exercise-card').first();
+  const firstSet=firstCard.locator('.workout-set-form').first();
+  await firstSet.getByLabel(/Quantidade.*série 1/).fill('10');
+  await firstSet.getByLabel(/Carga.*série 1/).fill('20');
+  await firstCard.getByRole('button',{name:'Concluir série 1'}).click();
+  await page.getByRole('button',{name:'Iniciar série 2'}).click();
+  await firstCard.getByRole('button',{name:`Trocar exercício ${originalName}`}).click();
+  const dialog=page.getByRole('dialog',{name:'Trocar exercício'});
+  await expect(dialog.getByText(new RegExp(originalName))).toBeVisible();
+  const alternative=dialog.locator('.exercise-picker-card').first();
+  const alternativeName=(await alternative.locator('h4').innerText()).trim();
+  await alternative.getByRole('button',{name:'Trocar por este'}).click();
+  await expect(page.locator('.workout-player-card-head h4').nth(0)).toHaveText(originalName);
+  await expect(page.locator('.workout-player-card-head h4').nth(1)).toHaveText(alternativeName);
+  await expect(page.locator('.workout-player-exercise-card').first().getByRole('button',{name:/Séries salvas \(1\//})).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+});
+
 test('mobile workout follows the set-card layout, keeps exercise images and controls',async({page})=>{
   const plan=createTrainingPlan({goal:'strength',frequency:2,weekdays:[1,4],setup:'full_gym',focus:[],experience:'beginner'});
   plan.days[0].exercises[0].name='Supino com halteres';

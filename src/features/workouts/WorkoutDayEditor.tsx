@@ -27,13 +27,13 @@ export function WorkoutDayEditor({ plan, weekday, onCancel, onSave }: { plan: Tr
     finally { setSaving(false); }
   }
   return <section className="panel workout-day-editor" aria-labelledby="day-editor-title">
-    <h3 id="day-editor-title">Editar ficha de {weekdayLabel(weekday)}</h3>
-    <p>Adicione exercícios da biblioteca ou personalize os movimentos. As alterações são aplicadas ao salvar.</p>
+    <header className="workout-editor-heading"><div><span className="eyebrow">EDIÇÃO DA FICHA</span><h3 id="day-editor-title">Treino de {weekdayLabel(weekday)}</h3><p>Organize os exercícios e ajuste séries, repetições e descanso. Suas mudanças entram na ficha ao salvar.</p></div><span className="workout-editor-count">{day.exercises.length}/12 exercícios</span></header>
     <form onSubmit={submit}>
       <fieldset disabled={saving}>
         <label>Nome da ficha<input required maxLength={100} value={day.title} onChange={event => setDay(current => ({ ...current, title: event.target.value }))}/></label>
         {day.exercises.map((exercise, index) => <section className="workout-editor-exercise" key={index} aria-label={`Exercício ${index + 1}`}>
-          <label>Exercício {index + 1}<input required maxLength={100} value={exercise.name} onChange={event => change(index, { name: event.target.value })}/></label>
+          <div className="workout-editor-exercise-heading"><span>{String(index + 1).padStart(2, '0')}</span><strong>{exercise.name.trim() || `Novo exercício ${index + 1}`}</strong></div>
+          <label>Nome do exercício<input required maxLength={100} value={exercise.name} onChange={event => change(index, { name: event.target.value })}/></label>
           <details><summary>Substituir exercício</summary><ExercisePicker disabled={saving} onChoose={replacement=>change(index,{name:replacement.name,focus:replacement.focus,loadKg:undefined})}/></details><PlannedExerciseDetails name={exercise.name}/>
           <div className="workout-editor-fields">
             <label>Região<select value={exercise.focus} onChange={event => change(index, { focus: event.target.value as typeof exercise.focus })}>{workoutFocusAreas.map(area => <option key={area.value} value={area.value}>{area.label}</option>)}</select></label>

@@ -30,14 +30,14 @@ export function WorkoutBlankPlanWizard({ existingPlan, onCancel, onCreate }: { e
     finally { setSaving(false); }
   }
   return <section className="panel workout-wizard workout-blank-wizard" aria-labelledby="blank-workout-title">
-    <div className="workout-wizard-heading"><div><span className="eyebrow">MONTAGEM MANUAL</span><h3 id="blank-workout-title">Comece com uma ficha em branco</h3><p>Escolha os dias. Depois, inclua os exercícios, séries, repetições, cargas e intervalos do seu jeito.</p></div><button className="capture" type="button" onClick={onCancel}>Cancelar</button></div>
+    <div className="workout-wizard-heading"><div><span className="eyebrow">FICHA MANUAL · ETAPA 1 DE 2</span><h3 id="blank-workout-title">Defina sua programação</h3><p>Primeiro, dê um nome à ficha e escolha os dias. Na próxima etapa, você adiciona os exercícios.</p></div><button className="capture" type="button" onClick={onCancel}>Cancelar</button></div>
+    <div className="workout-step-nav workout-step-nav-manual" aria-label="Etapas da ficha manual"><span className="active" aria-current="step"><i>1</i>Programação</span><span><i>2</i>Exercícios</span></div>
     <form onSubmit={event => void submit(event)}>
-      <label className="workout-blank-title">Nome da programação<input value={title} maxLength={100} onChange={event => setTitle(event.target.value)} placeholder="Ex.: Minha ficha A/B" required/></label>
-      <fieldset className="workout-fieldset"><legend>Em quais dias você vai treinar?</legend><div className="workout-weekdays">{week.map(day => <button type="button" key={day} aria-pressed={selected.includes(day)} className={selected.includes(day) ? 'selected' : ''} onClick={() => toggle(day)}>{days[day].slice(0, 3)}</button>)}</div><small>{selected.length} {selected.length === 1 ? 'dia selecionado' : 'dias selecionados'}.</small></fieldset>
-      <p className="workout-blank-note"><Check size={17}/> Sua ficha começa vazia. Você poderá adicionar até 12 exercícios por dia e editar tudo antes de iniciar.</p>
-      {existingPlan && <p className="workout-blank-note">A programação semanal atual será substituída quando você confirmar; o histórico de treinos, metas, cardio e medidas fica preservado.</p>}
+      <label className="workout-blank-title">Nome da ficha<input value={title} maxLength={100} onChange={event => setTitle(event.target.value)} placeholder="Ex.: Minha ficha A/B" required/></label>
+      <fieldset className="workout-fieldset"><legend>Quais dias serão de treino?</legend><p>Toque em todos os dias em que costuma treinar.</p><div className="workout-weekdays">{week.map(day => <button type="button" key={day} aria-pressed={selected.includes(day)} className={selected.includes(day) ? 'selected' : ''} onClick={() => toggle(day)}>{days[day].slice(0, 3)}</button>)}</div><small>{selected.length} {selected.length === 1 ? 'dia selecionado' : 'dias selecionados'}.</small></fieldset>
+      <p className="workout-blank-note"><Check size={17}/> A ficha começa sem exercícios. Você os adicionará na próxima tela, com séries, repetições, carga e descanso.</p>
       {error && <p className="workout-error" role="alert">{error}</p>}
-      <div className="workout-wizard-actions"><button type="button" className="capture" disabled={saving} onClick={onCancel}><ArrowLeft size={17}/>Voltar</button><button type="submit" className="primary" disabled={saving || selected.length === 0}>{saving ? 'Criando ficha…' : <>Criar ficha e adicionar exercícios <ArrowRight size={17}/></>}</button></div>
+      <div className="workout-wizard-actions"><button type="button" className="capture" disabled={saving} onClick={onCancel}><ArrowLeft size={17}/>Voltar</button><button type="submit" className="primary" disabled={saving || selected.length === 0}>{saving ? 'Preparando ficha…' : <>Continuar para adicionar exercícios <ArrowRight size={17}/></>}</button></div>
     </form>
   </section>;
 }
