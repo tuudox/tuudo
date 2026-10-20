@@ -2,8 +2,8 @@ import {useState,type FormEvent} from 'react';
 import type {WorkoutSession} from './workout-session';
 import {validateWorkoutSessions} from './workout-session';
 
-export function WorkoutHistoryEditor({session,onSave}:{session:WorkoutSession;onSave:(session:WorkoutSession)=>Promise<void>}){
-  const [editing,setEditing]=useState(false),[saving,setSaving]=useState(false),[error,setError]=useState('');
+export function WorkoutHistoryEditor({session,onSave,editingInitially=false}:{session:WorkoutSession;onSave:(session:WorkoutSession)=>Promise<void>;editingInitially?:boolean}){
+  const [editing,setEditing]=useState(editingInitially),[saving,setSaving]=useState(false),[error,setError]=useState('');
   async function submit(event:FormEvent<HTMLFormElement>){event.preventDefault();const data=new FormData(event.currentTarget);setSaving(true);setError('');try{
     const next={...session,sets:session.sets.map((set,index)=>({...set,value:Number(data.get(`value-${index}`)),loadKg:Number(data.get(`load-${index}`)),unit:String(data.get(`unit-${index}`)) as typeof set.unit,kind:String(data.get(`kind-${index}`)) as 'work'|'warmup',effort:data.get(`effort-${index}`)?Number(data.get(`effort-${index}`)):undefined,rir:data.get(`rir-${index}`)?Number(data.get(`rir-${index}`)):undefined}))};
     validateWorkoutSessions([next]);await onSave(next);setEditing(false);

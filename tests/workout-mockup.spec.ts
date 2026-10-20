@@ -109,7 +109,7 @@ test('AI workout setup separates preferences into five clear mobile steps', asyn
 test('history reveals delete on swipe and removes the selected completed workout', async ({ page }) => {
   const plan = createTrainingPlan({ goal: 'hypertrophy', frequency: 3, weekdays: [1, 3, 5], setup: 'full_gym', focus: [], experience: 'beginner' });
   const startedAt = '2026-10-18T10:00:00.000Z';
-  plan.sessions = [{ id: 'history-delete-test', weekday: 0, title: 'Treino de teste', exercises: plan.days[0].exercises, startedAt, finishedAt: '2026-10-18T11:00:00.000Z', sets: [] }];
+  plan.sessions = [{ id: 'history-delete-test', weekday: 0, title: 'Treino de teste', exercises: plan.days[0].exercises, startedAt, finishedAt: '2026-10-18T11:00:00.000Z', sets: [{ exerciseIndex: 0, setIndex: 0, value: 10, unit: 'reps', loadKg: 20, completedAt: '2026-10-18T10:30:00.000Z' }] }];
   await page.addInitScript(value => {
     sessionStorage.setItem('tuudo.demo', 'true');
     localStorage.setItem('tuudo.demo.training-plan.v1', JSON.stringify(value));
@@ -118,8 +118,15 @@ test('history reveals delete on swipe and removes the selected completed workout
   const row = page.locator('.wm-history-row');
   await expect(row).toContainText('Treino de teste');
   await row.getByRole('article').focus();
+  const editButton = page.getByRole('button', { name: 'Editar treino Treino de teste' });
   const deleteButton = page.getByRole('button', { name: 'Excluir treino Treino de teste' });
+  await expect(editButton).toBeVisible();
   await expect(deleteButton).toBeVisible();
+  await expect(editButton.locator('svg')).toBeVisible();
+  await expect(deleteButton.locator('svg')).toBeVisible();
+  await editButton.click();
+  await expect(page.getByRole('group', { name: 'Corrigir séries registradas' })).toBeVisible();
+  await page.getByRole('button', { name: 'Cancelar correções' }).click();
   page.once('dialog', dialog => dialog.accept());
   await deleteButton.click();
   await expect(row).toHaveCount(0);

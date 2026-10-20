@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Activity, ArrowLeft, ArrowRight, CalendarDays, ChevronRight, Clock3, Dumbbell, Images, Ruler, UserRound } from 'lucide-react';
+import { Activity, ArrowLeft, ArrowRight, CalendarDays, ChevronRight, Clock3, Dumbbell, Images, Pencil, Ruler, Trash2, UserRound } from 'lucide-react';
 import { useAuth } from '../auth/auth-state';
 import { AccountProfileEditor } from '../auth/AccountProfileEditor';
 import { useTrainingPlan } from './use-training-plan';
@@ -14,6 +14,7 @@ import { WorkoutNotifications } from './WorkoutNotifications';
 import { BodyProgressPanel } from './BodyProgressPanel';
 import { BodyPhotosPage } from './BodyPhotosPage';
 import { startWorkout } from './workout-session';
+import { WorkoutHistoryEditor } from './WorkoutHistoryEditor';
 import type { WorkoutSession } from './workout-session';
 import './workouts.css';
 import './workout-mockup.css';
@@ -38,6 +39,7 @@ export function WorkoutMockup() {
   const [launchError, setLaunchError] = useState('');
   const [revealedHistoryId, setRevealedHistoryId] = useState<string | null>(null);
   const [historyTouchStart, setHistoryTouchStart] = useState<{ id: string; x: number } | null>(null);
+  const [editingHistoryId, setEditingHistoryId] = useState<string | null>(null);
   const sessions = plan?.sessions || emptySessions;
   const [now] = useState(() => Date.now());
   const [today] = useState(() => new Date().getDay());
@@ -74,7 +76,8 @@ export function WorkoutMockup() {
   }
   function historyRow(session: WorkoutSession) {
     const revealed = revealedHistoryId === session.id;
-    return <div key={session.id} className={`wm-history-row ${revealed ? 'revealed' : ''}`}
+    return <div key={session.id} className="wm-history-item">
+      <div className={`wm-history-row ${revealed ? 'revealed' : ''}`}
       onTouchStart={event => setHistoryTouchStart({ id: session.id, x: event.touches[0]?.clientX ?? 0 })}
       onTouchEnd={event => {
         if (historyTouchStart?.id !== session.id) return;
@@ -84,10 +87,15 @@ export function WorkoutMockup() {
         setHistoryTouchStart(null);
       }}
       onKeyDown={event => { if (event.key === 'Escape') setRevealedHistoryId(null); }}>
-      <button className="wm-history-delete" aria-label={`Excluir treino ${session.title}`} tabIndex={revealed ? 0 : -1} onClick={() => void deleteHistorySession(session)}>Excluir</button>
-      <article tabIndex={0} onFocus={() => setRevealedHistoryId(session.id)} aria-label={`${session.title}, ${new Date(session.startedAt).toLocaleDateString('pt-BR')}. Arraste para a esquerda para excluir.`}>
+      <div className="wm-history-actions" aria-label={`Ações de ${session.title}`}>
+        <button type="button" aria-label={`Editar treino ${session.title}`} title="Editar treino" tabIndex={revealed ? 0 : -1} onClick={() => setEditingHistoryId(session.id)}><Pencil size={17}/></button>
+        <button type="button" aria-label={`Excluir treino ${session.title}`} title="Excluir treino" tabIndex={revealed ? 0 : -1} onClick={() => void deleteHistorySession(session)}><Trash2 size={17}/></button>
+      </div>
+      <article tabIndex={0} onFocus={() => setRevealedHistoryId(session.id)} aria-label={`${session.title}, ${new Date(session.startedAt).toLocaleDateString('pt-BR')}. Arraste para a esquerda para editar ou excluir.`}>
         <CalendarDays size={17}/><div><b>{session.title}</b><small>{new Date(session.startedAt).toLocaleDateString('pt-BR')} · {session.sets.length} séries</small></div><span>{session.finishedAt ? 'Concluído' : 'Em andamento'}</span>
       </article>
+      </div>
+      {editingHistoryId === session.id && <div className="wm-history-edit-panel"><WorkoutHistoryEditor key={session.id} session={session} editingInitially onSave={async updated => { if (!plan) return; await persist({ ...plan, sessions: sessions.map(item => item.id === updated.id ? updated : item) }); setEditingHistoryId(null); setRevealedHistoryId(null); }}/></div>}
     </div>;
   }
 
