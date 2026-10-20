@@ -12,10 +12,16 @@ test('workout overview uses Tuudo navigation and avoids sample-only metrics', as
 
   const nav = page.getByRole('navigation', { name: 'Navegação interna de treinos' });
   await nav.getByRole('button', { name: 'Evolução' }).click();
+  await expect(page).toHaveURL(/tab=progress/);
   await expect(page.getByRole('heading', { name: 'Evolução', exact: true })).toBeVisible();
   await expect(page.getByText('Seu histórico será formado pelos treinos concluídos.')).toBeVisible();
 
+  await nav.getByRole('button', { name: 'Perfil' }).click();
+  await expect(page).toHaveURL(/tab=profile/);
+  await expect(page.getByRole('button', { name: 'Gerenciar meus treinos' })).toBeVisible();
+
   await nav.getByRole('button', { name: 'Fichas' }).click();
+  await expect(page).toHaveURL(/tab=plan/);
   await expect(page.getByRole('heading', { name: 'Nenhuma ficha criada' })).toBeVisible();
   await page.getByRole('button', { name: 'Criar planejamento' }).click();
   await expect(page.getByRole('heading', { name: 'Encontre seu ritmo.' })).toBeVisible();

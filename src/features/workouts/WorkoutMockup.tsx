@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import type { User } from '@supabase/supabase-js';
 import { Activity, ArrowRight, Bell, CalendarDays, ChevronRight, Clock3, Dumbbell, UserRound } from 'lucide-react';
 import { useAuth } from '../auth/auth-state';
@@ -7,12 +7,16 @@ import { useTrainingPlan } from './use-training-plan';
 import { focusLabel, workoutGoals } from './workout-plan';
 import { findLibraryExercise } from './exercise-library';
 import { PlannedExerciseDetails } from './ExerciseLibrary';
+import { WorkoutAnalysis } from './WorkoutAnalysis';
+import { WorkoutBodyPanel } from './WorkoutBodyPanel';
 import { startWorkout } from './workout-session';
 import type { WorkoutSession } from './workout-session';
+import './workouts.css';
 import './workout-mockup.css';
 
 type Tab = 'home' | 'plan' | 'progress' | 'profile';
 const labels: Record<Tab, string> = { home: 'Visão geral', plan: 'Fichas', progress: 'Evolução', profile: 'Perfil' };
+function readTab(value:string|null):Tab{return value==='plan'||value==='progress'||value==='profile'?value:'home';}
 const emptySessions: WorkoutSession[] = [];
 const weekMs = 7 * 24 * 60 * 60 * 1000;
 const formatDuration = (seconds: number) => `${Math.floor(seconds / 60)} min`;
@@ -29,9 +33,10 @@ function completedDuration(session: WorkoutSession) {
 
 export function WorkoutMockup() {
   const navigate = useNavigate();
+  const [searchParams,setSearchParams] = useSearchParams();
   const auth = useAuth();
   const { plan, loading, error, persist } = useTrainingPlan(auth.session?.user.id);
-  const [tab, setTab] = useState<Tab>('home');
+  const tab=readTab(searchParams.get('tab'));
   const [launchError, setLaunchError] = useState('');
   const sessions = plan?.sessions || emptySessions;
   const [now] = useState(() => Date.now());
@@ -46,6 +51,9 @@ export function WorkoutMockup() {
   const name = displayName(auth.session?.user || null);
   const initial = name.slice(0, 1).toLocaleUpperCase('pt-BR');
   const goalLabel = plan && workoutGoals.find(item => item.value === plan.profile.goal)?.label;
+  function selectTab(next:Tab){
+    setSearchParams(current=>{const params=new URLSearchParams(current);params.delete('view');if(next==='home')params.delete('tab');else params.set('tab',next);return params;},{replace:true});
+  }
   const openTraining = async (weekday = today) => {
     if (activeSession) { navigate('/treinos?view=legacy'); return; }
     if (!plan?.days.some(day => day.weekday === weekday)) { navigate('/treinos?view=legacy'); return; }
@@ -56,21 +64,21 @@ export function WorkoutMockup() {
 
   if (loading) return <section className="panel workout-loading" role="status">Carregando seus dados de treino…</section>;
   return <section className="workout-mockup" aria-label="Área de treinos TUUDO">
-    <header className="wm-module-head"><div><span className="eyebrow">MOVIMENTO</span><h1>Treinos</h1></div><button className="wm-account-button" aria-label="Abrir perfil" onClick={() => setTab('profile')}><UserRound size={19}/></button></header>
-    <nav className="wm-nav" aria-label="Navegação interna de treinos">{(Object.keys(labels) as Tab[]).map(key => <button key={key} aria-current={tab === key ? 'page' : undefined} className={tab === key ? 'active' : ''} onClick={() => setTab(key)}>{labels[key]}</button>)}</nav>
+    <header className="wm-module-head"><div><span className="eyebrow">MOVIMENTO</span><h1>Treinos</h1></div><button className="wm-account-button" aria-label="Abrir perfil" onClick={() => selectTab('profile')}><UserRound size={19}/></button></header>
+    <nav className="wm-nav" aria-label="Navegação interna de treinos">{(Object.keys(labels) as Tab[]).map(key => <button key={key} aria-current={tab === key ? 'page' : undefined} className={tab === key ? 'active' : ''} onClick={() => selectTab(key)}>{labels[key]}</button>)}</nav>
     <div className="wm-scroll" key={tab}>
       {(error || launchError) && <p className="wm-message" role="status">{launchError || error}</p>}
       {tab === 'home' && <div className="wm-page wm-stack">
         <header className="wm-user"><div className="wm-avatar">{initial}</div><div><small>Olá,</small><strong>{name}</strong></div><span className="wm-user-tag">{goalLabel || 'Seu espaço de treinos'}</span></header>
         {activeSession ? <button className="wm-today" onClick={() => void openTraining()}><div className="wm-today-main"><span className="wm-bolt"><Activity size={22}/></span><div><small>Treino em andamento</small><strong>{activeSession.title}</strong></div><ChevronRight size={18}/></div><span className="wm-primary-label">Retomar treino <ArrowRight size={16}/></span></button> : todayPlan ? <button className="wm-today" onClick={() => void openTraining(todayPlan.weekday)}><div className="wm-today-main"><span className="wm-bolt"><Dumbbell size={22}/></span><div><small>Treino de hoje</small><strong>{todayPlan.title}</strong></div><ChevronRight size={18}/></div><div className="wm-today-meta"><span>{todayPlan.exercises.length} exercícios</span><span>{todayPlan.focus.map(focusLabel).join(' · ')}</span></div><span className="wm-primary-label">Ver ficha e iniciar <ArrowRight size={16}/></span></button> : <section className="wm-empty"><span className="wm-bolt"><Dumbbell size={22}/></span><h2>Seu próximo treino começa com um plano.</h2><p>Crie suas fichas para ver a programação do dia e acompanhar o que registrou.</p><button className="wm-primary-label" onClick={() => navigate('/treinos?view=legacy')}>Montar meu planejamento <ArrowRight size={16}/></button></section>}
-        <section><div className="wm-section-heading"><h2>Últimos 7 dias</h2><button onClick={() => setTab('progress')}>Ver evolução</button></div><div className="wm-quick-stats"><article><span className="wm-icon wm-cyan"><Dumbbell size={20}/></span><div><small>Treinos concluídos</small><b>{completeRecent.length}</b></div></article><article><span className="wm-icon wm-accent"><Clock3 size={20}/></span><div><small>Tempo registrado</small><b>{loggedMinutes ? formatDuration(loggedMinutes) : 'Sem registros'}</b></div></article></div></section>
+        <section><div className="wm-section-heading"><h2>Últimos 7 dias</h2><button onClick={() => selectTab('progress')}>Ver evolução</button></div><div className="wm-quick-stats"><article><span className="wm-icon wm-cyan"><Dumbbell size={20}/></span><div><small>Treinos concluídos</small><b>{completeRecent.length}</b></div></article><article><span className="wm-icon wm-accent"><Clock3 size={20}/></span><div><small>Tempo registrado</small><b>{loggedMinutes ? formatDuration(loggedMinutes) : 'Sem registros'}</b></div></article></div></section>
         <section><h2 className="wm-section-title">Regiões trabalhadas</h2>{trainedGroups.length ? <div className="wm-recovery"><div><b>Com base nos seus treinos registrados</b><small>{trainedGroups.map(focusLabel).join(' · ')}</small></div></div> : <p className="wm-muted-card">As regiões aparecem aqui depois que você registra séries nos treinos.</p>}</section>
-        {recentSessions.length > 0 && <section><div className="wm-section-heading"><h2>Atividade recente</h2><button onClick={() => setTab('progress')}>Histórico</button></div><div className="wm-recent-list">{recentSessions.slice().sort((a,b) => Date.parse(b.startedAt) - Date.parse(a.startedAt)).slice(0,3).map(session => <article key={session.id}><CalendarDays size={17}/><div><b>{session.title}</b><small>{new Date(session.startedAt).toLocaleDateString('pt-BR')} · {session.sets.length} séries registradas</small></div><span>{session.finishedAt ? 'Concluído' : 'Em andamento'}</span></article>)}</div></section>}
+        {recentSessions.length > 0 && <section><div className="wm-section-heading"><h2>Atividade recente</h2><button onClick={() => selectTab('progress')}>Histórico</button></div><div className="wm-recent-list">{recentSessions.slice().sort((a,b) => Date.parse(b.startedAt) - Date.parse(a.startedAt)).slice(0,3).map(session => <article key={session.id}><CalendarDays size={17}/><div><b>{session.title}</b><small>{new Date(session.startedAt).toLocaleDateString('pt-BR')} · {session.sets.length} séries registradas</small></div><span>{session.finishedAt ? 'Concluído' : 'Em andamento'}</span></article>)}</div></section>}
       </div>}
 
       {tab === 'plan' && <div className="wm-page wm-stack"><div className="wm-progress-title"><div><span className="eyebrow">PLANEJAMENTO</span><h2>Suas fichas</h2></div><button className="wm-text-action" onClick={() => navigate('/treinos?view=legacy')}>Gerenciar</button></div>{plan?.days.length ? plan.days.map((day, index) => <article className="wm-card wm-day-card" key={day.weekday}><div className="wm-day-heading"><span>Treino {String.fromCharCode(65 + index)}</span><b>{['dom.','seg.','ter.','qua.','qui.','sex.','sáb.'][day.weekday]}</b></div><h2>{day.title}</h2><p>{day.focus.map(focusLabel).join(' · ')}</p><div className="wm-exercise-list">{day.exercises.map((exercise, exerciseIndex) => { const libraryItem = findLibraryExercise(exercise.name); return <div key={`${exercise.name}-${exerciseIndex}`}>{libraryItem?.hasImages !== false && libraryItem ? <img className="wm-exercise-thumb" src={`/exercises/${libraryItem.id}/0.jpg`} alt={`Demonstração de ${exercise.name}`} loading="lazy"/> : <span className="wm-number">{exerciseIndex + 1}</span>}<div><b>{exercise.name}</b><small>{focusLabel(exercise.focus)} · {exercise.sets} séries × {exercise.reps} reps · descanso {exercise.restSeconds}s</small><PlannedExerciseDetails name={exercise.name}/></div></div>})}</div><button className="wm-primary-label" onClick={() => void openTraining(day.weekday)}>{activeSession ? 'Retomar treino em andamento' : 'Iniciar esta ficha'} <ArrowRight size={16}/></button></article>) : <section className="wm-empty"><h2>Nenhuma ficha criada</h2><p>Monte um planejamento e suas fichas aparecerão aqui.</p><button className="wm-primary-label" onClick={() => navigate('/treinos?view=legacy')}>Criar planejamento <ArrowRight size={16}/></button></section>}</div>}
 
-      {tab === 'progress' && <div className="wm-page wm-stack"><div className="wm-progress-title"><div><span className="eyebrow">SEU HISTÓRICO REAL</span><h2>Evolução</h2></div><span>Últimos 7 dias</span></div><div className="wm-quick-stats"><article><span className="wm-icon wm-cyan"><Dumbbell size={20}/></span><div><small>Treinos concluídos</small><b>{completeRecent.length}</b></div></article><article><span className="wm-icon wm-accent"><Clock3 size={20}/></span><div><small>Tempo registrado</small><b>{loggedMinutes ? formatDuration(loggedMinutes) : 'Sem registros'}</b></div></article></div><article className="wm-card"><h2>Séries registradas</h2><strong className="wm-big-number">{completedSets}</strong><small>Contagem de séries válidas nos treinos concluídos deste período.</small></article><section><h2 className="wm-section-title">Grupos trabalhados</h2>{trainedGroups.length ? <div className="wm-group-chips">{trainedGroups.map(group => <span key={group}>{focusLabel(group)}</span>)}</div> : <p className="wm-muted-card">Ainda não há séries registradas neste período. Seus dados aparecerão aqui após os treinos.</p>}</section><section><h2 className="wm-section-title">Histórico</h2>{sessions.length ? <div className="wm-recent-list">{sessions.slice().sort((a,b) => Date.parse(b.startedAt) - Date.parse(a.startedAt)).slice(0,20).map(session => <article key={session.id}><CalendarDays size={17}/><div><b>{session.title}</b><small>{new Date(session.startedAt).toLocaleDateString('pt-BR')} · {session.sets.length} séries</small></div><span>{session.finishedAt ? 'Concluído' : 'Em andamento'}</span></article>)}</div> : <p className="wm-muted-card">Seu histórico será formado pelos treinos concluídos.</p>}</section></div>}
+      {tab === 'progress' && <div className="wm-page wm-stack"><div className="wm-progress-title"><div><span className="eyebrow">SEU HISTÓRICO REAL</span><h2>Evolução</h2></div><span>Últimos 7 dias</span></div><div className="wm-quick-stats"><article><span className="wm-icon wm-cyan"><Dumbbell size={20}/></span><div><small>Treinos concluídos</small><b>{completeRecent.length}</b></div></article><article><span className="wm-icon wm-accent"><Clock3 size={20}/></span><div><small>Tempo registrado</small><b>{loggedMinutes ? formatDuration(loggedMinutes) : 'Sem registros'}</b></div></article></div><article className="wm-card"><h2>Séries registradas</h2><strong className="wm-big-number">{completedSets}</strong><small>Contagem de séries válidas nos treinos concluídos deste período.</small></article><section><h2 className="wm-section-title">Grupos trabalhados</h2>{trainedGroups.length ? <div className="wm-group-chips">{trainedGroups.map(group => <span key={group}>{focusLabel(group)}</span>)}</div> : <p className="wm-muted-card">Ainda não há séries registradas neste período. Seus dados aparecerão aqui após os treinos.</p>}</section><WorkoutAnalysis sessions={sessions}/><WorkoutBodyPanel sessions={sessions}/><section><h2 className="wm-section-title">Histórico</h2>{sessions.length ? <div className="wm-recent-list">{sessions.slice().sort((a,b) => Date.parse(b.startedAt) - Date.parse(a.startedAt)).slice(0,20).map(session => <article key={session.id}><CalendarDays size={17}/><div><b>{session.title}</b><small>{new Date(session.startedAt).toLocaleDateString('pt-BR')} · {session.sets.length} séries</small></div><span>{session.finishedAt ? 'Concluído' : 'Em andamento'}</span></article>)}</div> : <p className="wm-muted-card">Seu histórico será formado pelos treinos concluídos.</p>}</section></div>}
 
       {tab === 'profile' && <div className="wm-page wm-stack"><article className="wm-card wm-profile"><div className="wm-avatar wm-avatar-large">{initial}</div><div><h2>{name}</h2><small>{auth.session?.user.email || 'Perfil deste dispositivo'}</small></div></article><section className="wm-settings"><button onClick={() => navigate('/treinos?view=legacy')}><Dumbbell size={18}/><span>Gerenciar meus treinos</span><ChevronRight size={14}/></button><button onClick={() => navigate('/treinos?view=legacy')}><Bell size={18}/><span>Lembretes e notificações de treino</span><ChevronRight size={14}/></button><button onClick={() => navigate('/dados')}><UserRound size={18}/><span>Dados e medidas</span><ChevronRight size={14}/></button></section></div>}
     </div>

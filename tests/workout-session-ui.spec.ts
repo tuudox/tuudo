@@ -54,7 +54,10 @@ test('mobile session saves sets, resumes after reload and displays history',asyn
   await page.getByRole('button',{name:'Voltar ao exercício'}).click();
   await page.getByRole('button',{name:'Finalizar',exact:true}).click();
   await page.getByRole('button',{name:/Encerrar treino/}).click();
-  await expect(page.getByRole('heading',{name:'Histórico de treinos'})).toBeVisible();
+  await expect(page).toHaveURL(/\/treinos\?tab=progress$/);
+  await expect(page.getByRole('heading',{name:'Evolução',exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Séries registradas'})).toBeVisible();
+  await page.goto('/treinos?view=legacy');
   await expect(targets).toContainText('0 de 10 treinos');
   await page.reload();
   await expect(targets.getByRole('heading',{name:'Completar 10 treinos'})).toBeVisible();
