@@ -37,7 +37,7 @@ export function BodyMap({ values, selected, onSelect, back = false }: {
   back?: boolean;
 }) {
   const max = Math.max(1, ...Object.values(values).map(value => value || 0));
-  const viewBox = back ? '760 0 600 1024' : '220 0 600 1024';
+  const viewBox = back ? '780 0 580 1024' : '220 0 560 1024';
 
   function handleKeyDown(event: KeyboardEvent<SVGPathElement>, focus: WorkoutFocus) {
     if (event.key === 'Enter' || event.key === ' ') {
