@@ -13,6 +13,8 @@ test('workout overview uses Tuudo navigation and avoids sample-only metrics', as
   await expect(page.getByText('Sem registros', { exact: true }).first()).toBeVisible();
 
   const nav = page.getByRole('navigation', { name: 'Navegação interna de treinos' });
+  await expect(nav.getByRole('button')).toHaveCount(5);
+  expect(await nav.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
   await nav.getByRole('button', { name: 'Evolução' }).click();
   await expect(page).toHaveURL(/tab=progress/);
   await expect(page.getByRole('heading', { name: 'Evolução', exact: true })).toBeVisible();
