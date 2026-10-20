@@ -3,8 +3,15 @@ import type { WorkoutSession } from './workout-session';
 
 export const xpPerLevel = 300;
 
+// A workout counts when it was ended after at least one work set was logged.
+// This includes partial sessions; an empty session or warm-up-only session
+// does not count as a workout performed.
+export function completedWorkoutSessions(sessions: WorkoutSession[]) {
+  return sessions.filter(session => !!session.finishedAt && session.sets.some(set => set.kind !== 'warmup'));
+}
+
 export function workoutGamification(sessions: WorkoutSession[], cardio: CardioEntry[], weeklyTarget: number, now = new Date()) {
-  const completed = sessions.filter(session => session.finishedAt && session.sets.some(set => set.kind !== 'warmup'));
+  const completed = completedWorkoutSessions(sessions);
   const workSets = completed.reduce((total, session) => total + session.sets.filter(set => set.kind !== 'warmup').length, 0);
   const cardioMinutes = cardio.reduce((total, entry) => total + entry.minutes, 0);
   const xp = completed.length * 50 + workSets * 5 + Math.floor(cardioMinutes / 5) * 10;

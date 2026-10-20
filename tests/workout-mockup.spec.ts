@@ -150,6 +150,46 @@ test('gamification totals XP, weekly workouts and cardio from recorded activity'
   expect(stats.badges.find(badge => badge.id === 'cardio-hour')?.progress).toBe(20);
 });
 
+test('gamification counts a partial workout with work sets but excludes empty or warm-up-only sessions', () => {
+  const now = new Date('2026-10-19T12:00:00');
+  const plan = createTrainingPlan({ goal: 'hypertrophy', frequency: 3, weekdays: [1, 3, 5], setup: 'full_gym', focus: [], experience: 'beginner' });
+  const startedAt = new Date(now.getTime() - 60_000).toISOString();
+  const partial = { id: 'partial', weekday: 1, title: 'Treino parcial', exercises: plan.days[0].exercises, startedAt, finishedAt: now.toISOString(), sets: [0, 1, 2].map(exerciseIndex => ({ exerciseIndex, setIndex: 0, value: 10, unit: 'reps' as const, loadKg: 20, completedAt: now.toISOString() })) };
+  const sessions = [
+    partial,
+    { id: 'empty', weekday: 1, title: 'Sessão vazia', exercises: plan.days[0].exercises, startedAt, finishedAt: now.toISOString(), sets: [] },
+    { id: 'warmup-only', weekday: 1, title: 'Apenas aquecimento', exercises: plan.days[0].exercises, startedAt, finishedAt: now.toISOString(), sets: [{ exerciseIndex: 0, setIndex: 0, value: 10, unit: 'reps' as const, loadKg: 10, completedAt: now.toISOString(), kind: 'warmup' as const }] },
+    { id: 'still-active', weekday: 1, title: 'Em andamento', exercises: plan.days[0].exercises, startedAt: now.toISOString(), sets: [] },
+  ];
+  const stats = workoutGamification(sessions, [], 3, now);
+  expect(stats.completedCount).toBe(1);
+  expect(stats.weeklyWorkouts).toBe(1);
+  expect(stats.xp).toBe(65);
+  expect(stats.badges.find(badge => badge.id === 'first-workout')?.unlocked).toBe(true);
+});
+
+test('overview and gamification both count partial workouts with logged work sets', async ({ page }) => {
+  const plan = createTrainingPlan({ goal: 'hypertrophy', frequency: 3, weekdays: [1, 3, 5], setup: 'full_gym', focus: [], experience: 'beginner' });
+  const now = Date.now();
+  const startedAt = new Date(now - 60_000).toISOString();
+  const finishedAt = new Date(now).toISOString();
+  plan.sessions = [
+    { id: 'partial-home', weekday: 1, title: 'Treino parcial', exercises: plan.days[0].exercises, startedAt, finishedAt, sets: [0, 1, 2].map(exerciseIndex => ({ exerciseIndex, setIndex: 0, value: 10, unit: 'reps', loadKg: 20, completedAt: finishedAt })) },
+    { id: 'empty-home', weekday: 1, title: 'Sessão vazia', exercises: plan.days[0].exercises, startedAt, finishedAt, sets: [] },
+    { id: 'warmup-home', weekday: 1, title: 'Apenas aquecimento', exercises: plan.days[0].exercises, startedAt, finishedAt, sets: [{ exerciseIndex: 0, setIndex: 0, value: 10, unit: 'reps', loadKg: 10, completedAt: finishedAt, kind: 'warmup' }] },
+  ];
+  await page.addInitScript(value => {
+    sessionStorage.setItem('tuudo.demo', 'true');
+    localStorage.setItem('tuudo.demo.training-plan.v1', JSON.stringify(value));
+  }, plan);
+  await page.goto('/treinos');
+  await expect(page.locator('.wm-quick-stats article').filter({ hasText: 'Treinos realizados' })).toContainText('1');
+  const gamification = page.getByRole('region', { name: 'Incentivos de treino' });
+  await expect(gamification).toContainText('65 XP');
+  await expect(gamification.getByRole('progressbar', { name: '1 de 3 treinos nesta semana' })).toBeVisible();
+  await expect(gamification.locator('.wm-badge-list article').filter({ hasText: 'Primeiro treino' })).toContainText('Conquistada');
+});
+
 test('incentives appear on overview and stay out of the evolution page', async ({ page }) => {
   const plan = createTrainingPlan({ goal: 'hypertrophy', frequency: 3, weekdays: [1, 3, 5], setup: 'full_gym', focus: [], experience: 'beginner' });
   await page.addInitScript(value => {

@@ -18,6 +18,6 @@ export function WorkoutGamification({ plan }: { plan: TrainingPlan }) {
     <div className="wm-badge-list" aria-label="Conquistas">
       {featured.map(badge => <article className={badge.unlocked ? 'unlocked' : ''} key={badge.id}><span className="wm-badge-icon"><Award size={17}/></span><div><strong>{badge.title}</strong><small>{badge.unlocked ? 'Conquistada' : `${badge.progress}/${badge.target} ${badge.unit}`}</small></div>{badge.unlocked && <Check size={15} aria-label="Conquista liberada"/>}</article>)}
     </div>
-    <small className="wm-xp-explainer">XP por treinos concluídos, séries de trabalho e cardio registrado.</small>
+    <small className="wm-xp-explainer">Treinos parciais contam ao registrar pelo menos uma série de trabalho. Sessões vazias ou só com aquecimento não contam. XP também soma séries válidas e cardio.</small>
   </section>;
 }
