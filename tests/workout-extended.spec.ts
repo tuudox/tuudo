@@ -16,6 +16,14 @@ test('measurement validation handles photos, invalid dates, duplicates and backu
   expect(validateTrainingPlan(JSON.parse(JSON.stringify({...plan(),measures:[measure]}))).measures).toEqual([measure]);
 });
 
+test('photo progress records accept three or four named angles and preserve older single photos',()=>{
+  const photo='data:image/jpeg;base64,YQ==';
+  expect(()=>validateBodyMeasures([{id:'photos',date:'2026-10-19',photos:{front:photo,back:photo,left:photo}}])).not.toThrow();
+  expect(()=>validateBodyMeasures([{id:'photos',date:'2026-10-19',photos:{front:photo,back:photo,left:photo,right:photo}}])).not.toThrow();
+  expect(()=>validateBodyMeasures([{id:'legacy',date:'2026-10-19',photo}])).not.toThrow();
+  expect(()=>validateBodyMeasures([{id:'photos',date:'2026-10-19',photos:{front:photo,back:photo}}])).toThrow();
+});
+
 test('quick workouts preserve original plan and fit estimated time budget',()=>{
   const day=plan().days[0];const original=JSON.stringify(day);
   const quick=quickWorkout(day,20);
