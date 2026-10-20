@@ -38,6 +38,8 @@ export function WorkoutMockup() {
   const { plan, loading, error, persist } = useTrainingPlan(auth.session?.user.id);
   const tab=readTab(searchParams.get('tab'));
   const [launchError, setLaunchError] = useState('');
+  const [revealedHistoryId, setRevealedHistoryId] = useState<string | null>(null);
+  const [historyTouchStart, setHistoryTouchStart] = useState<{ id: string; x: number } | null>(null);
   const sessions = plan?.sessions || emptySessions;
   const [now] = useState(() => Date.now());
   const [today] = useState(() => new Date().getDay());
@@ -61,6 +63,35 @@ export function WorkoutMockup() {
     try { await persist(startWorkout(plan, weekday)); navigate('/treinos?view=legacy'); }
     catch (reason) { setLaunchError(reason instanceof Error ? reason.message : 'Não foi possível iniciar o treino.'); }
   };
+  async function deleteHistorySession(session: WorkoutSession) {
+    const date = new Date(session.startedAt).toLocaleDateString('pt-BR');
+    if (!plan || !window.confirm(`Excluir o treino “${session.title}” de ${date}? Esta ação não pode ser desfeita.`)) return;
+    setLaunchError('');
+    try {
+      await persist({ ...plan, sessions: sessions.filter(item => item.id !== session.id) });
+      setRevealedHistoryId(null);
+    } catch (reason) {
+      setLaunchError(reason instanceof Error ? reason.message : 'Não foi possível excluir este treino.');
+    }
+  }
+  function historyRow(session: WorkoutSession) {
+    const revealed = revealedHistoryId === session.id;
+    return <div key={session.id} className={`wm-history-row ${revealed ? 'revealed' : ''}`}
+      onTouchStart={event => setHistoryTouchStart({ id: session.id, x: event.touches[0]?.clientX ?? 0 })}
+      onTouchEnd={event => {
+        if (historyTouchStart?.id !== session.id) return;
+        const delta = (event.changedTouches[0]?.clientX ?? historyTouchStart.x) - historyTouchStart.x;
+        if (delta < -40) setRevealedHistoryId(session.id);
+        else if (delta > 40) setRevealedHistoryId(null);
+        setHistoryTouchStart(null);
+      }}
+      onKeyDown={event => { if (event.key === 'Escape') setRevealedHistoryId(null); }}>
+      <button className="wm-history-delete" aria-label={`Excluir treino ${session.title}`} tabIndex={revealed ? 0 : -1} onClick={() => void deleteHistorySession(session)}>Excluir</button>
+      <article tabIndex={0} onFocus={() => setRevealedHistoryId(session.id)} aria-label={`${session.title}, ${new Date(session.startedAt).toLocaleDateString('pt-BR')}. Arraste para a esquerda para excluir.`}>
+        <CalendarDays size={17}/><div><b>{session.title}</b><small>{new Date(session.startedAt).toLocaleDateString('pt-BR')} · {session.sets.length} séries</small></div><span>{session.finishedAt ? 'Concluído' : 'Em andamento'}</span>
+      </article>
+    </div>;
+  }
 
   if (loading) return <section className="panel workout-loading" role="status">Carregando seus dados de treino…</section>;
   return <section className="workout-mockup" aria-label="Área de treinos TUUDO">
@@ -78,7 +109,7 @@ export function WorkoutMockup() {
 
       {tab === 'plan' && <div className="wm-page wm-stack"><div className="wm-progress-title"><div><span className="eyebrow">PLANEJAMENTO</span><h2>Suas fichas</h2></div><button className="wm-text-action" onClick={() => navigate('/treinos?view=legacy')}>Gerenciar</button></div>{plan?.days.length ? plan.days.map((day, index) => <article className="wm-card wm-day-card" key={day.weekday}><div className="wm-day-heading"><span>Treino {String.fromCharCode(65 + index)}</span><b>{['dom.','seg.','ter.','qua.','qui.','sex.','sáb.'][day.weekday]}</b></div><h2>{day.title}</h2><p>{day.focus.map(focusLabel).join(' · ')}</p><div className="wm-exercise-list">{day.exercises.map((exercise, exerciseIndex) => { const libraryItem = findLibraryExercise(exercise.name); return <div key={`${exercise.name}-${exerciseIndex}`}>{libraryItem?.hasImages !== false && libraryItem ? <img className="wm-exercise-thumb" src={`/exercises/${libraryItem.id}/0.jpg`} alt={`Demonstração de ${exercise.name}`} loading="lazy"/> : <span className="wm-number">{exerciseIndex + 1}</span>}<div><b>{exercise.name}</b><small>{focusLabel(exercise.focus)} · {exercise.sets} séries × {exercise.reps} reps · descanso {exercise.restSeconds}s</small><PlannedExerciseDetails name={exercise.name}/></div></div>})}</div><button className="wm-primary-label" onClick={() => void openTraining(day.weekday)}>{activeSession ? 'Retomar treino em andamento' : 'Iniciar esta ficha'} <ArrowRight size={16}/></button></article>) : <section className="wm-empty"><h2>Nenhuma ficha criada</h2><p>Monte um planejamento e suas fichas aparecerão aqui.</p><button className="wm-primary-label" onClick={() => navigate('/treinos?view=legacy')}>Criar planejamento <ArrowRight size={16}/></button></section>}</div>}
 
-      {tab === 'progress' && <div className="wm-page wm-stack"><div className="wm-progress-title"><div><span className="eyebrow">SEU HISTÓRICO REAL</span><h2>Evolução</h2></div><span>Últimos 7 dias</span></div><div className="wm-quick-stats"><article><span className="wm-icon wm-cyan"><Dumbbell size={20}/></span><div><small>Treinos concluídos</small><b>{completeRecent.length}</b></div></article><article><span className="wm-icon wm-accent"><Clock3 size={20}/></span><div><small>Tempo registrado</small><b>{loggedMinutes ? formatDuration(loggedMinutes) : 'Sem registros'}</b></div></article></div><article className="wm-card"><h2>Séries registradas</h2><strong className="wm-big-number">{completedSets}</strong><small>Contagem de séries válidas nos treinos concluídos deste período.</small></article><section><h2 className="wm-section-title">Grupos trabalhados</h2>{trainedGroups.length ? <div className="wm-group-chips">{trainedGroups.map(group => <span key={group}>{focusLabel(group)}</span>)}</div> : <p className="wm-muted-card">Ainda não há séries registradas neste período. Seus dados aparecerão aqui após os treinos.</p>}</section><WorkoutAnalysis sessions={sessions}/><WorkoutBodyPanel sessions={sessions}/><section><h2 className="wm-section-title">Histórico</h2>{sessions.length ? <div className="wm-recent-list">{sessions.slice().sort((a,b) => Date.parse(b.startedAt) - Date.parse(a.startedAt)).slice(0,20).map(session => <article key={session.id}><CalendarDays size={17}/><div><b>{session.title}</b><small>{new Date(session.startedAt).toLocaleDateString('pt-BR')} · {session.sets.length} séries</small></div><span>{session.finishedAt ? 'Concluído' : 'Em andamento'}</span></article>)}</div> : <p className="wm-muted-card">Seu histórico será formado pelos treinos concluídos.</p>}</section></div>}
+      {tab === 'progress' && <div className="wm-page wm-stack"><div className="wm-progress-title"><div><span className="eyebrow">SEU HISTÓRICO REAL</span><h2>Evolução</h2></div><span>Últimos 7 dias</span></div><div className="wm-quick-stats"><article><span className="wm-icon wm-cyan"><Dumbbell size={20}/></span><div><small>Treinos concluídos</small><b>{completeRecent.length}</b></div></article><article><span className="wm-icon wm-accent"><Clock3 size={20}/></span><div><small>Tempo registrado</small><b>{loggedMinutes ? formatDuration(loggedMinutes) : 'Sem registros'}</b></div></article></div><article className="wm-card"><h2>Séries registradas</h2><strong className="wm-big-number">{completedSets}</strong><small>Contagem de séries válidas nos treinos concluídos deste período.</small></article><section><h2 className="wm-section-title">Grupos trabalhados</h2>{trainedGroups.length ? <div className="wm-group-chips">{trainedGroups.map(group => <span key={group}>{focusLabel(group)}</span>)}</div> : <p className="wm-muted-card">Ainda não há séries registradas neste período. Seus dados aparecerão aqui após os treinos.</p>}</section><WorkoutAnalysis sessions={sessions}/><WorkoutBodyPanel sessions={sessions}/><section><h2 className="wm-section-title">Histórico</h2>{sessions.filter(session=>session.finishedAt).length ? <div className="wm-recent-list">{sessions.filter(session=>session.finishedAt).slice().sort((a,b) => Date.parse(b.startedAt) - Date.parse(a.startedAt)).slice(0,20).map(historyRow)}</div> : <p className="wm-muted-card">Seu histórico será formado pelos treinos concluídos.</p>}</section></div>}
 
       {tab === 'profile' && <div className="wm-page wm-stack"><article className="wm-card wm-profile"><div className="wm-avatar wm-avatar-large">{initial}</div><div><h2>{name}</h2><small>{auth.session?.user.email || 'Perfil deste dispositivo'}</small></div></article><section className="wm-settings"><button onClick={() => navigate('/treinos?view=legacy')}><Dumbbell size={18}/><span>Gerenciar meus treinos</span><ChevronRight size={14}/></button><button onClick={() => navigate('/treinos?view=legacy')}><Bell size={18}/><span>Lembretes e notificações de treino</span><ChevronRight size={14}/></button><button onClick={() => navigate('/dados')}><UserRound size={18}/><span>Dados e medidas</span><ChevronRight size={14}/></button></section></div>}
     </div>
