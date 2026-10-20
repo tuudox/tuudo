@@ -35,6 +35,15 @@ export function startWorkout(plan:TrainingPlan, weekday:number, now=new Date().t
   return {...plan,sessions:[...(plan.sessions||[]),session]};
 }
 
+export function startQuickWorkout(plan:TrainingPlan, exercises:PlannedWorkoutDay['exercises'], now=new Date().toISOString()):TrainingPlan {
+  if(plan.sessions?.some(session=>!session.finishedAt))throw new Error('Retome ou encerre o treino em andamento.');
+  if(!Array.isArray(exercises)||!exercises.length||exercises.length>8)throw new Error('Escolha de 1 a 8 exercícios para o treino avulso.');
+  const weekday=new Date(now).getDay();
+  const session:WorkoutSession={id:crypto.randomUUID(),weekday,title:'Treino avulso',exercises:structuredClone(exercises),startedAt:now,sets:[]};
+  validateWorkoutSessions([...(plan.sessions||[]),session]);
+  return {...plan,sessions:[...(plan.sessions||[]),session]};
+}
+
 export function saveWorkoutSession(plan:TrainingPlan, session:WorkoutSession):TrainingPlan {
   validateWorkoutSessions([session]);
   if (!plan.sessions?.some(item=>item.id===session.id)) throw new Error('Treino não encontrado.');

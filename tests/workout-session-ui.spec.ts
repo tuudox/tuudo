@@ -2,6 +2,32 @@ import { test, expect } from '@playwright/test';
 import { createTrainingPlan } from '../src/features/workouts/workout-plan';
 import { findLibraryExercise, findSimilarExercises } from '../src/features/workouts/exercise-library';
 
+test('cardio dashboard suggests varied modalities and logs an independent activity',async({page})=>{
+  await page.addInitScript(()=>sessionStorage.setItem('tuudo.demo','true'));
+  await page.goto('/treinos?tab=cardio');
+  const cardio=page.locator('section[aria-labelledby="cardio-title"]');
+  await expect(cardio.getByRole('heading',{name:'Sugestões para hoje'})).toBeVisible();
+  for(const mode of ['Caminhada','Bicicleta','Esteira','Escada'])await expect(cardio.getByRole('button',{name:new RegExp(`^${mode} `)})).toBeVisible();
+  await cardio.getByRole('button',{name:/Escada/}).click();
+  await expect(cardio.getByLabel('Modalidade')).toHaveValue('Escada');
+  await expect(cardio.getByLabel('Duração (minutos)')).toHaveValue('15');
+  await cardio.getByRole('button',{name:'Salvar cardio'}).click();
+  await expect(cardio).toContainText('1 de 3 dias ativos · 15 de 90 minutos');
+});
+
+test('one-off workout starts from library without replacing a weekly plan',async({page})=>{
+  await page.addInitScript(()=>sessionStorage.setItem('tuudo.demo','true'));
+  await page.goto('/treinos?view=legacy&create=quick');
+  await expect(page.getByRole('heading',{name:'Treino avulso'})).toBeVisible();
+  await page.getByRole('button',{name:'Buscar exercícios'}).click();
+  await page.getByRole('searchbox',{name:'Buscar exercício'}).fill('Supino com halteres');
+  const exercise=page.locator('.exercise-picker-card').filter({has:page.locator('h4',{hasText:'Supino com halteres'})}).first();
+  await exercise.getByRole('button',{name:'Adicionar à ficha'}).click();
+  await page.getByRole('button',{name:'Iniciar treino avulso'}).click();
+  await expect(page.getByRole('heading',{name:'Treino avulso'})).toBeVisible();
+  await expect(page.locator('.workout-set-form')).toHaveCount(3);
+});
+
 test('exercise replacements suggest four choices for the same primary muscle',async({page})=>{
   const plan=createTrainingPlan({goal:'hypertrophy',frequency:3,weekdays:[1,3,5],setup:'full_gym',focus:[],experience:'beginner'});
   const exercise=findLibraryExercise('Supino com halteres');
@@ -90,7 +116,13 @@ test('mobile session saves sets, resumes after reload and displays history',asyn
   await expect(analysis.getByRole('alert')).toContainText('período válido');
   await analysis.getByRole('button',{name:'Últimos 7 dias'}).click();
   await expect(analysis.getByRole('alert')).toHaveCount(0);
+  await page.goto('/treinos?tab=cardio');
   const cardio=page.locator('section[aria-labelledby="cardio-title"]');
+  await expect(cardio.getByRole('heading',{name:'Sugestões para hoje'})).toBeVisible();
+  await cardio.getByRole('button',{name:/Bicicleta/}).click();
+  await expect(cardio.getByLabel('Modalidade')).toHaveValue('Bicicleta');
+  await expect(cardio.getByLabel('Duração (minutos)')).toHaveValue('20');
+  await cardio.getByRole('button',{name:'Cancelar'}).click();
   await cardio.getByRole('button',{name:'Registrar cardio'}).click();
   await cardio.getByLabel('Duração (minutos)').fill('30');
   await cardio.getByLabel('Distância (km, opcional)').fill('2.5');

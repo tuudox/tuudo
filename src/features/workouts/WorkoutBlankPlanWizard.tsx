@@ -23,6 +23,7 @@ export function WorkoutBlankPlanWizard({ existingPlan, onCancel, onCreate }: { e
         schema_version: 1, profile, split: title.trim().slice(0, 100), generatedAt: new Date().toISOString(),
         days: selected.map((weekday, index) => ({ weekday, title: `${String.fromCharCode(65 + index)} · ${days[weekday]}`, focus: [], exercises: [] })),
         sessions: existingPlan?.sessions || [], targets: existingPlan?.targets || [], cardio: existingPlan?.cardio || [], measures: existingPlan?.measures || [], workoutReminders: existingPlan?.workoutReminders,
+        cardioSettings: existingPlan?.cardioSettings,
       };
       if (existingPlan && !window.confirm('A nova ficha vai substituir a programação semanal atual. Seu histórico, metas, cardio e medidas serão mantidos. Deseja continuar?')) return;
       await onCreate(plan, selected[0]);

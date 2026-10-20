@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { createTrainingPlan, validateTrainingPlan } from '../src/features/workouts/workout-plan';
+import { createCardioOnlyPlan, createTrainingPlan, validateTrainingPlan } from '../src/features/workouts/workout-plan';
 
 const profile = {
   goal: 'strength' as const,
@@ -15,6 +15,14 @@ test('suggests a four-day upper/lower split on the selected weekdays', () => {
   expect(plan.split).toBe('Superior e inferior · 4 dias');
   expect(plan.days.map(day => day.weekday)).toEqual([1, 2, 4, 6]);
   expect(plan.days[0].exercises.every(exercise => exercise.sets >= 3 && exercise.reps === '5–8')).toBe(true);
+  expect(validateTrainingPlan(plan)).toEqual(plan);
+});
+
+test('creates a valid cardio-only activity plan without a fake strength workout',()=>{
+  const plan=createCardioOnlyPlan(new Date('2026-10-20T12:00:00Z'));
+  expect(plan.cardioOnly).toBe(true);
+  expect(plan.days[0].exercises).toEqual([]);
+  expect(plan.cardioSettings).toEqual({weeklyDaysTarget:3,weeklyMinutesTarget:90});
   expect(validateTrainingPlan(plan)).toEqual(plan);
 });
 

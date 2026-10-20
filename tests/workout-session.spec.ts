@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { createTrainingPlan, validateTrainingPlan } from '../src/features/workouts/workout-plan';
-import { startWorkout, saveWorkoutSession, remainingRest, validateWorkoutSessions, previousWorkoutSet, recordWorkoutSet, replaceWorkoutExercise } from '../src/features/workouts/workout-session';
+import { startQuickWorkout, startWorkout, saveWorkoutSession, remainingRest, validateWorkoutSessions, previousWorkoutSet, recordWorkoutSet, replaceWorkoutExercise } from '../src/features/workouts/workout-session';
 
 const makePlan=()=>createTrainingPlan({goal:'hypertrophy',frequency:3,weekdays:[1,3,5],setup:'full_gym',focus:[],experience:'beginner'});
 
@@ -11,6 +11,16 @@ test('session snapshots its exercises and survives plan serialization',()=>{
   expect(started.sessions![0].exercises[0].name).not.toBe('Ficha alterada');
   expect(validateTrainingPlan(JSON.parse(JSON.stringify(started)))).toEqual(started);
   expect(()=>startWorkout(started,3)).toThrow('Retome');
+});
+
+test('quick workout starts a standalone session without changing the weekly plan',()=>{
+  const plan=makePlan();
+  const exercise=plan.days[0].exercises[0];
+  const quick=startQuickWorkout(plan,[exercise],'2026-10-20T12:00:00Z');
+  expect(quick.days).toEqual(plan.days);
+  expect(quick.sessions?.[0]).toMatchObject({title:'Treino avulso',weekday:2,exercises:[exercise],sets:[]});
+  expect(validateTrainingPlan(quick)).toEqual(quick);
+  expect(()=>startQuickWorkout(quick,[exercise],'2026-10-20T12:00:00Z')).toThrow('Retome');
 });
 
 test('records sets, finishes a partial workout and preserves previous sessions',()=>{

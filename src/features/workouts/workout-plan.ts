@@ -32,7 +32,13 @@ export type TrainingProfile = {
 };
 export type PlannedExercise = { name: string; focus: WorkoutFocus; sets: number; reps: string; restSeconds: number; loadKg?: number };
 export type PlannedWorkoutDay = { weekday: number; title: string; focus: WorkoutFocus[]; exercises: PlannedExercise[] };
-export type TrainingPlan = { schema_version: 1; workoutReminders?: boolean; sessions?: WorkoutSession[]; targets?: WorkoutTarget[]; cardio?: CardioEntry[]; measures?: BodyMeasure[]; profile: TrainingProfile; split: string; days: PlannedWorkoutDay[]; generatedAt: string };
+export type CardioSettings = { weeklyDaysTarget: number; weeklyMinutesTarget: number };
+export type TrainingPlan = { schema_version: 1; workoutReminders?: boolean; cardioOnly?: boolean; cardioSettings?: CardioSettings; sessions?: WorkoutSession[]; targets?: WorkoutTarget[]; cardio?: CardioEntry[]; measures?: BodyMeasure[]; profile: TrainingProfile; split: string; days: PlannedWorkoutDay[]; generatedAt: string };
+
+export function createCardioOnlyPlan(now=new Date()):TrainingPlan {
+  const weekday=now.getDay();
+  return {schema_version:1,cardioOnly:true,cardioSettings:{weeklyDaysTarget:3,weeklyMinutesTarget:90},profile:{goal:'wellbeing',frequency:1,weekdays:[weekday],setup:'bodyweight',focus:[],experience:'beginner'},split:'Atividades cardiovasculares',days:[{weekday,title:'Cardio',focus:[],exercises:[]}],generatedAt:now.toISOString()};
+}
 
 const labels = new Map<WorkoutFocus, string>(workoutFocusAreas.map(item => [item.value, item.label]));
 const groups: WorkoutFocus[] = ['legs', 'glutes', 'chest', 'back', 'shoulders', 'arms', 'core'];
@@ -122,6 +128,8 @@ export function validateTrainingPlan(value: unknown): TrainingPlan {
   }
   if (new Set(plan.days.map(day => day.weekday)).size !== plan.days.length || plan.days.some(day => !p.weekdays.includes(day.weekday))) throw new Error('Os dias planejados não correspondem aos dias escolhidos.');
   if (plan.sessions !== undefined) validateWorkoutSessions(plan.sessions);
+  if(plan.cardioOnly!==undefined&&typeof plan.cardioOnly!=='boolean')throw new Error('Tipo de planejamento inválido.');
+  if(plan.cardioSettings!==undefined&&(!Number.isInteger(plan.cardioSettings.weeklyDaysTarget)||plan.cardioSettings.weeklyDaysTarget<1||plan.cardioSettings.weeklyDaysTarget>7||!Number.isInteger(plan.cardioSettings.weeklyMinutesTarget)||plan.cardioSettings.weeklyMinutesTarget<1||plan.cardioSettings.weeklyMinutesTarget>2000))throw new Error('Confira as metas semanais de cardio.');
   if (plan.targets !== undefined) validateWorkoutTargets(plan.targets);
   if (plan.cardio !== undefined) validateCardio(plan.cardio);
   if (plan.measures !== undefined) validateBodyMeasures(plan.measures);
