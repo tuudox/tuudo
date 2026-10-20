@@ -36,7 +36,7 @@ export function secondaryExerciseRegions(name:string):WorkoutFocus[]{
 }
 
 export function filterExercises(query: string, focus: string) {
-  const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const normalize = (value: string) => normalizeExerciseText(value);
   const term = normalize(query.trim());
   return exerciseLibrary.filter(exercise => (!focus || exercise.focus === focus) && normalize(`${exercise.name} ${exercise.aliases?.join(' ')||''} ${exercise.primary} ${exercise.secondary} ${exercise.equipment}`).includes(term));
 }
@@ -53,6 +53,13 @@ export function exerciseEquipmentGroup(value:string){
 }
 
 export function findSimilarExercises(exercise:LibraryExercise){
-  return exerciseLibrary.filter(item=>item.id!==exercise.id&&item.category==='strength'&&(item.primary===exercise.primary||item.focus===exercise.focus))
-    .sort((a,b)=>Number(b.primary===exercise.primary)-Number(a.primary===exercise.primary)||Number(exerciseEquipmentGroup(b.equipment)===exerciseEquipmentGroup(exercise.equipment))-Number(exerciseEquipmentGroup(a.equipment)===exerciseEquipmentGroup(exercise.equipment))||a.name.localeCompare(b.name,'pt-BR'));
+  const candidates=exerciseLibrary.filter(item=>item.id!==exercise.id&&item.category==='strength'&&item.focus===exercise.focus);
+  const targetPrimary=normalizeExerciseText(exercise.primary);
+  const samePrimary=candidates.filter(item=>normalizeExerciseText(item.primary)===targetPrimary);
+  // Keep alternatives on the exact same primary muscle whenever the catalog
+  // has enough choices; use the broader body region only as a fallback.
+  const pool=samePrimary.length>=3?samePrimary:candidates;
+  return pool.sort((a,b)=>Number(normalizeExerciseText(b.primary)===targetPrimary)-Number(normalizeExerciseText(a.primary)===targetPrimary)||Number(exerciseEquipmentGroup(b.equipment)===exerciseEquipmentGroup(exercise.equipment))-Number(exerciseEquipmentGroup(a.equipment)===exerciseEquipmentGroup(exercise.equipment))||a.name.localeCompare(b.name,'pt-BR'));
 }
+
+function normalizeExerciseText(value:string){return value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();}

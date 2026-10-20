@@ -1,5 +1,25 @@
 import { test, expect } from '@playwright/test';
 import { createTrainingPlan } from '../src/features/workouts/workout-plan';
+import { findLibraryExercise, findSimilarExercises } from '../src/features/workouts/exercise-library';
+
+test('exercise replacements suggest four choices for the same primary muscle',async({page})=>{
+  const plan=createTrainingPlan({goal:'hypertrophy',frequency:3,weekdays:[1,3,5],setup:'full_gym',focus:[],experience:'beginner'});
+  const exercise=findLibraryExercise('Supino com halteres');
+  expect(exercise).toBeTruthy();
+  const options=findSimilarExercises(exercise!);
+  expect(options.length).toBeGreaterThanOrEqual(4);
+  expect(options.slice(0,4).every(item=>item.focus===exercise!.focus&&item.primary===exercise!.primary)).toBe(true);
+  plan.sessions=[{id:'similar-exercise-test',weekday:1,title:'Treino de teste',exercises:[{name:exercise!.name,focus:exercise!.focus,sets:4,reps:'8–12',restSeconds:90}],startedAt:new Date().toISOString(),sets:[]}];
+  await page.addInitScript(value=>{sessionStorage.setItem('tuudo.demo','true');localStorage.setItem('tuudo.demo.training-plan.v1',JSON.stringify(value));},plan);
+  await page.goto('/treinos?view=legacy');
+  await page.getByRole('button',{name:'Trocar exercício Supino com halteres'}).click();
+  const dialog=page.getByRole('dialog',{name:'Trocar exercício'});
+  await expect(dialog).toContainText('priorizam Peitoral como músculo principal');
+  const picker=dialog.locator('.exercise-picker');
+  await expect(picker.getByRole('group',{name:'Filtrar por músculo'})).toHaveCount(0);
+  await expect(picker.locator('.exercise-picker-card')).toHaveCount(4);
+  await expect(picker.locator('.exercise-picker-card-meta')).toHaveText(Array(4).fill(/Peitoral/));
+});
 
 test('mobile session saves sets, resumes after reload and displays history',async({page})=>{
   const plan=createTrainingPlan({goal:'hypertrophy',frequency:3,weekdays:[1,3,5],setup:'full_gym',focus:[],experience:'beginner'});
