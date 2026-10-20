@@ -9,7 +9,7 @@ type PhotoItem = { id: string; date: string; angle: BodyPhotoAngle; label: strin
 const legacyPhotos = (item: BodyMeasure): BodyPhotos => ({ ...item.photos, ...(!item.photos?.front && item.photo ? { front: item.photo } : {}) });
 const formatDate = (date: string) => date.split('-').reverse().join('/');
 
-export function BodyPhotosPage({ plan, onSave }: { plan: TrainingPlan; onSave: (plan: TrainingPlan) => Promise<void> }) {
+export function BodyPhotosPage({ plan, onSave, openDate, onClearOpenDate }: { plan: TrainingPlan; onSave: (plan: TrainingPlan) => Promise<void>; openDate: string | null; onClearOpenDate: () => void }) {
   const now = useWorkoutClock();
   const formRef = useRef<HTMLFormElement>(null);
   const viewerRef = useRef<HTMLDivElement>(null);
@@ -45,6 +45,12 @@ export function BodyPhotosPage({ plan, onSave }: { plan: TrainingPlan; onSave: (
     return () => window.cancelAnimationFrame(frame);
   }, [formOpen]);
   useEffect(() => { if (viewerIndex !== null) viewerRef.current?.focus(); }, [viewerIndex]);
+  useEffect(() => {
+    if (!openDate) return;
+    const index = photoItems.findIndex(item => item.date === openDate);
+    if (index >= 0) setViewerIndex(index);
+    onClearOpenDate();
+  }, [openDate, photoItems, onClearOpenDate]);
 
   function startNew() { setDate(workoutDate(now)); setFiles({}); setError(''); setFormOpen(true); }
   function editDate(value: string) { setDate(value); setFiles({}); setError(''); setFormOpen(true); }

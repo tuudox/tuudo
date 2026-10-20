@@ -50,10 +50,16 @@ test('workout overview uses Tuudo navigation and avoids sample-only metrics', as
   await expect(page.getByRole('heading', { name: 'Minha ficha' })).toBeVisible();
   await page.goto('/treinos?tab=profile');
   await page.getByRole('button', { name: 'Dados e medidas' }).click();
+  await expect(page).toHaveURL(/tab=body/);
+  await expect(page.getByRole('heading', { name: 'Acompanhamento', exact: true })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Navegação interna de treinos' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Medidas corporais/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Fotos de evolução/ })).toBeVisible();
+  await page.getByRole('button', { name: /Medidas corporais/ }).click();
   await expect(page).toHaveURL(/tab=measurements/);
   await expect(page.getByRole('heading', { name: 'Dados e medidas', exact: true })).toBeVisible();
-  await expect(page.getByRole('navigation', { name: 'Navegação interna de treinos' })).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: 'Histórico de registros' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Histórico de medidas' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Fotos de evolução' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Voltar ao perfil' })).toBeVisible();
   await page.getByRole('button', { name: 'Adicionar registro' }).click();
   await expect(page.locator('.body-measurement-form')).toBeInViewport({ ratio: 0.1 });

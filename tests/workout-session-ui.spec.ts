@@ -97,10 +97,9 @@ test('photo gallery groups dated records, opens the viewer and compares angles o
   const plan=createTrainingPlan({goal:'hypertrophy',frequency:3,weekdays:[1,3,5],setup:'full_gym',focus:[],experience:'beginner'});
   const photoPlan={...plan,measures:[{id:'measure-18',date:'2026-10-18',weightKg:82},{id:'measure-19',date:'2026-10-19',weightKg:81}]};
   await page.addInitScript(value=>{sessionStorage.setItem('tuudo.demo','true');localStorage.setItem('tuudo.demo.training-plan.v1',JSON.stringify(value));},photoPlan);
-  await page.goto('/treinos?tab=measurements');
+  await page.goto('/treinos?tab=body');
+  await page.getByRole('button',{name:/Fotos de evolução/}).click();
   const image=await page.screenshot({clip:{x:0,y:0,width:32,height:32}});
-  await page.getByRole('region',{name:'Seu acompanhamento'}).getByRole('button',{name:'Fotos de evolução'}).click();
-  await expect(page).toHaveURL(/tab=photos/);
   for(const date of ['2026-10-18','2026-10-19']){
     await page.getByRole('button',{name:'Adicionar fotos'}).click();
     const photoForm=page.locator('.body-photos-form');
@@ -116,13 +115,18 @@ test('photo gallery groups dated records, opens the viewer and compares angles o
   await page.getByRole('button',{name:'Fechar foto'}).click();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
   await expect(page.locator('.body-photo-date-card')).toHaveCount(2);
+  await page.getByRole('button',{name:'Voltar ao acompanhamento'}).click();
+  await page.getByRole('button',{name:/Medidas corporais/}).click();
+  await page.getByRole('button',{name:'Abrir 3 fotos de 19/10/2026'}).click();
+  await expect(page.getByRole('dialog',{name:'Foto Frente de 19/10/2026'})).toBeVisible();
+  await expect(page.locator('.body-photo-grid').first()).toHaveCSS('display','flex');
 });
 
 test('measurement entries and pause controls work on mobile',async({page})=>{
   const plan=createTrainingPlan({goal:'hypertrophy',frequency:3,weekdays:[1,3,5],setup:'full_gym',focus:[],experience:'beginner'});
   await page.addInitScript(value=>{sessionStorage.setItem('tuudo.demo','true');if(!localStorage.getItem('tuudo.demo.training-plan.v1'))localStorage.setItem('tuudo.demo.training-plan.v1',JSON.stringify(value));},plan);
   await page.goto('/treinos?tab=measurements');
-  const body=page.getByRole('region',{name:'Seu acompanhamento'});
+  const body=page.locator('.body-measurements-dashboard');
   for(const [date,weight] of [['2026-10-18','82'],['2026-10-19','81']]){
     await body.getByRole('button',{name:'Adicionar registro'}).click();
     await body.getByLabel('Data da medição').fill(date);
