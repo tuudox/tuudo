@@ -29,6 +29,7 @@ import { TodayDashboard } from "./components/TodayDashboard";
 import { AuthProvider } from "./features/auth/AuthContext";
 import { useAuth } from "./features/auth/auth-state";
 import { AuthScreen } from "./features/auth/AuthScreen";
+import { AccountProfileEditor } from "./features/auth/AccountProfileEditor";
 import { useTasks } from "./features/tasks/useTasks";
 import { supabase } from "./lib/supabase";
 
@@ -181,12 +182,12 @@ function AppContent() {
             do seu jeito.
           </p>
           <div className="profile">
-            <b>M</b>
+            <b>{auth.profileName.slice(0, 1).toLocaleUpperCase("pt-BR")}</b>
             <div>
               <span className="account-email">
-                {auth.session?.user.email ?? "Minha vida, em ordem"}
+                {auth.profileName}
               </span>
-              <small>Espaço pessoal</small>
+              <small>{auth.session?.user.email ?? "Espaço pessoal"}</small>
             </div>
           </div>
         </div>
@@ -267,7 +268,7 @@ function AppContent() {
               path="/financas"
               element={<Suspense fallback={<p role="status" className="task-feedback">Abrindo Finanças…</p>}><FinanceScreen /></Suspense>}
             />
-            <Route path="/mais" element={<div className="more-hub"><section className="more-destinations" aria-label="Outros módulos">
+            <Route path="/mais" element={<div className="more-hub"><AccountProfileEditor/><section className="more-destinations" aria-label="Outros módulos">
               <NavLink className="more-destination-secondary" to="/metas"><Target size={26}/><div><h2>Metas</h2><p>Acompanhe seus objetivos e próximos passos.</p></div><ArrowUpRight/></NavLink>
               <NavLink to="/agenda"><CalendarDays size={26}/><div><h2>Agenda e calendários</h2><p>Conecte sua agenda e escolha os calendários exibidos.</p></div><ArrowUpRight/></NavLink>
               <NavLink to="/financas?view=manage"><Wallet size={26}/><div><h2>Cadastros financeiros</h2><p>Gerencie as contas e os cartões do TUUDO.</p></div><ArrowUpRight/></NavLink>

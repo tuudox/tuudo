@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import type { User } from '@supabase/supabase-js';
 import { Activity, ArrowRight, Bell, CalendarDays, ChevronRight, Clock3, Dumbbell, UserRound } from 'lucide-react';
 import { useAuth } from '../auth/auth-state';
+import { AccountProfileEditor } from '../auth/AccountProfileEditor';
 import { useTrainingPlan } from './use-training-plan';
 import { focusLabel, workoutGoals } from './workout-plan';
 import { findLibraryExercise } from './exercise-library';
@@ -21,12 +21,6 @@ function readTab(value:string|null):Tab{return value==='plan'||value==='progress
 const emptySessions: WorkoutSession[] = [];
 const weekMs = 7 * 24 * 60 * 60 * 1000;
 const formatDuration = (seconds: number) => `${Math.floor(seconds / 60)} min`;
-function displayName(user: User | null) {
-  if (!user) return 'Seu treino';
-  const metadata = (user.user_metadata || {}) as Record<string, unknown>;
-  const name = [metadata.full_name, metadata.fullName, metadata.name, metadata.display_name, metadata.displayName, metadata.first_name, metadata.firstName].find(value => typeof value === 'string' && value.trim());
-  return typeof name === 'string' ? name.trim().split(/\s+/)[0] : user.email?.split('@')[0] || 'Seu treino';
-}
 function completedDuration(session: WorkoutSession) {
   if (!session.finishedAt) return 0;
   return Math.max(0, Math.round((Date.parse(session.finishedAt) - Date.parse(session.startedAt)) / 1000));
@@ -51,7 +45,7 @@ export function WorkoutMockup() {
   const loggedMinutes = completeRecent.reduce((sum, session) => sum + completedDuration(session), 0);
   const completedSets = completeRecent.reduce((sum, session) => sum + session.sets.filter(set => set.kind !== 'warmup').length, 0);
   const trainedGroups = [...new Set(recentSessions.flatMap(session => session.exercises.filter((_, index) => session.sets.some(set => set.exerciseIndex === index)).map(exercise => exercise.focus)))];
-  const name = displayName(auth.session?.user || null);
+  const name = auth.profileName.split(/\s+/)[0] || 'Seu treino';
   const initial = name.slice(0, 1).toLocaleUpperCase('pt-BR');
   const goalLabel = plan && workoutGoals.find(item => item.value === plan.profile.goal)?.label;
   function selectTab(next:Tab){
@@ -113,7 +107,7 @@ export function WorkoutMockup() {
 
       {tab === 'progress' && <div className="wm-page wm-stack"><div className="wm-progress-title"><div><span className="eyebrow">SEU HISTÓRICO REAL</span><h2>Evolução</h2></div><span>Últimos 7 dias</span></div><div className="wm-quick-stats"><article><span className="wm-icon wm-cyan"><Dumbbell size={20}/></span><div><small>Treinos concluídos</small><b>{completeRecent.length}</b></div></article><article><span className="wm-icon wm-accent"><Clock3 size={20}/></span><div><small>Tempo registrado</small><b>{loggedMinutes ? formatDuration(loggedMinutes) : 'Sem registros'}</b></div></article></div><article className="wm-card"><h2>Séries registradas</h2><strong className="wm-big-number">{completedSets}</strong><small>Contagem de séries válidas nos treinos concluídos deste período.</small></article><section><h2 className="wm-section-title">Grupos trabalhados</h2>{trainedGroups.length ? <div className="wm-group-chips">{trainedGroups.map(group => <span key={group}>{focusLabel(group)}</span>)}</div> : <p className="wm-muted-card">Ainda não há séries registradas neste período. Seus dados aparecerão aqui após os treinos.</p>}</section><WorkoutAnalysis sessions={sessions}/><WorkoutBodyPanel sessions={sessions}/><section><h2 className="wm-section-title">Histórico</h2>{sessions.filter(session=>session.finishedAt).length ? <div className="wm-recent-list">{sessions.filter(session=>session.finishedAt).slice().sort((a,b) => Date.parse(b.startedAt) - Date.parse(a.startedAt)).slice(0,20).map(historyRow)}</div> : <p className="wm-muted-card">Seu histórico será formado pelos treinos concluídos.</p>}</section></div>}
 
-      {tab === 'profile' && <div className="wm-page wm-stack"><article className="wm-card wm-profile"><div className="wm-avatar wm-avatar-large">{initial}</div><div><h2>{name}</h2><small>{auth.session?.user.email || 'Perfil deste dispositivo'}</small></div></article><section className="wm-settings"><button onClick={() => navigate('/treinos?view=legacy')}><Dumbbell size={18}/><span>Gerenciar meus treinos</span><ChevronRight size={14}/></button><button onClick={() => navigate('/treinos?view=legacy')}><Bell size={18}/><span>Lembretes e notificações de treino</span><ChevronRight size={14}/></button><button onClick={() => navigate('/dados')}><UserRound size={18}/><span>Dados e medidas</span><ChevronRight size={14}/></button></section></div>}
+      {tab === 'profile' && <div className="wm-page wm-stack"><article className="wm-card wm-profile"><div className="wm-avatar wm-avatar-large">{initial}</div><div><h2>{name}</h2><small>{auth.session?.user.email || 'Perfil deste dispositivo'}</small></div></article><AccountProfileEditor/><section className="wm-settings"><button onClick={() => navigate('/treinos?view=legacy')}><Dumbbell size={18}/><span>Gerenciar meus treinos</span><ChevronRight size={14}/></button><button onClick={() => navigate('/treinos?view=legacy')}><Bell size={18}/><span>Lembretes e notificações de treino</span><ChevronRight size={14}/></button><button onClick={() => navigate('/dados')}><UserRound size={18}/><span>Dados e medidas</span><ChevronRight size={14}/></button></section></div>}
     </div>
   </section>;
 }

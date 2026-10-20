@@ -5,7 +5,9 @@ type AuthState = {
   loading: boolean;
   recovery: boolean;
   demo: boolean;
+  profileName: string;
   setDemo: (value: boolean) => void;
+  saveProfileName: (name: string) => Promise<void>;
   finishRecovery: () => void;
   error: string;
 };
