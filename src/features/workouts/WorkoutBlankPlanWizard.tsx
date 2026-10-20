@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { ArrowLeft, ArrowRight, Check } from 'lucide-react';
+import { ArrowRight, Check, Info } from 'lucide-react';
 import type { TrainingPlan, TrainingProfile } from './workout-plan';
 
 const week = [1, 2, 3, 4, 5, 6, 0];
@@ -30,14 +30,15 @@ export function WorkoutBlankPlanWizard({ existingPlan, onCancel, onCreate }: { e
     finally { setSaving(false); }
   }
   return <section className="panel workout-wizard workout-blank-wizard" aria-labelledby="blank-workout-title">
-    <div className="workout-wizard-heading"><div><span className="eyebrow">FICHA MANUAL · ETAPA 1 DE 2</span><h3 id="blank-workout-title">Defina sua programação</h3><p>Primeiro, dê um nome à ficha e escolha os dias. Na próxima etapa, você adiciona os exercícios.</p></div><button className="capture" type="button" onClick={onCancel}>Cancelar</button></div>
-    <div className="workout-step-nav workout-step-nav-manual" aria-label="Etapas da ficha manual"><span className="active" aria-current="step"><i>1</i>Programação</span><span><i>2</i>Exercícios</span></div>
+    <div className="workout-wizard-heading"><div><span className="eyebrow">CRIAÇÃO MANUAL · ETAPA 1 DE 2</span><h3 id="blank-workout-title">Comece pelos dias da sua ficha</h3><p>Dê um nome à ficha e selecione os dias em que costuma treinar. Depois, você adiciona os exercícios de cada dia.</p></div></div>
+    <nav className="workout-step-nav workout-step-nav-manual" aria-label="Etapas da ficha manual"><span className="active" aria-current="step"><i>1</i>Programação</span><span><i>2</i>Exercícios</span></nav>
     <form onSubmit={event => void submit(event)}>
       <label className="workout-blank-title">Nome da ficha<input value={title} maxLength={100} onChange={event => setTitle(event.target.value)} placeholder="Ex.: Minha ficha A/B" required/></label>
-      <fieldset className="workout-fieldset"><legend>Quais dias serão de treino?</legend><p>Toque em todos os dias em que costuma treinar.</p><div className="workout-weekdays">{week.map(day => <button type="button" key={day} aria-pressed={selected.includes(day)} className={selected.includes(day) ? 'selected' : ''} onClick={() => toggle(day)}>{days[day].slice(0, 3)}</button>)}</div><small>{selected.length} {selected.length === 1 ? 'dia selecionado' : 'dias selecionados'}.</small></fieldset>
-      <p className="workout-blank-note"><Check size={17}/> A ficha começa sem exercícios. Você os adicionará na próxima tela, com séries, repetições, carga e descanso.</p>
+      <fieldset className="workout-fieldset"><legend>Em quais dias você quer treinar?</legend><p>Selecione um ou mais dias. Você poderá mudar isso depois.</p><div className="workout-weekdays">{week.map(day => <button type="button" key={day} aria-pressed={selected.includes(day)} className={selected.includes(day) ? 'selected' : ''} onClick={() => toggle(day)}>{days[day].slice(0, 3)}</button>)}</div><small role="status">{selected.length ? `${selected.length} ${selected.length === 1 ? 'dia selecionado' : 'dias selecionados'}${selected.length ? `: ${selected.map(day => days[day]).join(', ')}` : ''}` : 'Nenhum dia selecionado. Escolha pelo menos um.'}</small></fieldset>
+      {existingPlan&&<p className="workout-blank-replacement-note"><Info size={18}/> Ao salvar, esta programação substituirá a atual. Histórico de treinos, metas, cardio e medidas serão mantidos.</p>}
+      <p className="workout-blank-note"><Check size={17}/> Você vai montar cada dia escolhendo exercícios da biblioteca ou criando um exercício personalizado.</p>
       {error && <p className="workout-error" role="alert">{error}</p>}
-      <div className="workout-wizard-actions"><button type="button" className="capture" disabled={saving} onClick={onCancel}><ArrowLeft size={17}/>Voltar</button><button type="submit" className="primary" disabled={saving || selected.length === 0}>{saving ? 'Preparando ficha…' : <>Continuar para adicionar exercícios <ArrowRight size={17}/></>}</button></div>
+      <div className="workout-wizard-actions"><button type="button" className="capture" disabled={saving} onClick={onCancel}>Cancelar</button><button type="submit" className="primary" disabled={saving}>{saving ? 'Preparando ficha…' : <>Escolher exercícios <ArrowRight size={17}/></>}</button></div>
     </form>
   </section>;
 }
