@@ -157,3 +157,21 @@ test('incentives appear on overview and stay out of the evolution page', async (
   await page.getByRole('navigation', { name: 'Navegação interna de treinos' }).getByRole('button', { name: 'Evolução' }).click();
   await expect(page.getByRole('region', { name: 'Incentivos de treino' })).toHaveCount(0);
 });
+
+test('body map uses filled anatomical muscle shapes for both views', async ({ page }) => {
+  const plan = createTrainingPlan({ goal: 'hypertrophy', frequency: 3, weekdays: [1, 3, 5], setup: 'full_gym', focus: [], experience: 'beginner' });
+  await page.addInitScript(value => {
+    sessionStorage.setItem('tuudo.demo', 'true');
+    localStorage.setItem('tuudo.demo.training-plan.v1', JSON.stringify(value));
+  }, plan);
+  await page.goto('/treinos?tab=progress');
+  const maps = page.locator('.workout-analysis .workout-body-map');
+  await expect(maps).toHaveCount(2);
+  await expect(maps.nth(0).locator('image')).toHaveCount(0);
+  await expect(maps.nth(0).locator('.workout-body-muscle')).toHaveCount(86);
+  await expect(maps.nth(1).locator('.workout-body-muscle')).toHaveCount(68);
+  await expect(maps.nth(0).getByRole('button', { name: 'Peito: 0' }).first()).toHaveAttribute('aria-pressed', 'true');
+  await page.getByLabel('Região para detalhes').selectOption('legs');
+  await expect(maps.nth(0).getByRole('button', { name: 'Pernas: 0' }).first()).toHaveAttribute('aria-pressed', 'true');
+  await expect(maps.nth(0).getByRole('button', { name: 'Peito: 0' }).first()).toHaveAttribute('aria-pressed', 'false');
+});
