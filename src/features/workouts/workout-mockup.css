@@ -195,6 +195,8 @@
 .body-photo-upload>span { color:var(--wm-text); font-weight:650; }
 .body-photo-upload>span b { color:var(--wm-blue); font-size:11px; font-weight:600; }
 .body-photo-upload img { width:100%; max-height:130px; object-fit:cover; border-radius:9px; }
+.body-photo-upload.has-selection { border-color:var(--wm-blue); background:color-mix(in srgb,var(--wm-blue) 9%,var(--wm-card)); }
+.body-photo-upload .body-photo-selected { overflow:hidden; color:var(--wm-blue); font-size:11px; font-weight:650; text-overflow:ellipsis; white-space:nowrap; }
 .body-photo-upload input[type=file] { padding:5px; overflow:hidden; font-size:12px; }
 .body-photo-upload input[type=file]::file-selector-button { max-width:calc(100% - 8px); margin-right:6px; padding:7px; border:1px solid var(--wm-border); border-radius:8px; color:var(--wm-text); background:var(--surface-soft,#e7eff3); font:inherit; }
 .body-photos-existing,.body-photos-hint { margin:0; color:var(--wm-muted); font-size:12px; line-height:1.5; }
@@ -206,6 +208,9 @@
 .body-photo-date-card { display:grid; align-content:start; gap:12px; padding:13px; }
 .body-photo-date-heading>div>span { font-size:9px; font-weight:750; letter-spacing:.07em; }
 .body-photo-date-heading h3 { margin-top:2px; }
+.body-photo-card-actions { display:flex; align-items:center; gap:3px; }
+.body-photo-delete { display:grid; width:38px; height:38px; flex:0 0 auto; place-items:center; border:1px solid var(--wm-border); border-radius:10px; color:var(--wm-muted); background:transparent; cursor:pointer; }
+.body-photo-delete:hover { color:#b53737; background:color-mix(in srgb,#b53737 10%,transparent); }
 .body-text-button { min-height:38px; padding:6px 8px; border:0; color:var(--wm-blue); background:none; font:inherit; font-size:12px; font-weight:650; cursor:pointer; }
 .body-photo-grid { display:flex; gap:8px; max-width:100%; overflow-x:auto; padding-bottom:4px; overscroll-behavior-inline:contain; scrollbar-width:thin; scroll-snap-type:x proximity; }
 .body-photo-tile { display:grid; flex:0 0 clamp(88px,calc((100% - 16px)/3),145px); gap:5px; min-width:0; padding:0; border:0; color:var(--wm-muted); background:none; text-align:left; cursor:pointer; scroll-snap-align:start; }

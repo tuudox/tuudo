@@ -104,7 +104,11 @@ test('photo gallery groups dated records, opens the viewer and compares angles o
     await page.getByRole('button',{name:'Adicionar fotos'}).click();
     const photoForm=page.locator('.body-photos-form');
     await photoForm.getByLabel('Data do registro').fill(date);
-    for(const angle of ['Frente','Costas','Lateral esquerda'])await photoForm.getByLabel(`Foto ${angle}`).setInputFiles({name:'evolucao.png',mimeType:'image/png',buffer:image});
+    for(const angle of ['Frente','Costas','Lateral esquerda']){
+      await photoForm.getByLabel(`Foto ${angle}`).setInputFiles({name:`${angle}.png`,mimeType:'image/png',buffer:image});
+      await expect(photoForm.getByText(`✓ Foto escolhida: ${angle}.png`)).toBeVisible();
+      await expect(photoForm.getByRole('img',{name:`Nova foto selecionada: ${angle}`})).toBeVisible();
+    }
     await photoForm.getByRole('button',{name:'Salvar fotos'}).click();
   }
   await expect(page.getByRole('heading',{name:'Comparar evolução'})).toBeVisible();
@@ -115,10 +119,18 @@ test('photo gallery groups dated records, opens the viewer and compares angles o
   await page.getByRole('button',{name:'Fechar foto'}).click();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
   await expect(page.locator('.body-photo-date-card')).toHaveCount(2);
+  await page.getByRole('button',{name:'Editar registro'}).first().click();
+  await page.locator('.body-photos-form').getByLabel('Data do registro').fill('2026-10-16');
+  await expect(page.locator('.body-photo-upload img')).toHaveCount(3);
+  await page.locator('.body-photos-form').getByRole('button',{name:'Salvar fotos'}).click();
+  await expect(page.getByRole('heading',{name:'16/10/2026'})).toBeVisible();
+  page.once('dialog',dialog=>dialog.accept());
+  await page.getByRole('button',{name:'Excluir fotos de 16/10/2026'}).click();
+  await expect(page.getByRole('heading',{name:'16/10/2026'})).toHaveCount(0);
   await page.getByRole('button',{name:'Voltar ao acompanhamento'}).click();
   await page.getByRole('button',{name:/Medidas corporais/}).click();
-  await page.getByRole('button',{name:'Abrir 3 fotos de 19/10/2026'}).click();
-  await expect(page.getByRole('dialog',{name:'Foto Frente de 19/10/2026'})).toBeVisible();
+  await page.getByRole('button',{name:'Abrir 3 fotos de 18/10/2026'}).click();
+  await expect(page.getByRole('dialog',{name:'Foto Frente de 18/10/2026'})).toBeVisible();
   await expect(page.locator('.body-photo-grid').first()).toHaveCSS('display','flex');
 });
 
