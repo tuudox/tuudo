@@ -89,10 +89,10 @@ test('Google calendar keeps Today focused on events and puts connection controls
   await page.getByRole('button',{name:'Desconectar Google Agenda',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Compromisso de teste',exact:true})).toHaveCount(0);
   await page.getByRole('button',{name:'Conectar Google Agenda',exact:true}).click();
-  await expect(page.getByRole('region',{name:'Sua agenda'}).getByRole('heading',{name:'Compromisso de teste',exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Compromisso de teste',exact:true})).toBeVisible();
   await page.clock.fastForward(3600_000);
   await expect.poll(getAccessCalls).toBeGreaterThan(2);
-  await expect(page.getByRole('region',{name:'Sua agenda'}).getByRole('heading',{name:'Compromisso de teste',exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Compromisso de teste',exact:true})).toBeVisible();
 });
 test('denied consent leaves events hidden and offers another attempt',async({page})=>{
   await setup(page,'denied');await page.goto('/agenda');
@@ -107,6 +107,37 @@ test('shows a safe, specific message when Google rejects the OAuth client secret
   await page.getByRole('button',{name:'Conectar Google Agenda',exact:true}).click();
   await expect(page.getByRole('alert')).toContainText('Confira se o segredo pertence ao mesmo cliente OAuth Web');
   await expect(page.getByRole('button',{name:'Conectar Google Agenda',exact:true})).toBeEnabled();
+});
+
+test('Agenda creates, edits and removes a TUUDO commitment',async({page})=>{
+  await setup(page);
+  let saved:{id:string;title:string;notes:string;starts_at:string;duration_minutes:number;reminder_minutes:number|null;created_at:string;updated_at:string}|null=null;
+  await page.route('https://iqsuankjqwpklwvlnfgy.supabase.co/rest/v1/agenda_events**',async route=>{
+    const method=route.request().method();
+    if(method==='GET')return route.fulfill({json:saved?[saved]:[]});
+    if(method==='POST'||method==='PATCH'){
+      const data=route.request().postDataJSON() as Partial<NonNullable<typeof saved>>;
+      saved={id:saved?.id||'550e8400-e29b-41d4-a716-446655440010',title:data.title||saved?.title||'',notes:data.notes||'',starts_at:data.starts_at||saved?.starts_at||'',duration_minutes:data.duration_minutes||30,reminder_minutes:data.reminder_minutes??null,created_at:saved?.created_at||new Date().toISOString(),updated_at:new Date().toISOString()};
+      return route.fulfill({status:200,json:saved});
+    }
+    if(method==='DELETE'){saved=null;return route.fulfill({status:204,body:''});}
+    return route.fulfill({status:405});
+  });
+  await page.setViewportSize({width:390,height:844});
+  await page.goto('/agenda');
+  await page.getByRole('button',{name:'Novo compromisso'}).click();
+  const dialog=page.getByRole('dialog');
+  await dialog.getByLabel('Título').fill('Consulta marcada');
+  await dialog.getByLabel('Lembrete no celular').selectOption('none');
+  await dialog.getByRole('button',{name:'Salvar compromisso'}).click();
+  await expect(page.getByRole('heading',{name:'Consulta marcada',exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Editar',exact:true}).click();
+  await dialog.getByLabel('Título').fill('Consulta atualizada');
+  await dialog.getByRole('button',{name:'Salvar alterações'}).click();
+  await expect(page.getByRole('heading',{name:'Consulta atualizada',exact:true})).toBeVisible();
+  page.on('dialog',alert=>void alert.accept());
+  await page.getByRole('button',{name:'Excluir Consulta atualizada'}).click();
+  await expect(page.getByRole('heading',{name:'Consulta atualizada',exact:true})).toHaveCount(0);
 });
 
 test('calendar restores a valid token after reload without requesting Google authorization',async({page})=>{

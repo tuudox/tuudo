@@ -28,11 +28,14 @@ export function WorkoutNotifications({plan,userId,onSave}:{plan?:TrainingPlan;us
       }else{
         await onSave({...plan,workoutReminders:false});
         if('serviceWorker' in navigator&&'PushManager' in window){
-          const registration=await navigator.serviceWorker.getRegistration();
-          const subscription=await registration?.pushManager.getSubscription();
-          if(subscription){
-            await supabase.functions.invoke('push-subscriptions',{body:{action:'unsubscribe',endpoint:subscription.endpoint}});
-            await subscription.unsubscribe();
+          const agendaResult=await supabase.from('agenda_events').select('id').eq('user_id',userId).not('reminder_minutes','is',null).gt('starts_at',new Date().toISOString()).limit(1);
+          if(!agendaResult.error&&!agendaResult.data?.length){
+            const registration=await navigator.serviceWorker.getRegistration();
+            const subscription=await registration?.pushManager.getSubscription();
+            if(subscription){
+              await supabase.functions.invoke('push-subscriptions',{body:{action:'unsubscribe',endpoint:subscription.endpoint}});
+              await subscription.unsubscribe();
+            }
           }
         }
       }

@@ -22,10 +22,10 @@ const FinanceScreen = lazy(() => import("./features/finance/FinanceScreen").then
 const WorkoutScreen = lazy(() => import("./features/workouts/WorkoutEntry").then(m => ({ default: m.WorkoutEntry })));
 import { CaptureDialog } from "./components/CaptureDialog";
 import { PwaStatus } from "./components/PwaStatus";
-import { CalendarPanel } from "./features/calendar/CalendarPanel";
 import { useGoogleCalendar } from "./features/calendar/useGoogleCalendar";
 import { BrandMark } from "./components/DayOverview";
 import { TodayDashboard } from "./components/TodayDashboard";
+import { AgendaScreen } from "./features/calendar/AgendaScreen";
 import { AuthProvider } from "./features/auth/AuthContext";
 import { useAuth } from "./features/auth/auth-state";
 import { AuthScreen } from "./features/auth/AuthScreen";
@@ -45,9 +45,10 @@ const modules = [
 ];
 function AppContent() {
   const auth = useAuth();
-  const calendar = useGoogleCalendar(auth.session?.user.id);
   const location = useLocation();
   const navigate = useNavigate();
+  const agendaDate = location.pathname === '/agenda' ? new URLSearchParams(location.search).get('date') || undefined : undefined;
+  const calendar = useGoogleCalendar(auth.session?.user.id, agendaDate);
   const preferences = useUiPreferences();
   const currentPath = location.pathname;
   useLayoutEffect(() => {
@@ -270,7 +271,7 @@ function AppContent() {
             />
             <Route path="/mais" element={<div className="more-hub"><AccountProfileEditor/><section className="more-destinations" aria-label="Outros módulos">
               <NavLink className="more-destination-secondary" to="/metas"><Target size={26}/><div><h2>Metas</h2><p>Acompanhe seus objetivos e próximos passos.</p></div><ArrowUpRight/></NavLink>
-              <NavLink to="/agenda"><CalendarDays size={26}/><div><h2>Agenda e calendários</h2><p>Conecte sua agenda e escolha os calendários exibidos.</p></div><ArrowUpRight/></NavLink>
+              <NavLink to="/agenda"><CalendarDays size={26}/><div><h2>Agenda e calendários</h2><p>Planeje compromissos, tarefas e atividades da semana.</p></div><ArrowUpRight/></NavLink>
               <NavLink to="/financas?view=manage"><Wallet size={26}/><div><h2>Cadastros financeiros</h2><p>Gerencie as contas e os cartões do TUUDO.</p></div><ArrowUpRight/></NavLink>
               <NavLink to="/financas?view=reconciliation"><ClipboardCheck size={26}/><div><h2>Conciliação financeira</h2><p>Confira os saldos das contas com seus extratos.</p></div><ArrowUpRight/></NavLink>
               <NavLink to="/dados"><Wallet size={26}/><div><h2>Dados e backup</h2><p>Baixe ou restaure todos os dados do seu espaço.</p></div><ArrowUpRight/></NavLink>
@@ -279,7 +280,7 @@ function AppContent() {
             <Route
               path="/agenda"
               element={
-                <CalendarPanel calendar={calendar} demo={!auth.session} full onEnter={()=>auth.setDemo(false)}/>
+                <AgendaScreen key={auth.session?.user.id||'demo'} calendar={calendar} demo={!auth.session} userId={auth.session?.user.id} tasks={tasks} tasksLoading={loading} tasksBusy={busy} onToggleTask={toggle} onAddTask={add} onEnter={()=>auth.setDemo(false)} onDateChange={date=>navigate(`/agenda?date=${date}`,{replace:true})}/>
               }
             />
             <Route

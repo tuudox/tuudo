@@ -60,6 +60,15 @@ test('workout additions survive complete backup parsing',()=>{
   expect(parsed.tables.training_plans[0].state.targets).toEqual(state.targets);
 });
 
+test('agenda events round-trip and reject unsupported reminder times',()=>{
+  const copy=structuredClone(backup) as {tables:Record<string,unknown>};
+  copy.tables.agenda_events=[{id:'550e8400-e29b-41d4-a716-446655440003',title:'Consulta',notes:'Levar exames',starts_at:'2026-10-20T13:00:00.000Z',duration_minutes:30,reminder_minutes:15,created_at:'2026-10-18T00:00:00.000Z',updated_at:'2026-10-18T00:00:00.000Z'}];
+  expect(parseAppBackup(JSON.stringify(copy)).tables.agenda_events[0]).toMatchObject({title:'Consulta',reminder_minutes:15});
+  const invalid=structuredClone(copy) as {tables:{agenda_events:Array<Record<string,unknown>>}};
+  invalid.tables.agenda_events[0].reminder_minutes=10;
+  expect(()=>parseAppBackup(JSON.stringify(invalid))).toThrow('compromissos inválidos');
+});
+
 test('full app backup rejects workout plans with mismatched weekdays', () => {
   const invalid = structuredClone(backup) as { tables: Record<string, unknown> };
   const plans = invalid.tables.training_plans as Array<{ state: ReturnType<typeof createTrainingPlan> }>;

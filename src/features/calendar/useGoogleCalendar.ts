@@ -26,7 +26,7 @@ function calendarError(error: unknown, fallback: string) {
   return error instanceof Error ? error.message : fallback;
 }
 
-export function useGoogleCalendar(userId?: string) {
+export function useGoogleCalendar(userId?: string, requestedDate?: string) {
   const configured = Boolean(clientId);
   const [sdkReady, setSdkReady] = useState(false);
   const [sdkAttempt, setSdkAttempt] = useState(0);
@@ -45,7 +45,8 @@ export function useGoogleCalendar(userId?: string) {
   const mounted = useRef(true);
   const authGeneration = useRef(0);
   const refreshInFlight = useRef<Promise<AccessToken | null> | null>(null);
-  const date = calendarDate(new Date(now));
+  const todayDate = calendarDate(new Date(now));
+  const date = requestedDate && /^\d{4}-\d{2}-\d{2}$/.test(requestedDate) && Number.isFinite(Date.parse(`${requestedDate}T12:00:00Z`)) && new Date(`${requestedDate}T12:00:00Z`).toISOString().slice(0,10)===requestedDate ? requestedDate : todayDate;
 
   const refreshAccess = useCallback((force = false) => {
     if (!userId) return Promise.resolve(null);
@@ -291,6 +292,7 @@ export function useGoogleCalendar(userId?: string) {
     events: loadedDate === date ? events : [],
     error,
     date,
+    todayDate,
     now,
     connect,
     disconnect,

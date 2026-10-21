@@ -17,6 +17,12 @@ export type Database = {
         Update: { title?: string; done?: boolean };
         Relationships: [];
       };
+      agenda_events: {
+        Row: { id: string; user_id: string; title: string; notes: string; starts_at: string; duration_minutes: number; reminder_minutes: number | null; created_at: string; updated_at: string };
+        Insert: { id?: string; user_id: string; title: string; notes?: string; starts_at: string; duration_minutes?: number; reminder_minutes?: number | null };
+        Update: { title?: string; notes?: string; starts_at?: string; duration_minutes?: number; reminder_minutes?: number | null };
+        Relationships: [];
+      };
       category_budgets: {
         Row: { id: string; user_id: string; month: string; category: string; limit_cents: number; created_at: string; updated_at: string };
         Insert: { id?: string; user_id: string; month: string; category: string; limit_cents: number };
@@ -45,6 +51,7 @@ export type Database = {
     Views: { [_ in never]: never };
     Functions: {
       replace_tuudo_app_backup: { Args: { p_backup: Json }; Returns: Json };
+      replace_tuudo_agenda_backup: { Args: { p_events: Json }; Returns: number };
     };
     Enums: { [_ in never]: never };
     CompositeTypes: { [_ in never]: never };

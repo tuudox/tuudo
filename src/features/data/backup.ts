@@ -5,6 +5,7 @@ import { validateTrainingPlan, type TrainingPlan } from '../workouts/workout-pla
 export type BackupTask = { id: string; title: string; done: boolean; version: number; created_at: string; updated_at: string };
 export type BackupBudget = { id: string; month: string; category: string; limit_cents: number; created_at: string; updated_at: string };
 export type BackupTrainingPlan = { id: string; schema_version: 1; state: TrainingPlan; created_at: string; updated_at: string };
+export type BackupAgendaEvent = { id: string; title: string; notes: string; starts_at: string; duration_minutes: number; reminder_minutes: number | null; created_at: string; updated_at: string };
 export type AppBackup = {
   format: 'tuudo.app.backup';
   version: 1;
@@ -15,6 +16,7 @@ export type AppBackup = {
     finance_snapshot: { schema_version: 1; state: FinanceData; updated_at: string } | null;
     finance_notification_preferences: { days_ahead: 3 | 7 | 14 | 30; excluded_account_ids: string[]; excluded_card_ids: string[]; updated_at: string };
     training_plans: BackupTrainingPlan[];
+    agenda_events: BackupAgendaEvent[];
   };
 };
 
@@ -186,5 +188,9 @@ export function parseAppBackup(raw: string): AppBackup {
     return {id:uuid(item.id),schema_version:1 as const,state:cleanState,created_at:dateTime(item.created_at),updated_at:dateTime(item.updated_at)};
   });
   if(new Set(training_plans.map(item=>item.id)).size!==training_plans.length)throw new Error('Há planejamentos de treino duplicados no arquivo.');
-  return { format: 'tuudo.app.backup', version: 1, exported_at: dateTime(root.exported_at), tables: { tasks, category_budgets: budgets, finance_snapshot, finance_notification_preferences, training_plans } };
+  const eventsSource=tables.agenda_events===undefined?[]:tables.agenda_events;
+  if(!Array.isArray(eventsSource)||eventsSource.length>50000)throw new Error('A lista de compromissos da Agenda está inválida.');
+  const agenda_events=eventsSource.map(value=>{const item=row(value),title=text(item.title,120).trim(),notes=text(item.notes??'',500),duration=Number(item.duration_minutes),reminder=item.reminder_minutes===null||item.reminder_minutes===undefined?null:Number(item.reminder_minutes);if(!title||!Number.isInteger(duration)||duration<5||duration>1440||reminder!==null&&![0,5,15,30,60].includes(reminder))throw new Error('Há compromissos inválidos no arquivo.');return {id:uuid(item.id),title,notes,starts_at:dateTime(item.starts_at),duration_minutes:duration,reminder_minutes:reminder,created_at:dateTime(item.created_at),updated_at:dateTime(item.updated_at)};});
+  if(new Set(agenda_events.map(item=>item.id)).size!==agenda_events.length)throw new Error('Há compromissos duplicados no arquivo.');
+  return { format: 'tuudo.app.backup', version: 1, exported_at: dateTime(root.exported_at), tables: { tasks, category_budgets: budgets, finance_snapshot, finance_notification_preferences, training_plans, agenda_events } };
 }
