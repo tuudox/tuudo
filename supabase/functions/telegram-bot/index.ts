@@ -207,7 +207,11 @@ async function callback(update: Update) {
     return call('editMessageReplyMarkup', { chat_id: msg.chat.id, message_id: msg.message_id, reply_markup: { inline_keyboard: [] } });
   }
   const result = await db!.from('telegram_pending_actions').update({ status: 'processing' }).eq('id', id).eq('user_id', linked.user_id).eq('status', 'pending').gt('expires_at', new Date().toISOString()).select('kind,payload').maybeSingle();
-  if (result.error || !result.data) return call('answerCallbackQuery', { callback_query_id: cb.id, text: 'Ação expirada ou já processada.' });
+  if (result.error) {
+    console.error('telegram_pending_action_claim_failed', { code: result.error.code, message: result.error.message });
+    return call('answerCallbackQuery', { callback_query_id: cb.id, text: 'Não consegui validar a confirmação. Envie a mensagem novamente.' });
+  }
+  if (!result.data) return call('answerCallbackQuery', { callback_query_id: cb.id, text: 'Esta confirmação expirou ou já foi usada. Envie a mensagem novamente.' });
   try {
     if (result.data.kind === 'agenda') {
       const p = result.data.payload as { title: string; notes: string; starts_at: string; duration_minutes: number; reminder_minutes: number };
@@ -224,12 +228,18 @@ async function callback(update: Update) {
       }
       if (saved.error) throw saved.error;
     } else throw new Error('Unsupported action');
-    await db!.from('telegram_pending_actions').update({ status: 'completed' }).eq('id', id).eq('user_id', linked.user_id);
-    await call('answerCallbackQuery', { callback_query_id: cb.id, text: 'Salvo no TUUDO.' });
-    return call('editMessageReplyMarkup', { chat_id: msg.chat.id, message_id: msg.message_id, reply_markup: { inline_keyboard: [] } });
-  } catch {
+    const completed = await db!.from('telegram_pending_actions').update({ status: 'completed' }).eq('id', id).eq('user_id', linked.user_id);
+    if (completed.error) throw completed.error;
+  } catch (error) {
+    console.error('telegram_action_save_failed', { kind: result.data.kind, error: error instanceof Error ? error.message : String(error) });
     await db!.from('telegram_pending_actions').update({ status: 'failed' }).eq('id', id).eq('user_id', linked.user_id);
-    return call('answerCallbackQuery', { callback_query_id: cb.id, text: 'Falha ao salvar. Confira seus dados no TUUDO.' });
+    return call('answerCallbackQuery', { callback_query_id: cb.id, text: 'Não consegui salvar. O TUUDO não foi atualizado; envie a mensagem novamente.' });
+  }
+  try {
+    await call('answerCallbackQuery', { callback_query_id: cb.id, text: 'Salvo no TUUDO.' });
+    return await call('editMessageReplyMarkup', { chat_id: msg.chat.id, message_id: msg.message_id, reply_markup: { inline_keyboard: [] } });
+  } catch (error) {
+    console.error('telegram_confirmation_ui_update_failed', { error: error instanceof Error ? error.message : String(error) });
   }
 }
 
