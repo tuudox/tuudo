@@ -90,6 +90,8 @@
 .exercise-picker-card h4 { margin:1px 0; color:var(--ink); font:650 .94rem/1.25 var(--font-display,Sora,sans-serif); }
 .exercise-picker-card-copy>small { overflow:hidden; color:var(--muted); font-size:.72rem; text-overflow:ellipsis; white-space:nowrap; }
 .exercise-picker-card-copy p { display:-webkit-box; overflow:hidden; margin:4px 0 0; color:var(--muted); font-size:.76rem; line-height:1.35; -webkit-box-orient:vertical; -webkit-line-clamp:2; }
+.exercise-source-attribution { display:block; margin-top:8px; color:var(--muted); font-size:.68rem; line-height:1.35; }
+.exercise-source-attribution a { color:var(--mineral); text-decoration:underline; text-underline-offset:2px; }
 .exercise-picker-card-footer { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:8px; margin-top:12px; padding-top:9px; border-top:1px solid var(--line); }
 .exercise-picker-card-footer details { min-width:0; }
 .exercise-picker-card-footer summary { display:flex; align-items:center; min-height:40px; color:var(--mineral); font-size:.78rem; cursor:pointer; }

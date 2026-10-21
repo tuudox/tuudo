@@ -3,3 +3,4 @@
 @media(max-width:420px){.offshore-hero{padding:19px}.offshore-hero-icon{width:44px;height:44px}.offshore-record{grid-template-columns:8px minmax(0,1fr) auto;gap:7px}.offshore-record-main>b{font-size:.9rem}.offshore-record-main>span{font-size:.75rem}.offshore-icon-actions{gap:1px}.offshore-icon-actions button{width:29px;height:29px}.offshore-form-grid{grid-template-columns:1fr}.offshore-full{grid-column:auto}.offshore-form-actions .primary,.offshore-form-actions .capture{flex:1}.offshore-error{align-items:flex-start;flex-direction:column}}
 
 .offshore-hero.panel{background:#153f51;color:#fff}.offshore-hero h2{color:#fff}
+.offshore-hero.panel{background:var(--surface);color:var(--ink);border:1px solid var(--line)}.offshore-hero h2{color:var(--ink)}.offshore-hero p{color:var(--muted)}.offshore-hero .eyebrow{color:var(--accent,#e9791a)}.offshore-hero-icon{color:var(--accent,#e9791a)}

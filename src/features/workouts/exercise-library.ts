@@ -1,9 +1,10 @@
 import type { WorkoutFocus } from './workout-plan';
 import catalog from './exercise-catalog.json' with { type: 'json' };
+import wgerCatalog from './wger-exercise-catalog.json' with { type: 'json' };
 
 export type LibraryExercise = {
   id: string; name: string; focus: WorkoutFocus; equipment: string;
-  primary: string; secondary: string; instructions: string[]; aliases?: string[];hasImages?:boolean;sourceImagePaths?:string[];secondaryRegions?:WorkoutFocus[];category?:string;level?:string;
+  primary: string; secondary: string; instructions: string[]; aliases?: string[];hasImages?:boolean;sourceImagePaths?:string[];secondaryRegions?:WorkoutFocus[];category?:string;level?:string;source?:string;sourceUrl?:string;sourceAuthor?:string;license?:string;licenseUrl?:string;
 };
 
 // Curadoria inicial em português. IDs e imagens: yuhonas/free-exercise-db (Unlicense).
@@ -17,16 +18,23 @@ const curatedExercises: LibraryExercise[] = [
   { id:'Dumbbell_Bicep_Curl', name:'Rosca com halteres', focus:'arms', equipment:'Halteres', primary:'Bíceps', secondary:'Antebraços', instructions:['Fique em pé com os halteres ao lado do corpo e palmas para a frente.','Flexione os cotovelos sem deslocá-los para a frente ou balançar o tronco.','Desça os halteres devagar até a posição inicial.'] },
   { id:'Triceps_Pushdown', name:'Tríceps na polia', focus:'arms', equipment:'Polia alta', primary:'Tríceps', secondary:'Nenhum destacado no catálogo', instructions:['Segure a barra da polia alta e mantenha os cotovelos junto ao tronco.','Estenda os cotovelos, levando a barra para baixo.','Retorne devagar sem afastar os braços do corpo.'] },
   { id:'Barbell_Squat', name:'Agachamento com barra', focus:'legs', equipment:'Barra e suporte', primary:'Quadríceps', secondary:'Glúteos, posteriores da coxa, panturrilhas e lombar', instructions:['Posicione a barra sobre a parte superior das costas e firme os pés no chão.','Flexione quadris e joelhos, mantendo o tronco estável e os joelhos alinhados aos pés.','Retorne empurrando o chão, sem perder o alinhamento.'] },
-  { id:'Leg_Press', name:'Leg press', focus:'legs', equipment:'Máquina de leg press', primary:'Quadríceps', secondary:'Glúteos, posteriores da coxa e panturrilhas', instructions:['Ajuste o banco e apoie os pés na plataforma, mantendo costas e quadril apoiados.','Flexione os joelhos até onde conseguir manter o quadril estável.','Empurre a plataforma sem travar os joelhos.'] },
+  { id:'Leg_Press', name:'Leg press', aliases:['Legpress','Leg press 45','Leg press 45°','Leg press 45º','Leg press horizontal','Leg press inclinado'], focus:'legs', equipment:'Máquina de leg press', primary:'Quadríceps', secondary:'Glúteos, posteriores da coxa e panturrilhas', instructions:['Ajuste o banco e apoie os pés na plataforma, mantendo costas e quadril apoiados.','Flexione os joelhos até onde conseguir manter o quadril estável.','Empurre a plataforma sem travar os joelhos.'] },
   { id:'Lying_Leg_Curls', name:'Mesa flexora', focus:'legs', equipment:'Mesa flexora', primary:'Posteriores da coxa', secondary:'Nenhum destacado no catálogo', instructions:['Deite de barriga para baixo e ajuste o rolo acima dos calcanhares.','Flexione os joelhos, aproximando os calcanhares dos glúteos sem levantar o quadril.','Estenda as pernas devagar, mantendo o controle.'] },
   { id:'Butt_Lift_Bridge', name:'Ponte de glúteos', focus:'glutes', equipment:'Peso corporal', primary:'Glúteos', secondary:'Posteriores da coxa', instructions:['Deite de costas com joelhos flexionados e pés apoiados no chão.','Eleve o quadril contraindo os glúteos, sem exagerar na curvatura lombar.','Desça o quadril devagar até a posição inicial.'] },
   { id:'Plank', name:'Prancha', focus:'core', equipment:'Peso corporal', primary:'Abdômen', secondary:'Nenhum destacado no catálogo', instructions:['Apoie os antebraços e as pontas dos pés no chão, com cotovelos abaixo dos ombros.','Mantenha cabeça, tronco e quadril alinhados e o abdômen firme.','Sustente a posição respirando normalmente; encerre quando perder o alinhamento.'] },
 ];
 
-export const exerciseLibrary:LibraryExercise[]=[...curatedExercises,...(catalog as LibraryExercise[]).filter(item=>!curatedExercises.some(curated=>curated.id===item.id))];
+export const exerciseLibrary:LibraryExercise[]=[...curatedExercises,...(catalog as LibraryExercise[]).filter(item=>!curatedExercises.some(curated=>curated.id===item.id)),...(wgerCatalog as LibraryExercise[])];
+
+const strengthCategories=new Set(['strength','olympic weightlifting','plyometrics','powerlifting','strongman']);
+export function isStrengthExercise(exercise:LibraryExercise){
+  // Curated exercises predate the imported catalog and intentionally have no category.
+  return !exercise.category||strengthCategories.has(exercise.category);
+}
 
 export function findLibraryExercise(name: string) {
-  return exerciseLibrary.find(exercise => exercise.name === name || exercise.aliases?.includes(name));
+  const term=normalizeExerciseText(name);
+  return exerciseLibrary.find(exercise => normalizeExerciseText(exercise.name)===term || exercise.aliases?.some(alias=>normalizeExerciseText(alias)===term));
 }
 
 export function secondaryExerciseRegions(name:string):WorkoutFocus[]{
@@ -53,7 +61,7 @@ export function exerciseEquipmentGroup(value:string){
 }
 
 export function findSimilarExercises(exercise:LibraryExercise){
-  const candidates=exerciseLibrary.filter(item=>item.id!==exercise.id&&item.category==='strength'&&item.focus===exercise.focus);
+  const candidates=exerciseLibrary.filter(item=>item.id!==exercise.id&&isStrengthExercise(item)&&item.focus===exercise.focus);
   const targetPrimary=normalizeExerciseText(exercise.primary);
   const samePrimary=candidates.filter(item=>normalizeExerciseText(item.primary)===targetPrimary);
   // Keep alternatives on the exact same primary muscle whenever the catalog
