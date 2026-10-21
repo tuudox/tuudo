@@ -360,6 +360,7 @@ html[data-theme="dark"] .due-alerts-list li.due-today .due-alerts-kind,html[data
 .investment-list article { grid-template-columns:1fr; }
 .investment-main { display:grid; min-width:0; gap:3px; }
 .investment-main strong { margin-top:5px; font-size:1.08rem; }
+.investment-list .investment-main > strong { width:max-content; max-width:100%; white-space:nowrap; overflow-wrap:normal; word-break:normal; font-size:clamp(.88rem,4vw,1.08rem); font-variant-numeric:tabular-nums; }
 .investment-main .investment-performance { font-size:.86rem; font-weight:600; font-variant-numeric:tabular-nums; }
 .investment-performance.positive { color:#237b68; }
 .investment-performance.negative { color:#a94d4d; }
