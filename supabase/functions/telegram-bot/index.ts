@@ -73,7 +73,7 @@ async function query(userId: string, chat: number, text: string) {
     const accounts = Array.isArray(data?.state?.accounts) ? data.state.accounts as Array<{ name?: string; currency?: string; balance?: number; archived?: boolean }> : [];
     const active = accounts.filter(account => account.currency === 'BRL' && !account.archived);
     if (!active.length) return send(chat, 'Não encontrei contas em reais cadastradas em Finanças.');
-    const money = (value: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
+    const money = (cents: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(cents / 100);
     return send(chat, `Saldo das contas em reais: <b>${money(active.reduce((sum, account) => sum + (Number(account.balance) || 0), 0))}</b>\n${active.map(account => `${html(account.name || 'Conta')}: ${money(Number(account.balance) || 0)}`).join('\n')}`);
   }
   if (/\b(agenda|compromissos?|hoje)\b/i.test(text)) {
