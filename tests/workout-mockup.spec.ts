@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { createTrainingPlan } from '../src/features/workouts/workout-plan';
+import { exerciseLibrary } from '../src/features/workouts/exercise-library';
 import { workoutGamification } from '../src/features/workouts/workout-gamification';
 
 test('workout overview uses Tuudo navigation and avoids sample-only metrics', async ({ page }) => {
@@ -44,11 +45,17 @@ test('workout overview uses Tuudo navigation and avoids sample-only metrics', as
   await expect(page.getByRole('heading', { name: 'Monte o treino de Segunda' })).toBeVisible();
   const exerciseSearch=page.getByRole('searchbox',{name:'Buscar exercício'});
   await expect(exerciseSearch).toBeVisible();
+  await expect(exerciseSearch).toBeFocused();
   expect(await exerciseSearch.evaluate(element => getComputedStyle(element).fontSize)).toBe('16px');
   await exerciseSearch.fill('Leg Press com Postura Fechada');
   const exerciseCard=page.locator('.exercise-picker-card').filter({has:page.locator('h4',{hasText:/^Leg Press com Postura Fechada$/i})}).first();
   await expect(exerciseCard).toContainText('Quadríceps');
   await exerciseCard.getByRole('button',{name:'Adicionar à ficha'}).click();
+  await page.getByRole('button',{name:'Buscar na biblioteca'}).click();
+  await expect(exerciseSearch).toBeFocused();
+  await exerciseSearch.fill('ELEVACAO LATERAL NA MAQUINA');
+  await expect(page.locator('.exercise-picker-card h4',{hasText:'Elevação lateral na máquina'})).toBeVisible();
+  await page.getByRole('button',{name:'Fechar busca'}).click();
   await page.getByRole('button', { name: 'Exercício personalizado' }).click();
   const exerciseEditor = page.getByRole('region', { name: 'Exercício 2' });
   await exerciseEditor.getByRole('textbox', { name: 'Nome do exercício' }).fill('Agachamento livre');
@@ -236,4 +243,27 @@ test('body map uses filled anatomical muscle shapes for both views', async ({ pa
   await page.getByLabel('Região para detalhes').selectOption('legs');
   await expect(maps.nth(0).getByRole('button', { name: 'Pernas: 0' }).first()).toHaveAttribute('aria-pressed', 'true');
   await expect(maps.nth(0).getByRole('button', { name: 'Peito: 0' }).first()).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('personalizes an exercise directly from its workout card and saves its photo and description',async({page})=>{
+  const plan=createTrainingPlan({goal:'hypertrophy',frequency:3,weekdays:[1,3,5],setup:'full_gym',focus:[],experience:'beginner'});
+  const noPhoto=exerciseLibrary.find(exercise=>exercise.hasImages===false)!;
+  plan.days[0].exercises[0]={...plan.days[0].exercises[0],name:noPhoto.name,focus:noPhoto.focus};
+  await page.addInitScript(value=>{sessionStorage.setItem('tuudo.demo','true');localStorage.setItem('tuudo.demo.training-plan.v1',JSON.stringify(value));},plan);
+  await page.goto('/treinos?tab=plan');
+  const day=page.locator('.workout-day').first();
+  await day.locator('.workout-day-preview summary').click();
+  const item=day.locator('.workout-day-preview li').filter({hasText:noPhoto.name});
+  await item.getByText('Ver execução e músculos').click();
+  await item.getByRole('button',{name:'Adicionar foto e descrição à ficha'}).click();
+  await item.getByLabel('Descrição e instruções').fill('Ajuste o apoio e execute o movimento com controle.');
+  await item.getByLabel(`Adicionar foto de ${noPhoto.name}`).setInputFiles('public/exercises/Leg_Press/0.jpg');
+  await expect(item.locator('.workout-custom-photo-preview img')).toBeVisible();
+  await item.getByRole('button',{name:'Salvar na ficha'}).click();
+  await expect(item.getByRole('button',{name:'Editar este exercício da ficha'})).toBeVisible();
+  const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('tuudo.demo.training-plan.v1')||'{}'));
+  const copy=saved.customExercises[0];
+  expect(copy.instructions[0]).toBe('Ajuste o apoio e execute o movimento com controle.');
+  expect(copy.imageDataUrl).toMatch(/^data:image\/jpeg;base64,/);
+  expect(saved.days[0].exercises[0].customExerciseId).toBe(copy.id);
 });

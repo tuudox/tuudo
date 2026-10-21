@@ -34,6 +34,7 @@ export default defineConfig({
       },
       injectManifest: {
         globPatterns: ["**/*.{js,css,html,png,jpg,woff2,svg}"],
+        globIgnores: ["**/exercises/**", "**/assets/exercise-catalog-*.js", "**/assets/wger-exercise-catalog-*.js"],
       },
     }),
   ],

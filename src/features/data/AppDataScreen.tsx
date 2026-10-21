@@ -7,7 +7,6 @@ import { parseAppBackup, type AppBackup, type BackupAgendaEvent, type BackupOffs
 import type { FinanceData } from '../finance/finance-data';
 import type { Database } from '../../lib/database.types';
 import { defaultDueAlertPreferences } from '../finance/due-alert-preferences';
-import { emptyOffshoreTracking } from '../offshore/offshore-data';
 import './data.css';
 
 const MAX_FILE_SIZE = 20 * 1024 * 1024;
@@ -27,7 +26,7 @@ export function AppDataScreen() {
     try {
       const userId = auth.session.user.id;
       type TaskRow = Pick<Database['public']['Tables']['tasks']['Row'], 'id' | 'title' | 'done' | 'version' | 'created_at' | 'updated_at'>;
-      type BudgetRow = Pick<Database['public']['Tables']['category_budgets']['Row'], 'id' | 'month' | 'category' | 'limit_cents' | 'created_at' | 'updated_at'>;
+      type BudgetRow = Pick<Database['public']['Tables']['category_budgets']['Row'], 'id' | 'month' | 'currency' | 'category' | 'limit_cents' | 'created_at' | 'updated_at'>;
       const [tasks, budgets, financeResult, preferencesResult, trainingResult, agendaResult, offshoreResult] = await Promise.all([
         (async () => {
           const rows: TaskRow[] = [];
@@ -42,7 +41,7 @@ export function AppDataScreen() {
         (async () => {
           const rows: BudgetRow[] = [];
           for (let offset = 0; offset < 50000; offset += 1000) {
-            const { data, error } = await supabase.from('category_budgets').select('id,month,category,limit_cents,created_at,updated_at').eq('user_id', userId).order('month').range(offset, offset + 999);
+            const { data, error } = await supabase.from('category_budgets').select('id,month,currency,category,limit_cents,created_at,updated_at').eq('user_id', userId).order('month').range(offset, offset + 999);
             if (error) throw error;
             const page = data ?? []; rows.push(...page);
             if (page.length < 1000) return rows;
@@ -66,7 +65,7 @@ export function AppDataScreen() {
         format: 'tuudo.app.backup', version: 1, exported_at: new Date().toISOString(),
         tables: {
           tasks: tasks.map(({ id, title, done, version, created_at, updated_at }) => ({ id, title, done, version, created_at, updated_at })),
-          category_budgets: budgets.map(({ id, month, category, limit_cents, created_at, updated_at }) => ({ id, month, category, limit_cents, created_at, updated_at })),
+          category_budgets: budgets.map(({ id, month, currency, category, limit_cents, created_at, updated_at }) => ({ id, month, currency: currency as 'BRL' | 'USD', category, limit_cents, created_at, updated_at })),
           finance_snapshot: financeResult.data ? {
             schema_version: 1,
             state: financeResult.data.state as FinanceData,
@@ -114,13 +113,6 @@ export function AppDataScreen() {
     try {
       const { error: restoreError } = await supabase.rpc('replace_tuudo_app_backup', { p_backup: backup as unknown as import('../../lib/database.types').Json });
       if (restoreError) throw restoreError;
-      const {error:agendaRestoreError}=await supabase.rpc('replace_tuudo_agenda_backup',{p_events:backup.tables.agenda_events as unknown as import('../../lib/database.types').Json});
-      if(agendaRestoreError)throw agendaRestoreError;
-      if (backup.tables.offshore_snapshot !== undefined) {
-        const state = backup.tables.offshore_snapshot?.state ?? emptyOffshoreTracking;
-        const { error: offshoreRestoreError } = await supabase.rpc('replace_tuudo_offshore_backup', { p_state: state as unknown as import('../../lib/database.types').Json });
-        if (offshoreRestoreError) throw offshoreRestoreError;
-      }
       setBackup(null);
       setMessage('Todos os dados do arquivo foram restaurados para esta conta. Recarregue para atualizar as telas.');
       setReloadReady(true);

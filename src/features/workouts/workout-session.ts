@@ -54,7 +54,7 @@ export function replaceWorkoutExercise(session:WorkoutSession,exerciseIndex:numb
   const current=session.exercises[exerciseIndex];
   if(!current||!replacement.name.trim()||current.name===replacement.name)throw new Error('Escolha outro exercício para fazer a troca.');
   const completed=session.sets.filter(set=>set.exerciseIndex===exerciseIndex);
-  const nextExercise:PlannedWorkoutDay['exercises'][number]={name:replacement.name,focus:replacement.focus,sets:current.sets,reps:current.reps,restSeconds:current.restSeconds};
+  const nextExercise:PlannedWorkoutDay['exercises'][number]={name:replacement.name,focus:replacement.focus,sets:current.sets,reps:current.reps,restSeconds:current.restSeconds,...(replacement.customExerciseId?{customExerciseId:replacement.customExerciseId}:{})};
   let exercises=[...session.exercises],sets=[...session.sets],selectedIndex=exerciseIndex;
   if(completed.length){
     if(session.exercises.length>=24)throw new Error('Este treino chegou ao limite de exercícios para preservar as séries já feitas.');

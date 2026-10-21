@@ -37,7 +37,7 @@ const muscleNames = {
   'gluteus maximus': 'Glúteos', 'gluteus medius': 'Glúteos', 'gastrocnemius': 'Panturrilhas',
   'soleus': 'Panturrilhas', 'erector spinae': 'Lombar', 'rhomboid': 'Região média das costas',
   'forearms': 'Antebraços', 'forearm': 'Antebraços',
-  'hamstring': 'Posteriores da coxa', 'hamstrings': 'Posteriores da coxa', 'chest': 'Peitoral',
+  'hamstring': 'Posteriores da coxa', 'chest': 'Peitoral',
   'arms': 'Braços', 'back': 'Costas', 'shoulders': 'Ombros', 'legs': 'Pernas',
   'abs': 'Abdômen', 'cardio': 'Cardio',
 };
@@ -52,9 +52,9 @@ const correctedNames = {
     'wger-475': 'Barra fixa', 'wger-477': 'Barra fixa assistida na máquina', 'wger-981': 'Subida no banco',
     'wger-194': 'Mergulho em barras paralelas', 'wger-454': 'Flexão pike', 'wger-615': 'Agachamento com barra',
     'wger-616': 'Agachamento com salto', 'wger-632': 'Agachamento sumô', 'wger-570': 'Encolhimento de ombros',
-    'wger-984': 'Afundo', 'wger-999': 'Afundo reverso', 'wger-991': 'Afundo estático sem peso',
-    'wger-992': 'Afundo estático sem peso', 'wger-990': 'Coice de glúteo no solo', 'wger-718': 'Agachamento isométrico na parede',
-  'wger-272': 'Rosca martelo', 'wger-1654': 'Elevação lateral na máquina', 'wger-983': 'Corrida com joelhos altos',
+    'wger-984': 'Afundo', 'wger-999': 'Afundo reverso',
+    'wger-990': 'Coice de glúteo no solo', 'wger-718': 'Agachamento isométrico na parede',
+  'wger-272': 'Rosca martelo', 'wger-983': 'Corrida com joelhos altos',
   'wger-993': 'Pular corda', 'wger-986': 'Agachamento lateral', 'wger-987': 'Agachamento lateral',
   'wger-988': 'Agachamento búlgaro sem peso', 'wger-989': 'Agachamento búlgaro sem peso',
   'wger-991': 'Agachamento dividido sem peso', 'wger-992': 'Agachamento dividido sem peso',
@@ -125,7 +125,7 @@ function exerciseCategory(item, name) {
   return 'strength';
 }
 
-function exerciseFocus(item, primary, name) {
+function exerciseFocus(item, primary) {
   if (item.category?.name === 'Cardio') return 'cardio';
   const label = normalize(muscleLabel(item.muscles[0] || { name: primary }));
   if (/abdomen|obliqu|core/.test(label)) return 'core';
@@ -147,7 +147,7 @@ for (const item of sourceExercises) {
   const name = correctedNames[`wger-${item.id}`] || translation.name?.trim();
   const instructions = toPlainText(translation.description);
   const primary = correctedPrimary[`wger-${item.id}`] || item.muscles.map(muscleLabel).filter(Boolean).join(', ') || muscleNames[normalize(item.category?.name)] || item.category?.name || 'Não especificado';
-  const focus = correctedFocus[`wger-${item.id}`] || exerciseFocus(item, primary, name);
+  const focus = correctedFocus[`wger-${item.id}`] || exerciseFocus(item, primary);
   if (!instructions.length) { skipped.noInstructions++; continue; }
   if (!focus) { skipped.missingFocus++; continue; }
   if (!name || seenNames.has(normalize(name))) { skipped.duplicate++; continue; }

@@ -22,12 +22,22 @@ test('full app backup includes every saved data group and preserves finance cont
   const parsed = parseAppBackup(JSON.stringify(backup));
   expect(parsed.tables.tasks).toHaveLength(1);
   expect(parsed.tables.category_budgets).toHaveLength(1);
+  expect(parsed.tables.category_budgets[0].currency).toBe('BRL');
   expect(parsed.tables.finance_snapshot?.state.imported).toBe(false);
   expect(parsed.tables.finance_snapshot?.state.investments).toEqual([{ id: 'inv-1', ticker: 'TESTE' }]);
   expect(parsed.tables.finance_snapshot?.state.exchanges).toEqual([{ id: 'fx-1', rate: 1 }]);
   expect(parsed.tables.finance_snapshot?.state.statementImports?.[0].rows[0].description).toBe('Tarifa');
   expect(parsed.tables.finance_notification_preferences).toMatchObject({ days_ahead: 7, excluded_account_ids: ['checking'], excluded_card_ids: ['card-1'] });
   expect(parsed.tables.training_plans[0].state).toMatchObject({ split: 'Corpo inteiro · 3 dias', profile: { focus: ['legs'] }, days: [{ weekday: 1 }, { weekday: 3 }, { weekday: 5 }] });
+});
+
+test('budget backup preserves separate currencies and rejects duplicate category limits',()=>{
+  const copy=structuredClone(backup) as {tables:Record<string,unknown>};
+  const budgetRows=copy.tables.category_budgets as Array<Record<string,unknown>>;
+  budgetRows.push({id:'550e8400-e29b-41d4-a716-446655440004',month:'2026-10-01',currency:'USD',category:'Moradia',limit_cents:50000,created_at:'2026-10-18T00:00:00.000Z',updated_at:'2026-10-18T00:00:00.000Z'});
+  expect(parseAppBackup(JSON.stringify(copy)).tables.category_budgets.map(item=>item.currency)).toEqual(['BRL','USD']);
+  budgetRows.push({...budgetRows[0],id:'550e8400-e29b-41d4-a716-446655440005'});
+  expect(()=>parseAppBackup(JSON.stringify(copy))).toThrow('categorias de orçamento repetidas');
 });
 
 test('full app backup rejects files that omit a data group', () => {

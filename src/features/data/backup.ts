@@ -4,7 +4,7 @@ import { validateTrainingPlan, type TrainingPlan } from '../workouts/workout-pla
 import { normalizeOffshoreTracking, type OffshoreTracking } from '../offshore/offshore-data';
 
 export type BackupTask = { id: string; title: string; done: boolean; version: number; created_at: string; updated_at: string };
-export type BackupBudget = { id: string; month: string; category: string; limit_cents: number; created_at: string; updated_at: string };
+export type BackupBudget = { id: string; month: string; currency: 'BRL' | 'USD'; category: string; limit_cents: number; created_at: string; updated_at: string };
 export type BackupTrainingPlan = { id: string; schema_version: 1; state: TrainingPlan; created_at: string; updated_at: string };
 export type BackupAgendaEvent = { id: string; title: string; notes: string; starts_at: string; duration_minutes: number; reminder_minutes: number | null; created_at: string; updated_at: string };
 export type BackupOffshoreTracking = { schema_version: 1; state: OffshoreTracking; updated_at: string };
@@ -138,6 +138,10 @@ function validateFinance(state: Row): FinanceData {
   return { ...state, accounts, movements, transfers, cards, charges, investmentOperations, investmentQuotes, statementImports, imported: typeof state.imported === 'boolean' ? state.imported : true } as unknown as FinanceData;
 }
 
+export function validateFinanceSnapshot(value: unknown): FinanceData {
+  return validateFinance(row(value));
+}
+
 export function parseAppBackup(raw: string): AppBackup {
   const root = row(JSON.parse(raw));
   if (root.format !== 'tuudo.app.backup' || root.version !== 1) throw new Error('Este arquivo não é um backup completo do TUUDO compatível.');
@@ -153,10 +157,12 @@ export function parseAppBackup(raw: string): AppBackup {
   const budgets = tables.category_budgets.map(value => {
     const item = row(value);
     const month = text(item.month, 10), category = text(item.category, 120).trim();
-    if (!/^\d{4}-(0[1-9]|1[0-2])-01$/.test(month) || !category || !Number.isSafeInteger(item.limit_cents) || Number(item.limit_cents) < 0 || Number(item.limit_cents) > 100000000000) throw new Error('Há limites de orçamento inválidos no arquivo.');
-    return { id: uuid(item.id), month, category, limit_cents: Number(item.limit_cents), created_at: dateTime(item.created_at), updated_at: dateTime(item.updated_at) };
+    const currency = item.currency ?? 'BRL';
+    if (!/^\d{4}-(0[1-9]|1[0-2])-01$/.test(month) || !category || !['BRL', 'USD'].includes(String(currency)) || !Number.isSafeInteger(item.limit_cents) || Number(item.limit_cents) < 0 || Number(item.limit_cents) > 100000000000) throw new Error('Há limites de orçamento inválidos no arquivo.');
+    return { id: uuid(item.id), month, currency: currency as 'BRL' | 'USD', category, limit_cents: Number(item.limit_cents), created_at: dateTime(item.created_at), updated_at: dateTime(item.updated_at) };
   });
   if (new Set(budgets.map(item => item.id)).size !== budgets.length) throw new Error('Há limites duplicados no arquivo.');
+  if (new Set(budgets.map(item => `${item.month}:${item.currency}:${item.category.toLocaleLowerCase('pt-BR')}`)).size !== budgets.length) throw new Error('Há categorias de orçamento repetidas no arquivo.');
   let finance_snapshot: AppBackup['tables']['finance_snapshot'] = null;
   if (tables.finance_snapshot !== null) {
     const snapshot = row(tables.finance_snapshot);

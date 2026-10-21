@@ -57,6 +57,13 @@ test('swapping a partially completed exercise preserves its sets and shifts late
   expect(()=>validateWorkoutSessions([result.session])).not.toThrow();
 });
 
+test('keeps the personal-library link when swapping to a custom exercise during a session',()=>{
+  const session=startWorkout(makePlan(),1).sessions![0];
+  const replacement={name:'Puxada personalizada',focus:session.exercises[0].focus,sets:3,reps:'8–12',restSeconds:90,customExerciseId:'custom-123e4567-e89b-12d3-a456-426614174000'};
+  const result=replaceWorkoutExercise(session,0,replacement);
+  expect(result.session.exercises[0]).toMatchObject({name:replacement.name,customExerciseId:replacement.customExerciseId});
+});
+
 test('rejects duplicated, invalid or unlinked sets',()=>{
   const session=startWorkout(makePlan(),1).sessions![0];
   const set={exerciseIndex:0,setIndex:0,value:10,unit:'reps' as const,loadKg:0,completedAt:new Date().toISOString()};

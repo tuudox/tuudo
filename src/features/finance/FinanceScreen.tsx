@@ -18,6 +18,7 @@ import { QuickEntryDialog } from './QuickEntryDialog';
 import { DueAlerts } from './DueAlerts';
 import { buildDueAlerts, type DueAlert } from './due-alerts';
 import { defaultDueAlertPreferences, normalizeDueAlertPreferences, readDueAlertPreferences, saveDueAlertPreferences } from './due-alert-preferences';
+import { currentSaoPauloMonth } from './reports-data';
 
 export function FinanceScreen() {
   const auth = useAuth();
@@ -72,14 +73,15 @@ export function FinanceScreen() {
     return () => window.clearTimeout(timer);
   }, [userId, duePreferencesHydratedFor, savedDuePreferences]);
   const [today] = useState(() => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()));
-  const [month, setMonth] = useState('2026-10');
+  const [month, setMonth] = useState(() => currentSaoPauloMonth());
   const [currency, setCurrency] = useState('BRL');
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('todos');
   const [account, setAccount] = useState('todas');
   const [cardToOpen, setCardToOpen] = useState('');
   const [financeSync, setFinanceSync] = useState<'idle' | 'loading' | 'saving' | 'saved' | 'error'>('idle');
-  const loadedSnapshot = useRef(false);
+  const [saveAttempt, setSaveAttempt] = useState(0);
+  const [loadedSnapshotFor, setLoadedSnapshotFor] = useState<string | null>(null);
   const ledger = useRef<HTMLElement>(null);
   const mobileMenu = useRef<HTMLDetailsElement>(null);
   const viewLabels: Record<typeof view, string> = { summary: 'Resumo e contas', budget: 'Orçamento', reports: 'Análises', investments: 'Patrimônio', exchange: 'Câmbio', cards: 'Faturas', entries: 'Lançamentos', manage: 'Cadastros', reconciliation: 'Conciliação' };
@@ -87,33 +89,44 @@ export function FinanceScreen() {
   const configurationView = view === 'manage' || view === 'reconciliation';
   useEffect(() => {
     const client = supabase;
-    if (!auth.session?.user.id || !client) return;
+    const currentUserId = auth.session?.user.id;
+    setLoadedSnapshotFor(null);
+    setData(emptyFinance);
+    if (!currentUserId || !client) { setFinanceSync('idle'); return; }
     let active = true;
     setFinanceSync('loading');
-    void Promise.resolve(client.from('finance_snapshots').select('state').eq('user_id', auth.session.user.id).maybeSingle())
-      .then(({ data: row, error }) => {
+    void Promise.resolve(client.from('finance_snapshots').select('state').eq('user_id', currentUserId).maybeSingle())
+      .then(async ({ data: row, error }) => {
         if (!active) return;
         if (error) { setFinanceSync('error'); return; }
-        const snapshot = row?.state as Partial<FinanceData> | undefined;
-        if (snapshot && Array.isArray(snapshot.accounts) && Array.isArray(snapshot.movements) && Array.isArray(snapshot.cards) && Array.isArray(snapshot.charges)) {
-          setData({ ...snapshot, imported: true, balanceDate: typeof snapshot.balanceDate === 'string' ? snapshot.balanceDate : null } as FinanceData);
-        }
-        loadedSnapshot.current = true;
+        if (row?.state) {
+          try {
+            const { validateFinanceSnapshot } = await import('../data/backup');
+            const snapshot = validateFinanceSnapshot(row.state);
+            if (!active) return;
+            setData({ ...snapshot, imported: true, balanceDate: snapshot.balanceDate ?? null });
+          } catch { if (active) setFinanceSync('error'); return; }
+        } else setData(emptyFinance);
+        setLoadedSnapshotFor(currentUserId);
         setFinanceSync('saved');
       }).catch(() => active && setFinanceSync('error'));
     return () => { active = false; };
   }, [auth.session?.user.id]);
   useEffect(() => {
     const client = supabase;
-    if (!auth.session?.user.id || !client || !loadedSnapshot.current) return;
+    const currentUserId = auth.session?.user.id;
+    if (!currentUserId || !client || loadedSnapshotFor !== currentUserId) return;
     const timer = window.setTimeout(() => {
       setFinanceSync('saving');
-      void Promise.resolve(client.from('finance_snapshots').upsert({ user_id: auth.session!.user.id, schema_version: 1, state: data as unknown as Record<string, unknown> }, { onConflict: 'user_id' }))
+      void import('../data/backup').then(({ validateFinanceSnapshot }) => {
+        const validData = validateFinanceSnapshot(data);
+        return client.from('finance_snapshots').upsert({ user_id: currentUserId, schema_version: 1, state: validData as unknown as Record<string, unknown> }, { onConflict: 'user_id' });
+      })
         .then(({ error }) => setFinanceSync(error ? 'error' : 'saved'))
         .catch(() => setFinanceSync('error'));
     }, 650);
     return () => window.clearTimeout(timer);
-  }, [auth.session?.user.id, data]);
+  }, [auth.session?.user.id, data, loadedSnapshotFor, saveAttempt]);
   const isInvestmentAccount = (id: string, name: string) =>
     /nomad|rico/i.test(name) || data.investments?.some(item => item.accountId === id) === true ||
     data.investmentOperations?.some(item => item.accountId === id) === true;
@@ -154,7 +167,12 @@ export function FinanceScreen() {
     setQuickOpen(false);
     setSearchParams({ view: 'entries' }, { replace: true });
   }
-  return <div className="finance-screen" aria-busy={financeSync === 'loading' || financeSync === 'saving'}>
+  const snapshotReady = loadedSnapshotFor === (userId ?? null);
+  if (!snapshotReady && financeSync === 'error') return <section className="finance-screen panel" role="alert"><h2>Não foi possível carregar seus dados financeiros</h2><p>Confira sua conexão e tente novamente. Seus dados não foram alterados.</p><button type="button" className="capture" onClick={() => window.location.reload()}>Tentar novamente</button></section>;
+  if (!snapshotReady || financeSync === 'loading') return <section className="finance-screen panel" role="status" aria-busy="true">Carregando seus dados financeiros…</section>;
+  return <div className="finance-screen" aria-busy={financeSync === 'saving'}>
+    {financeSync === 'saving' && <p className="finance-sync-message" role="status">Salvando alterações na sua conta…</p>}
+    {financeSync === 'error' && loadedSnapshotFor === userId && <p className="finance-sync-message" role="alert">Não foi possível salvar as alterações. Confira sua conexão e tente novamente. <button type="button" className="capture" onClick={() => setSaveAttempt(value => value + 1)}>Tentar novamente</button></p>}
     {!configurationView && <><div className="finance-navigation"><nav className="finance-views" aria-label="Visões financeiras">{everydayViews.map(key => <button key={key} aria-pressed={view === key} onClick={() => selectView(key)}>{viewLabels[key]}</button>)}</nav><button type="button" className="primary finance-launch" onClick={()=>setQuickOpen(true)}><Plus size={18}/>Lançar</button></div><details ref={mobileMenu} className="finance-mobile-menu"><summary><span>Finanças</span><b>{viewLabels[view]}</b><span aria-hidden="true">⌄</span></summary><div className="finance-mobile-menu-list">{everydayViews.map(key => <button key={key} type="button" className={view === key ? 'active' : ''} onClick={() => selectView(key)}>{viewLabels[key]}</button>)}</div></details></>}
     {view === 'reconciliation' ? <AccountReconciliation data={data} onChange={setData}/> : view === 'manage' ? <AccountManagement data={data} onChange={setData}/> : view === 'budget' ? <BudgetScreen data={data} month={month} currency={currency} userId={auth.session?.user.id}/> : view === 'reports' ? <ReportsScreen data={data} month={month} currency={currency} userId={auth.session?.user.id}/> : view === 'investments' ? <InvestmentsScreen data={data} onChange={setData}/> : view === 'exchange' ? <ExchangeScreen data={data}/> : view === 'entries' ? <EntriesScreen data={data} month={month} onMonthChange={changeMonth} onChange={setData} onOpenCards={()=>{setCardToOpen('');setView('cards');}}/> : view === 'cards' ? <CardsScreen key={data.cards.map(c => c.id).join(',')+cardToOpen} initialCardId={cardToOpen} data={data} month={month} onMonthChange={changeMonth} onChange={setData}/> : <>
     <div className="finance-period"><div><span className="eyebrow">SEU MÊS EM PERSPECTIVA</span><div className="finance-month"><button aria-label="Mês anterior" onClick={() => shift(-1)}><ChevronLeft size={20}/></button><h2 aria-live="polite">{monthName}</h2><button aria-label="Próximo mês" onClick={() => shift(1)}><ChevronRight size={20}/></button></div></div><div className="finance-global-filters"><label>Conta<select aria-label="Conta" value={account} onChange={e => setAccount(e.target.value)}><option value="todas">Todas as contas</option>{accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label><label>Moeda<select aria-label="Moeda" value={currency} onChange={e => {setCurrency(e.target.value);setAccount('todas');}}>{[...new Set(data.accounts.map(a => a.currency))].map(c => <option key={c}>{c}</option>)}</select></label></div></div>

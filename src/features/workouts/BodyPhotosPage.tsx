@@ -8,6 +8,7 @@ import type { TrainingPlan } from './workout-plan';
 type PhotoItem = { id: string; date: string; angle: BodyPhotoAngle; label: string; src: string };
 const legacyPhotos = (item: BodyMeasure): BodyPhotos => ({ ...item.photos, ...(!item.photos?.front && item.photo ? { front: item.photo } : {}) });
 const formatDate = (date: string) => date.split('-').reverse().join('/');
+const emptyMeasures: BodyMeasure[] = [];
 
 export function BodyPhotosPage({ plan, onSave, openDate, onClearOpenDate }: { plan: TrainingPlan; onSave: (plan: TrainingPlan) => Promise<void>; openDate: string | null; onClearOpenDate: () => void }) {
   const now = useWorkoutClock();
@@ -22,7 +23,7 @@ export function BodyPhotosPage({ plan, onSave, openDate, onClearOpenDate }: { pl
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
   const [olderDate, setOlderDate] = useState('');
   const [newerDate, setNewerDate] = useState('');
-  const measures = plan.measures || [];
+  const measures = plan.measures ?? emptyMeasures;
   const snapshots = useMemo(() => {
     const byDate = new Map<string, { id: string; date: string; photos: BodyPhotos }>();
     for (const item of measures) {
@@ -46,18 +47,16 @@ export function BodyPhotosPage({ plan, onSave, openDate, onClearOpenDate }: { pl
     const frame = window.requestAnimationFrame(() => formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
     return () => window.cancelAnimationFrame(frame);
   }, [formOpen]);
-  useEffect(() => { if (viewerIndex !== null) viewerRef.current?.focus(); }, [viewerIndex]);
+  const routedViewerIndex = openDate ? photoItems.findIndex(item => item.date === openDate) : -1;
+  const activeViewerIndex = viewerIndex ?? (routedViewerIndex >= 0 ? routedViewerIndex : null);
+  useEffect(() => { if (activeViewerIndex !== null) viewerRef.current?.focus(); }, [activeViewerIndex]);
   useEffect(() => () => { Object.values(previews).forEach(url => URL.revokeObjectURL(url)); }, [previews]);
-  useEffect(() => {
-    if (!openDate) return;
-    const index = photoItems.findIndex(item => item.date === openDate);
-    if (index >= 0) setViewerIndex(index);
-    onClearOpenDate();
-  }, [openDate, photoItems, onClearOpenDate]);
 
   function startNew() { setDate(workoutDate(now)); setEditingDate(null); setFiles({}); setError(''); setFormOpen(true); }
   function editDate(value: string) { setDate(value); setEditingDate(value); setFiles({}); setError(''); setFormOpen(true); }
   function changeFile(angle: BodyPhotoAngle, file?: File) { setFiles(current => ({ ...current, [angle]: file })); }
+  function closeViewer() { setViewerIndex(null); onClearOpenDate(); }
+  function moveViewer(delta: number) { if (activeViewerIndex !== null) setViewerIndex((activeViewerIndex + delta + photoItems.length) % photoItems.length); }
 
   async function savePhotos(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -70,7 +69,7 @@ export function BodyPhotosPage({ plan, onSave, openDate, onClearOpenDate }: { pl
       const targetPhotoEntry = targetEntries.find(item => item.photo || Object.values(item.photos || {}).some(Boolean));
       const sourcePhotoEntry = source.find(item => item.photo || Object.values(item.photos || {}).some(Boolean));
       if (editingDate && editingDate !== date && targetPhotoEntry) throw new Error('Já existe um registro de fotos nessa data. Escolha outra data ou abra o registro existente.');
-      const photos = editingDate ? sourcePhotos : targetEntries.reduce<BodyPhotos>((result, item) => ({ ...result, ...legacyPhotos(item) }), {});
+      const photos = { ...(editingDate ? sourcePhotos : targetEntries.reduce<BodyPhotos>((result, item) => ({ ...result, ...legacyPhotos(item) }), {})) };
       const current = movingDate ? targetPhotoEntry || targetEntries.find(item => !item.photo && !Object.values(item.photos || {}).length) : editingDate ? sourcePhotoEntry : targetPhotoEntry || targetEntries.find(item => !item.photo && !Object.values(item.photos || {}).length);
       const selected = Object.keys(files).filter(angle => files[angle as BodyPhotoAngle]).length;
       if (!Object.values(photos).some(Boolean) && selected < 3) throw new Error('Escolha ao menos três fotos para criar o registro: frente, costas e uma lateral.');
@@ -121,7 +120,7 @@ export function BodyPhotosPage({ plan, onSave, openDate, onClearOpenDate }: { pl
   const compareNewer = newerDate || snapshots[0]?.date || '';
   const older = snapshots.find(item => item.date === compareOlder);
   const newer = snapshots.find(item => item.date === compareNewer);
-  const viewerPhoto = viewerIndex === null ? undefined : photoItems[viewerIndex];
+  const viewerPhoto = activeViewerIndex === null ? undefined : photoItems[activeViewerIndex];
 
   return <section className="body-photos-page" aria-labelledby="body-photos-title">
     <div className="body-photos-heading"><div><span className="eyebrow">ACOMPANHAMENTO CORPORAL</span><h2 id="body-photos-title">Fotos de evolução</h2><p>Organize suas fotos por data e compare os mesmos ângulos ao longo do tempo.</p></div></div>
@@ -139,6 +138,6 @@ export function BodyPhotosPage({ plan, onSave, openDate, onClearOpenDate }: { pl
       <div className="body-photo-gallery" aria-label="Galeria de fotos agrupadas por data">{snapshots.map(snapshot => <article className="body-photo-date-card" key={snapshot.id}><div className="body-photo-date-heading"><div><span>REGISTRO</span><h3>{formatDate(snapshot.date)}</h3></div><div className="body-photo-card-actions"><button type="button" className="body-text-button" onClick={() => editDate(snapshot.date)}>Editar registro</button><button type="button" className="body-photo-delete" disabled={saving} onClick={()=>void deletePhotos(snapshot.date)} aria-label={`Excluir fotos de ${formatDate(snapshot.date)}`} title="Excluir registro de fotos"><Trash2 size={17}/></button></div></div><div className="body-photo-grid">{bodyPhotoAngles.map(([angle, label]) => snapshot.photos[angle] ? <button type="button" className="body-photo-tile" key={angle} onClick={() => setViewerIndex(photoItems.findIndex(item => item.id === `${snapshot.id}-${angle}`))} aria-label={`Abrir foto ${label} de ${formatDate(snapshot.date)}`}><img src={snapshot.photos[angle]} alt={`${label} · ${formatDate(snapshot.date)}`} loading="lazy"/><span>{label}</span></button> : null)}</div></article>)}</div>
       {snapshots.length > 1 && <section className="body-photo-compare" aria-labelledby="body-photo-compare-title"><div><h3 id="body-photo-compare-title">Comparar evolução</h3><p>Veja os mesmos ângulos em duas datas.</p></div><div className="body-photo-compare-selects"><label>Data inicial<select value={compareOlder} onChange={event => setOlderDate(event.target.value)}>{snapshots.slice().reverse().map(item => <option key={item.id} value={item.date}>{formatDate(item.date)}</option>)}</select></label><label>Data mais recente<select value={compareNewer} onChange={event => setNewerDate(event.target.value)}>{snapshots.map(item => <option key={item.id} value={item.date}>{formatDate(item.date)}</option>)}</select></label></div>{compareOlder === compareNewer ? <p className="body-photos-hint">Escolha duas datas diferentes para comparar.</p> : <div className="body-photo-compare-grid">{bodyPhotoAngles.map(([angle, label]) => <article key={angle}><h4>{label}</h4><div>{[older, newer].map((snapshot, index) => <figure key={index}>{snapshot?.photos[angle] ? <img src={snapshot.photos[angle]} alt={`${label} em ${formatDate(snapshot.date)}`} loading="lazy"/> : <span className="body-photo-missing">Sem foto</span>}<figcaption>{formatDate(index === 0 ? compareOlder : compareNewer)}</figcaption></figure>)}</div></article>)}</div>}</section>}
     </>}
-    {viewerPhoto && <div className="body-photo-viewer" role="dialog" aria-modal="true" aria-label={`Foto ${viewerPhoto.label} de ${formatDate(viewerPhoto.date)}`} tabIndex={-1} ref={viewerRef} onKeyDown={event => { if (event.key === 'Escape') setViewerIndex(null); if (event.key === 'ArrowLeft') setViewerIndex(index => index === null ? null : (index - 1 + photoItems.length) % photoItems.length); if (event.key === 'ArrowRight') setViewerIndex(index => index === null ? null : (index + 1) % photoItems.length); }} onClick={() => setViewerIndex(null)}><div className="body-photo-viewer-panel" onClick={event => event.stopPropagation()}><div className="body-photo-viewer-head"><div><span>{viewerPhoto.label}</span><strong>{formatDate(viewerPhoto.date)}</strong><small>{viewerIndex! + 1} de {photoItems.length}</small></div><button type="button" className="body-icon-button" aria-label="Fechar foto" onClick={() => setViewerIndex(null)}><X size={21}/></button></div><div className="body-photo-viewer-image"><button type="button" className="body-photo-viewer-arrow" aria-label="Foto anterior" onClick={() => setViewerIndex(index => index === null ? null : (index - 1 + photoItems.length) % photoItems.length)}><ChevronLeft size={22}/></button><img src={viewerPhoto.src} alt={`${viewerPhoto.label} · ${formatDate(viewerPhoto.date)}`}/><button type="button" className="body-photo-viewer-arrow" aria-label="Próxima foto" onClick={() => setViewerIndex(index => index === null ? null : (index + 1) % photoItems.length)}><ChevronRight size={22}/></button></div></div></div>}
+    {viewerPhoto && <div className="body-photo-viewer" role="dialog" aria-modal="true" aria-label={`Foto ${viewerPhoto.label} de ${formatDate(viewerPhoto.date)}`} tabIndex={-1} ref={viewerRef} onKeyDown={event => { if (event.key === 'Escape') closeViewer(); if (event.key === 'ArrowLeft') moveViewer(-1); if (event.key === 'ArrowRight') moveViewer(1); }} onClick={closeViewer}><div className="body-photo-viewer-panel" onClick={event => event.stopPropagation()}><div className="body-photo-viewer-head"><div><span>{viewerPhoto.label}</span><strong>{formatDate(viewerPhoto.date)}</strong><small>{activeViewerIndex! + 1} de {photoItems.length}</small></div><button type="button" className="body-icon-button" aria-label="Fechar foto" onClick={closeViewer}><X size={21}/></button></div><div className="body-photo-viewer-image"><button type="button" className="body-photo-viewer-arrow" aria-label="Foto anterior" onClick={() => moveViewer(-1)}><ChevronLeft size={22}/></button><img src={viewerPhoto.src} alt={`${viewerPhoto.label} · ${formatDate(viewerPhoto.date)}`}/><button type="button" className="body-photo-viewer-arrow" aria-label="Próxima foto" onClick={() => moveViewer(1)}><ChevronRight size={22}/></button></div></div></div>}
   </section>;
 }

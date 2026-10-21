@@ -24,19 +24,19 @@ export function ReportsScreen({ data, month: initialMonth, currency: initialCurr
   const topCategory = current.byCategory[0];
   const categorySpend = current.byCategory.reduce((sum, [, value]) => sum + value, 0);
   const hasTransactions = current.income !== 0 || current.expenses !== 0 || current.investmentBuys !== 0 || current.investmentSales !== 0;
-  const budgetKey = `${userId || ''}:${month}`;
+  const budgetKey = `${userId || ''}:${month}:${currency}`;
   const budgets = budgetState.key === budgetKey ? budgetState.rows : {};
 
   useEffect(() => {
     let active = true;
     if (!userId || !supabase) return () => { active = false; };
-    void Promise.resolve(supabase.from('category_budgets').select('category,limit_cents').eq('user_id', userId).eq('month', `${month}-01`))
+    void Promise.resolve(supabase.from('category_budgets').select('category,limit_cents').eq('user_id', userId).eq('month', `${month}-01`).eq('currency', currency))
       .then(({ data: rows, error }) => {
         if (!active) return;
         setBudgetState({ key: budgetKey, rows: error ? {} : Object.fromEntries((rows ?? []).map(row => [row.category, Number(row.limit_cents)])) });
       }).catch(() => active && setBudgetState({ key: budgetKey, rows: {} }));
     return () => { active = false; };
-  }, [budgetKey, month, userId]);
+  }, [budgetKey, currency, month, userId]);
 
   const insights: string[] = [];
   if (expenseChangePercent !== null && previous.expenses > 0 && Math.abs(expenseChangePercent) >= 10) {
@@ -64,9 +64,9 @@ export function ReportsScreen({ data, month: initialMonth, currency: initialCurr
     </header>
 
     <div className="reports-cards reports-overview">
-      <article><span><ArrowDownLeft size={16}/> Entradas analisadas</span><strong>{money(current.income, currency)}</strong><small>{money(current.accountIncome, currency)} lançados em contas{current.dividends ? ` · ${money(current.dividends)} em proventos` : ''}</small></article>
-      <article><span><ArrowUpRight size={16}/> Despesas e cartões</span><strong>{money(current.expenses, currency)}</strong><small>{money(current.accountExpenses, currency)} em contas{currency === 'BRL' ? ` · ${money(current.cardExpenses)} em compras no cartão` : ''}</small></article>
-      <article className={net < 0 ? 'reports-negative' : 'reports-positive'}><span>{net < 0 ? <TrendingDown size={16}/> : <TrendingUp size={16}/>} Resultado do período</span><strong>{money(net, currency)}</strong><small>Entradas analisadas menos despesas</small></article>
+      <article><span><ArrowDownLeft size={16}/> Entradas registradas</span><strong>{money(current.income, currency)}</strong><small>Inclui lançamentos pendentes · {money(current.accountIncome, currency)} em contas{current.dividends ? ` · ${money(current.dividends)} em proventos` : ''}</small></article>
+      <article><span><ArrowUpRight size={16}/> Saídas registradas</span><strong>{money(current.expenses, currency)}</strong><small>Inclui despesas pendentes · {money(current.accountExpenses, currency)} em contas{currency === 'BRL' ? ` · ${money(current.cardExpenses)} em compras no cartão` : ''}</small></article>
+      <article className={net < 0 ? 'reports-negative' : 'reports-positive'}><span>{net < 0 ? <TrendingDown size={16}/> : <TrendingUp size={16}/>} Resultado registrado</span><strong>{money(net, currency)}</strong><small>Inclui valores pendentes; consulte o impacto pendente e a projeção de caixa</small></article>
       <article><span><WalletCards size={16}/> Impacto pendente</span><strong>{money(current.pendingNet, currency)}</strong><small>{money(current.pendingExpenses - current.pendingCardExpenses, currency)} a pagar em contas · {money(current.pendingCardExpenses, currency)} em faturas · {money(current.pendingIncome, currency)} a receber</small></article>
     </div>
 

@@ -16,10 +16,14 @@ Sem configuração de banco, a tela de acesso oferece somente a demonstração. 
 - Tarefas da conta: captura, leitura e conclusão no Supabase, sem persistência local do conteúdo privado.
 - Sessões isoladas; saída fecha a interface da conta e apaga a sessão local. A demonstração tem armazenamento próprio, nunca importado automaticamente.
 - Conflitos de edição detectados por versão; erros mantêm o formulário aberto e pedem recarregamento.
-- Hoje, Finanças, Treinos, Agenda, Metas e Assistente com o visual aprovado. Finanças, agenda, metas e treinos ainda são exemplos; somente as tarefas estão conectadas.
-- Manifest, ícones 192/512, shell offline, fontes locais e atualização manual da PWA. Login e tarefas reais exigem conexão.
+- Hoje reúne agenda, tarefas, saldos e atividade recente de treinos; os atalhos levam aos módulos correspondentes.
+- Finanças sincroniza um snapshot versionado por usuário, com contas, lançamentos, cartões, investimentos, cotações, conciliação e histórico. Orçamentos e preferências de alertas usam tabelas próprias. O snapshot continua em JSONB e é validado antes da leitura, gravação e restauração.
+- Treinos sincroniza uma ficha por usuário, sessões, cardio, metas, medidas, fotos e exercícios personalizados. O catálogo ilustrado é carregado quando a busca ou biblioteca é aberta; imagens e catálogo ficam fora do cache offline inicial.
+- Agenda combina eventos próprios do TUUDO e calendários Google autorizados. Compromissos do TUUDO são sincronizados no Supabase e podem gerar notificações locais no dispositivo, conforme a permissão do navegador.
+- Embarques sincroniza ciclos, cursos e horas extras em um snapshot separado por usuário. A importação do backup FinZen é iniciada pelo titular e mantém os dados no TUUDO.
+- Manifest, ícones 192/512, shell offline, fontes locais e atualização automática da PWA. Login e sincronização real exigem conexão; notificações dependem do suporte e das permissões do navegador.
 
-A demonstração mantém a data fictícia de 17/10/2026 e as tarefas na chave `tuudo.demo.tasks.v1`. A sessão usa `tuudo.auth.v1`. Sessões possuem tokens de acesso do usuário; nenhuma chave administrativa é enviada ao cliente.
+A demonstração mantém uma data fictícia e armazenamento próprio, sem misturar dados com contas autenticadas. A sessão usa `tuudo.auth.v1`. Sessões possuem tokens de acesso do usuário; nenhuma chave administrativa é enviada ao cliente.
 
 ## Infraestrutura exclusiva
 
@@ -31,7 +35,7 @@ Somente conexões Tuudo foram usadas. FinZen e GymVym não foram lidos, alterado
 
 ## Banco e segurança
 
-A migração em `supabase/migrations/` cria `tasks`, com RLS para SELECT/INSERT/UPDATE/DELETE por `auth.uid()`. O cliente só pode editar `title` e `done`. Proprietário, datas e versão não são editáveis pela API. O trigger de atualização roda como chamador, com search_path vazio. Anônimos não recebem acesso à tabela.
+As migrações em `supabase/migrations/` criam as tabelas por módulo e definem políticas RLS por `auth.uid()`. Orçamentos identificam a moeda na chave única; os registros anteriores recebem BRL. O snapshot financeiro permanece em JSONB, mas a aplicação valida referências, datas, moedas e valores antes de usá-lo. Anônimos não recebem acesso às tabelas privadas; nenhuma chave administrativa é enviada ao cliente.
 
 Antes de confirmar cadastro e recuperação em um ambiente, configure Authentication > URL Configuration no Supabase: Site URL para o endereço do aplicativo e Redirect URLs explícitas para `/` e `/recuperar`. O envio de e-mail depende da configuração/limites do Supabase; SMTP dedicado ainda não foi instalado.
 
@@ -49,5 +53,5 @@ O inventário do plano original é histórico. Consulte este README para o estad
 
 ## Aplicação hospedada
 
-Use https://tuudo-tuudox.vercel.app/ (endereço estável). A proteção da Vercel pode solicitar login. Veja docs/OPERACAO.md para configuração, validação e limites do backup diário de tarefas.
+Use https://tuudo-tuudox.vercel.app/ (endereço estável). A proteção da Vercel pode solicitar login. Veja [docs/OPERACAO.md](docs/OPERACAO.md) para publicação, migrações, backup completo e limites operacionais.
 

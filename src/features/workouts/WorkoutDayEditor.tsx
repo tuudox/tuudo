@@ -3,11 +3,13 @@ import { useState, type FormEvent } from 'react';
 import { replaceWorkoutDay } from './workout-day-actions';
 import { ExercisePicker } from './ExercisePicker';
 import { PlannedExerciseDetails } from './ExerciseLibrary';
-import { findLibraryExercise } from './exercise-library';
-import { weekdayLabel, workoutFocusAreas, type PlannedWorkoutDay, type TrainingPlan } from './workout-plan';
+import { customExercisesAsLibrary, findLibraryExercise } from './exercise-library';
+import { prepareProgressPhoto } from './body-progress';
+import { focusLabel, weekdayLabel, workoutFocusAreas, type CustomExercise, type PlannedWorkoutDay, type TrainingPlan } from './workout-plan';
 
 export function WorkoutDayEditor({ plan, weekday, onCancel, onSave, manualSetup = false }: { plan: TrainingPlan; weekday: number; onCancel: () => void; onSave: (plan: TrainingPlan) => Promise<void>; manualSetup?: boolean }) {
   const [day, setDay] = useState<PlannedWorkoutDay>(() => structuredClone(plan.days.find(item => item.weekday === weekday)!));
+  const [customExercises,setCustomExercises]=useState<CustomExercise[]>(()=>structuredClone(plan.customExercises||[]));
   const [showLibrary, setShowLibrary] = useState(day.exercises.length === 0);
   const [announcement, setAnnouncement] = useState('');
   const [error, setError] = useState('');
@@ -16,6 +18,8 @@ export function WorkoutDayEditor({ plan, weekday, onCancel, onSave, manualSetup 
   const nextEmptyDay = plan.days.find(item => item.weekday !== weekday && item.exercises.length === 0);
 
   function change(index: number, patch: Partial<PlannedWorkoutDay['exercises'][number]>) {
+    const current=day.exercises[index];
+    if(current?.customExerciseId&&(!('customExerciseId' in patch)||patch.customExerciseId===current.customExerciseId)&&('name' in patch||'focus' in patch))setCustomExercises(items=>items.map(item=>item.id===current.customExerciseId?{...item,...(patch.name!==undefined?{name:patch.name}:{}),...(patch.focus!==undefined?{focus:patch.focus,primary:focusLabel(patch.focus)}:{})}:item));
     setDay(current => ({ ...current, exercises: current.exercises.map((exercise, position) => position === index ? { ...exercise, ...patch } : exercise) }));
   }
   function move(index: number, offset: number) {
@@ -27,19 +31,23 @@ export function WorkoutDayEditor({ plan, weekday, onCancel, onSave, manualSetup 
   }
   function addFromLibrary(exercise: Parameters<Parameters<typeof ExercisePicker>[0]['onChoose']>[0]) {
     if (day.exercises.length >= 12) return;
-    setDay(current => ({ ...current, exercises: [...current.exercises, { name: exercise.name, focus: exercise.focus, sets: 3, reps: exercise.id === 'Plank' ? '30 s' : '8–12', restSeconds: 90 }] }));
+    setDay(current => ({ ...current, exercises: [...current.exercises, { name: exercise.name, focus: exercise.focus, sets: 3, reps: exercise.id === 'Plank' ? '30 s' : '8–12', restSeconds: 90,...(exercise.source==='user'?{customExerciseId:exercise.id}:{}) }] }));
     setShowLibrary(false);
     setAnnouncement(`${exercise.name} adicionado. Agora ajuste séries, repetições e descanso.`);
   }
   function addCustom() {
     if (day.exercises.length >= 12) return;
     const index = day.exercises.length + 1;
-    setDay(current => ({ ...current, exercises: [...current.exercises, { name: '', focus: 'chest', sets: 3, reps: '8–12', restSeconds: 90 }] }));
+    const id=`custom-${crypto.randomUUID()}`;
+    setCustomExercises(items=>[...items,{id,name:'',focus:'chest',equipment:'Peso corporal',primary:focusLabel('chest'),secondary:'',instructions:[],source:'user',category:'strength',level:'intermediate',hasImages:false}]);
+    setDay(current => ({ ...current, exercises: [...current.exercises, { name: '', focus: 'chest', sets: 3, reps: '8–12', restSeconds: 90,customExerciseId:id }] }));
     setAnnouncement(`Exercício personalizado ${index} adicionado. Preencha o nome e os detalhes.`);
   }
+  function changeCustom(id:string,patch:Partial<CustomExercise>){setCustomExercises(items=>items.map(item=>item.id===id?{...item,...patch}:item));}
+  async function addCustomPhoto(id:string,file:File){setError('');try{const imageDataUrl=await prepareProgressPhoto(file);changeCustom(id,{imageDataUrl});}catch(reason){setError(reason instanceof Error?reason.message:'Não foi possível preparar a foto.');}}
   async function submit(event: FormEvent) {
     event.preventDefault(); setError(''); setSaving(true);
-    try { await onSave(replaceWorkoutDay(plan, day)); }
+    try { await onSave(replaceWorkoutDay({...plan,customExercises:customExercises.filter(item=>item.name.trim())}, day)); }
     catch (reason) { setError(reason instanceof Error ? reason.message : 'Não foi possível salvar a ficha.'); }
     finally { setSaving(false); }
   }
@@ -67,7 +75,7 @@ export function WorkoutDayEditor({ plan, weekday, onCancel, onSave, manualSetup 
             <button className="capture" type="button" disabled={day.exercises.length >= 12} onClick={addCustom}><Plus size={17}/> Exercício personalizado</button>
           </div>
           {day.exercises.length === 0 && <p className="workout-editor-empty">Comece buscando um exercício ou crie um personalizado.</p>}
-          {showLibrary && <div className="workout-editor-picker"><ExercisePicker disabled={saving || day.exercises.length >= 12} onChoose={addFromLibrary}/></div>}
+          {showLibrary && <div className="workout-editor-picker"><ExercisePicker customExercises={customExercises.filter(item=>item.name.trim())} disabled={saving || day.exercises.length >= 12} onChoose={addFromLibrary}/></div>}
         </section>
 
         {announcement && <p className="workout-editor-announcement" role="status">{announcement}</p>}
@@ -79,8 +87,9 @@ export function WorkoutDayEditor({ plan, weekday, onCancel, onSave, manualSetup 
             <button type="button" className="workout-editor-icon-button" onClick={() => setDay(current => ({ ...current, exercises: current.exercises.filter((_, position) => position !== index) }))} aria-label={`Remover exercício ${index + 1}`} title="Remover"><Trash2 size={17}/></button>
           </div></div>
           <label>Nome do exercício<input required maxLength={100} value={exercise.name} placeholder="Ex.: Supino reto" onChange={event => change(index, { name: event.target.value })}/></label>
-          <details className="workout-editor-replace"><summary>Trocar por outro exercício</summary><ExercisePicker disabled={saving} similarTo={findLibraryExercise(exercise.name)} onChoose={replacement => change(index, { name: replacement.name, focus: replacement.focus, loadKg: undefined })}/></details>
-          <PlannedExerciseDetails name={exercise.name}/>
+          {exercise.customExerciseId&&customExercises.find(item=>item.id===exercise.customExerciseId)&&(()=>{const custom=customExercises.find(item=>item.id===exercise.customExerciseId)!;return <section className="workout-custom-exercise"><div><strong>Salvar na sua biblioteca pessoal</strong><p>A foto e a descrição ficam disponíveis nas próximas fichas desta conta.</p></div><label>Descrição do exercício <span className="workout-editor-optional">Opcional</span><textarea maxLength={1200} rows={3} value={custom.instructions[0]||''} placeholder="Descreva como executar o movimento…" onChange={event=>changeCustom(custom.id,{instructions:event.target.value.trim()? [event.target.value]:[]})}/></label><div className="workout-custom-photo-label"><label>Foto do exercício <span className="workout-editor-optional">Opcional</span><input type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" aria-label={`Foto de ${exercise.name||'exercício personalizado'}`} onChange={event=>{const file=event.currentTarget.files?.[0];event.currentTarget.value='';if(file)void addCustomPhoto(custom.id,file);}}/></label>{custom.imageDataUrl&&<span className="workout-custom-photo-preview"><img src={custom.imageDataUrl} alt={`Prévia da foto de ${exercise.name}`}/><button type="button" className="workout-editor-icon-button" aria-label={`Remover foto de ${exercise.name}`} onClick={()=>changeCustom(custom.id,{imageDataUrl:undefined})}>Remover foto</button></span>}<small>A imagem é reduzida para salvar na sua biblioteca.</small></div></section>;})()}
+          <details className="workout-editor-replace"><summary>Trocar por outro exercício</summary><ExercisePicker customExercises={customExercises.filter(item=>item.name.trim())} disabled={saving} similarTo={customExercisesAsLibrary(customExercises).find(item=>item.id===exercise.customExerciseId)||findLibraryExercise(exercise.name)} onChoose={replacement => change(index, { name: replacement.name, focus: replacement.focus, loadKg: undefined,customExerciseId:replacement.source==='user'?replacement.id:undefined })}/></details>
+          <PlannedExerciseDetails name={exercise.name} focus={exercise.focus} customExerciseId={exercise.customExerciseId} customExercises={customExercises}/>
           <div className="workout-editor-fields">
             <label>Região principal<select value={exercise.focus} onChange={event => change(index, { focus: event.target.value as typeof exercise.focus })}>{workoutFocusAreas.map(area => <option key={area.value} value={area.value}>{area.label}</option>)}</select></label>
             <label>Séries<input required type="number" inputMode="numeric" min={1} max={8} step={1} value={exercise.sets} onChange={event => change(index, { sets: event.target.valueAsNumber })}/></label>

@@ -1,0 +1,39 @@
+# Auditoria do TUUDO — correções aplicadas em 21/10/2026
+
+## Escopo e limite
+
+Revisão estática do código, das regras financeiras e de investimentos, dos módulos de agenda, treinos e embarques, das políticas Supabase/RLS, dos fluxos de backup, dos cabeçalhos de segurança, da documentação, do lint, do build e dos testes automatizados. A revisão não navegou pelas telas autenticadas do navegador nem capturou telas em execução; portanto, validação visual de celular e desktop ainda é uma etapa separada. Os achados de UI se limitam ao código e a testes automatizados.
+
+Não foram fornecidas diretrizes contábeis ou fiscais próprias. A revisão financeira avalia coerência interna e usa referências oficiais para apuração de renda variável; ela não certifica conformidade fiscal ou contábil.
+
+## Correções aplicadas
+
+- Orçamentos agora são separados por moeda na tabela, na chave única, nos filtros, nas telas e no backup. Registros antigos recebem BRL. A migração nova preserva a estrutura existente.
+- O gasto por categoria soma compras no cartão e lançamentos de conta, desconta estornos e ignora o movimento que paga a fatura, evitando duplicidade. A moeda também limita quais contas participam dos relatórios.
+- Os relatórios dizem quando entradas, saídas e resultado incluem pendências. O valor pendente fica separado e a projeção de caixa tem seu próprio cartão.
+- O snapshot financeiro é validado antes de ser exibido ou gravado. A validação verifica estrutura, vínculos, datas, moedas, valores e operações de investimento, além da validação usada em backup/restauração. RLS continua isolando os dados por usuário.
+- Compras de investimento incluem taxas no custo de aquisição e no débito da conta; vendas e proventos são líquidos das taxas. Vendas acima da posição registrada são recusadas. Cotações em USD usam câmbio declarado e histórico identifica preços antigos.
+- A interface não promete apuração de imposto de renda: rentabilidade e custo da carteira continuam como estimativas antes dos tributos. A apuração de renda variável exige regras por classe, compensação de prejuízos, retenções e documentos fiscais, que o app não implementa.
+- Datas de embarque, vencimento de cursos e horas extras são validadas tanto na aplicação quanto na função de restauração Supabase. Desembarque anterior ao embarque é rejeitado, intervalos que se sobrepõem não podem ser cadastrados e os totais anuais unem intervalos para não contar os mesmos dias duas vezes.
+- A restauração de backup agora atualiza tarefas, finanças, agenda e embarques dentro de uma única chamada transacional. Se um dos grupos falhar na validação ou gravação, toda a restauração é revertida. A tela deixou de fazer chamadas separadas para agenda e embarques.
+- O site recebeu `nosniff`, política de referenciador, proteção contra framing, restrição de permissões do navegador e CSP em modo de relatório. Os relatórios agora chegam ao endpoint `/api/csp-report`, que limita tamanho e lote e grava somente diretiva e origens, removendo caminhos e parâmetros potencialmente pessoais.
+- Chaves duplicadas dos importadores foram consolidadas. Os mapas preservam os aliases mais completos de exercícios; o lint não aponta mais duplicidades nesses arquivos.
+- A biblioteca de exercícios é carregada quando a busca, a ficha personalizada ou a visualização do exercício precisa dela. O bloco de entrada da área de treinos caiu de cerca de 1,01 MB para cerca de 136 KB no build. Catálogo e imagens de exercícios saíram do cache offline inicial, que antes incluía cerca de 5,55 MB de recursos.
+- README, documentação de operação e documentação da Agenda foram atualizados para descrever módulos sincronizados, backup completo, eventos próprios do TUUDO, integração Google somente leitura e dependências das notificações.
+- A compra de investimento inclui as taxas no valor equivalente em reais. O teste de carteira também cobre captura diária de histórico e cotações manuais.
+
+## Pontos de arquitetura e limitações
+
+Os dados financeiros permanecem em um snapshot JSONB isolado por RLS. A validação na aplicação reduz corrupção e falhas de leitura/gravação, mas não substitui integridade relacional no banco. Uma migração gradual de movimentos, faturas, operações e vínculos para tabelas normalizadas é melhoria de arquitetura, não uma correção segura para fazer automaticamente junto das mudanças desta rodada.
+
+O CSP permanece em modo de relatório para observar incompatibilidades sem bloquear recursos. Os avisos do Supabase Security Advisor não foram alterados: habilitar verificação de senhas vazadas e mover `pg_net` requerem decisão/configuração operacional separada.
+
+A alteração de moeda e de restauração está em uma migração nova do repositório. O código hospedado só muda depois de aplicar a migração ao Supabase e publicar o build. Esta auditoria não executa essas ações externas.
+
+O cálculo de investimento não substitui corretora, nota de negociação ou contador. Regras tributárias variam por ativo e operação. Referências oficiais: [Ganho líquido](https://www.gov.br/receitafederal/pt-br/assuntos/meu-imposto-de-renda/pagamento/renda-variavel/bolsa-de-valores-1/ganho-liquido), [Bolsa de valores](https://www.gov.br/receitafederal/pt-br/assuntos/meu-imposto-de-renda/pagamento/renda-variavel/bolsa-de-valores-1/bolsa-de-valores), [Deduções](https://www.gov.br/receitafederal/pt-br/assuntos/meu-imposto-de-renda/pagamento/renda-variavel/bolsa-de-valores-1/deducoes) e [Fundos de investimento](https://www.gov.br/receitafederal/pt-br/assuntos/meu-imposto-de-renda/pagamento/renda-variavel/fundos-de-investimento-no-brasil).
+
+## Validação
+
+`npm run lint` concluiu sem erros e manteve seis avisos `react(set-state-in-effect)` em sincronizações de estado com dados externos ou troca de conta. `npm run build` concluiu com sucesso; o catálogo de exercícios continua como chunk carregado sob demanda (~834 KB), enquanto a entrada da área de treinos permanece em ~136 KB. O cache inicial do PWA ficou em ~3 MB. Foram aprovados 39 testes unitários de backup, offshore, biblioteca de exercícios, finanças, investimentos e coleta CSP; `git diff --check` não encontrou erros de whitespace.
+
+A revisão visual manual em navegador autenticado ainda não foi feita: o ambiente bloqueou conexões de loopback necessárias para iniciar os testes de interface. A migração foi aplicada ao projeto Supabase `tuudo` e validada por consulta de schema/funções. O código do endpoint CSP e o restante do build ainda precisam ser publicados no Vercel.

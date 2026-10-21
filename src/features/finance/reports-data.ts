@@ -18,6 +18,23 @@ export type ReportMonth = {
   byCategory: [string, number][];
 };
 
+export function budgetSpendingByCategory(data: FinanceData, month: string, currency: string) {
+  const linkedInvoicePayments = new Set((data.invoiceLinks || []).flatMap(link => link.movementIds));
+  const accountIds = new Set(data.accounts.filter(account => account.currency === currency).map(account => account.id));
+  const totals = new Map<string, number>();
+  const add = (category: string, cents: number) => totals.set(category, (totals.get(category) || 0) + cents);
+  data.movements
+    .filter(item => item.type === 'despesa' && item.date.startsWith(month) && accountIds.has(item.accountId) && !linkedInvoicePayments.has(item.id))
+    .forEach(item => add(item.category, item.cents));
+  if (currency === 'BRL') data.charges.filter(item => item.month === month).forEach(item => add(item.category, item.cents));
+  return totals;
+}
+
+export function currentSaoPauloMonth(date = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit' }).formatToParts(date);
+  return `${parts.find(part => part.type === 'year')?.value}-${parts.find(part => part.type === 'month')?.value}`;
+}
+
 export function shiftReportMonth(month: string, delta: number) {
   const date = new Date(`${month}-15T12:00:00`);
   date.setMonth(date.getMonth() + delta);

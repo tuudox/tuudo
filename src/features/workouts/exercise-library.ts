@@ -1,10 +1,8 @@
-import type { WorkoutFocus } from './workout-plan';
-import catalog from './exercise-catalog.json' with { type: 'json' };
-import wgerCatalog from './wger-exercise-catalog.json' with { type: 'json' };
+import type { CustomExercise, WorkoutFocus } from './workout-plan';
 
 export type LibraryExercise = {
   id: string; name: string; focus: WorkoutFocus; equipment: string;
-  primary: string; secondary: string; instructions: string[]; aliases?: string[];hasImages?:boolean;sourceImagePaths?:string[];secondaryRegions?:WorkoutFocus[];category?:string;level?:string;source?:string;sourceUrl?:string;sourceAuthor?:string;license?:string;licenseUrl?:string;
+  primary: string; secondary: string; instructions: string[]; aliases?: string[];hasImages?:boolean;sourceImagePaths?:string[];secondaryRegions?:WorkoutFocus[];category?:string;level?:string;source?:string;sourceUrl?:string;sourceAuthor?:string;license?:string;licenseUrl?:string;imageDataUrl?:string;
 };
 
 // Curadoria inicial em português. IDs e imagens: yuhonas/free-exercise-db (Unlicense).
@@ -24,7 +22,19 @@ const curatedExercises: LibraryExercise[] = [
   { id:'Plank', name:'Prancha', focus:'core', equipment:'Peso corporal', primary:'Abdômen', secondary:'Nenhum destacado no catálogo', instructions:['Apoie os antebraços e as pontas dos pés no chão, com cotovelos abaixo dos ombros.','Mantenha cabeça, tronco e quadril alinhados e o abdômen firme.','Sustente a posição respirando normalmente; encerre quando perder o alinhamento.'] },
 ];
 
-export const exerciseLibrary:LibraryExercise[]=[...curatedExercises,...(catalog as LibraryExercise[]).filter(item=>!curatedExercises.some(curated=>curated.id===item.id)),...(wgerCatalog as LibraryExercise[])];
+export let exerciseLibrary:LibraryExercise[]=[...curatedExercises];
+let catalogPromise:Promise<LibraryExercise[]>|undefined;
+export async function loadExerciseLibrary(){
+  catalogPromise ||= Promise.all([
+    import('./exercise-catalog.json',{with:{type:'json'}}),
+    import('./wger-exercise-catalog.json',{with:{type:'json'}}),
+  ]).then(([catalog,wgerCatalog])=>{
+    exerciseLibrary=[...curatedExercises,...(catalog.default as LibraryExercise[]).filter(item=>!curatedExercises.some(curated=>curated.id===item.id)),...(wgerCatalog.default as LibraryExercise[])];
+    return exerciseLibrary;
+  });
+  await catalogPromise;
+  return {exerciseLibrary,filterExercises,findSimilarExercises,exerciseEquipmentGroup,isStrengthExercise,customExercisesAsLibrary,findLibraryExercise,secondaryExerciseRegions,createCustomExerciseCopy};
+}
 
 const strengthCategories=new Set(['strength','olympic weightlifting','plyometrics','powerlifting','strongman']);
 export function isStrengthExercise(exercise:LibraryExercise){
@@ -33,8 +43,8 @@ export function isStrengthExercise(exercise:LibraryExercise){
 }
 
 export function findLibraryExercise(name: string) {
-  const term=normalizeExerciseText(name);
-  return exerciseLibrary.find(exercise => normalizeExerciseText(exercise.name)===term || exercise.aliases?.some(alias=>normalizeExerciseText(alias)===term));
+  const term=compactExerciseText(name);
+  return exerciseLibrary.find(exercise => compactExerciseText(exercise.name)===term || exercise.aliases?.some(alias=>compactExerciseText(alias)===term));
 }
 
 export function secondaryExerciseRegions(name:string):WorkoutFocus[]{
@@ -43,11 +53,18 @@ export function secondaryExerciseRegions(name:string):WorkoutFocus[]{
   return id?regions[id]||findLibraryExercise(name)?.secondaryRegions||[]:[];
 }
 
-export function filterExercises(query: string, focus: string) {
-  const normalize = (value: string) => normalizeExerciseText(value);
-  const term = normalize(query.trim());
-  return exerciseLibrary.filter(exercise => (!focus || exercise.focus === focus) && normalize(`${exercise.name} ${exercise.aliases?.join(' ')||''} ${exercise.primary} ${exercise.secondary} ${exercise.equipment}`).includes(term));
+export function filterExercises(query: string, focus: string, catalog:LibraryExercise[]=exerciseLibrary) {
+  const terms = normalizeExerciseText(query).split(' ').filter(Boolean);
+  if(!terms.length)return catalog.filter(exercise=>!focus||exercise.focus===focus);
+  return catalog.filter(exercise=>{
+    if(focus&&exercise.focus!==focus)return false;
+    const text=normalizeExerciseText(`${exercise.name} ${exercise.aliases?.join(' ')||''} ${exercise.primary} ${exercise.secondary} ${exercise.equipment}`);
+    const compact=compactExerciseText(text);
+    return terms.every(term=>text.includes(term)||compact.includes(term.replace(/\s/g,'')));
+  });
 }
+
+function compactExerciseText(value:string){return normalizeExerciseText(value).replace(/\s/g,'');}
 
 export function exerciseEquipmentGroup(value:string){
   const normalized=value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
@@ -60,8 +77,8 @@ export function exerciseEquipmentGroup(value:string){
   return value;
 }
 
-export function findSimilarExercises(exercise:LibraryExercise){
-  const candidates=exerciseLibrary.filter(item=>item.id!==exercise.id&&isStrengthExercise(item)&&item.focus===exercise.focus);
+export function findSimilarExercises(exercise:LibraryExercise,catalog:LibraryExercise[]=exerciseLibrary){
+  const candidates=catalog.filter(item=>item.id!==exercise.id&&isStrengthExercise(item)&&item.focus===exercise.focus);
   const targetPrimary=normalizeExerciseText(exercise.primary);
   const samePrimary=candidates.filter(item=>normalizeExerciseText(item.primary)===targetPrimary);
   // Keep alternatives on the exact same primary muscle whenever the catalog
@@ -70,4 +87,8 @@ export function findSimilarExercises(exercise:LibraryExercise){
   return pool.sort((a,b)=>Number(normalizeExerciseText(b.primary)===targetPrimary)-Number(normalizeExerciseText(a.primary)===targetPrimary)||Number(exerciseEquipmentGroup(b.equipment)===exerciseEquipmentGroup(exercise.equipment))-Number(exerciseEquipmentGroup(a.equipment)===exerciseEquipmentGroup(exercise.equipment))||a.name.localeCompare(b.name,'pt-BR'));
 }
 
-function normalizeExerciseText(value:string){return value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();}
+export function customExercisesAsLibrary(exercises:CustomExercise[]=[]):LibraryExercise[]{return exercises.map(exercise=>({...exercise,aliases:[],secondaryRegions:[]}));}
+
+export function createCustomExerciseCopy(exercise:LibraryExercise,id=`custom-${crypto.randomUUID()}`):CustomExercise{return {id,name:exercise.name,focus:exercise.focus,equipment:exercise.equipment,primary:exercise.primary,secondary:exercise.secondary,instructions:[...exercise.instructions],source:'user',category:'strength',level:'intermediate',hasImages:false};}
+
+function normalizeExerciseText(value:string){return value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim().replace(/\s+/g,' ');}

@@ -48,6 +48,15 @@ test('whole body uses a balanced plan without extra priority sets', () => {
   expect(new Set(plan.days.flatMap(day => day.focus)).size).toBe(7);
 });
 
+test('persists user-created exercises with photo and description in the plan',()=>{
+  const plan=createTrainingPlan({...profile,focus:[...profile.focus]},'2026-10-18T00:00:00.000Z');
+  const custom={id:'custom-123e4567-e89b-12d3-a456-426614174000',name:'Puxada da minha academia',focus:'back' as const,equipment:'Máquina',primary:'Costas',secondary:'',instructions:['Puxe a barra até o peito com controle.'],imageDataUrl:'data:image/jpeg;base64,AA==',source:'user' as const,category:'strength' as const,level:'intermediate' as const,hasImages:false as const};
+  plan.customExercises=[custom];
+  plan.days[0].exercises.push({name:custom.name,focus:'back',sets:3,reps:'8–12',restSeconds:90,customExerciseId:custom.id});
+  expect(validateTrainingPlan(plan).customExercises?.[0]).toEqual(custom);
+  expect(()=>validateTrainingPlan({...plan,customExercises:[{...custom,imageDataUrl:'https://example.com/image.jpg'}]})).toThrow('foto do exercício');
+});
+
 test('rejects profile and plan day mismatches', () => {
   expect(() => createTrainingPlan({ ...profile, weekdays: [1, 2] })).toThrow('dias de treino');
   const plan = createTrainingPlan({ ...profile, focus: [...profile.focus] }, '2026-10-18T00:00:00.000Z');

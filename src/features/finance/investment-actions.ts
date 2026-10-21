@@ -142,4 +142,7 @@ export function deleteInvestmentOperation(data:FinanceData,id:string):FinanceDat
   return captureInvestmentHistory({...data,accounts:accountsAfterCashOperation(data,previous?.cashApplied?previous:undefined,undefined),investmentOperations:next,edited:true});
 }
 
-export function investmentOperationBrl(operation:InvestmentOperation){return brl(operation.amountCents-operation.feeCents,operation.fxRateToBrl);}
+export function investmentOperationBrl(operation:InvestmentOperation){
+  const cashValue=operation.kind==='compra'?operation.amountCents+operation.feeCents:operation.amountCents-operation.feeCents;
+  return brl(cashValue,operation.fxRateToBrl);
+}

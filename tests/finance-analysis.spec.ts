@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import type { FinanceData } from '../src/features/finance/finance-data';
-import { analyzeMonth, shiftReportMonth } from '../src/features/finance/reports-data';
+import { analyzeMonth, budgetSpendingByCategory, currentSaoPauloMonth, shiftReportMonth } from '../src/features/finance/reports-data';
 import { buildDueAlerts, confirmDueBillPayment, dueStatus } from '../src/features/finance/due-alerts';
 
 const data: FinanceData = {
@@ -38,6 +38,17 @@ test('financial analysis separates currencies, counts card purchases once and re
   expect(report.byCategory).toEqual([['Mercado', 125000], ['Moradia', 120000]]);
   expect(analyzeMonth(data, '2026-10', 'USD')).toMatchObject({ income: 70000, expenses: 0, cardExpenses: 0, pendingExpenses: 0, dividends: 0 });
   expect(shiftReportMonth('2026-01', -1)).toBe('2025-12');
+});
+
+test('budgets count paid card purchases and refunds once while excluding linked invoice payments', () => {
+  expect(Object.fromEntries(budgetSpendingByCategory(data, '2026-10', 'BRL'))).toEqual({ Mercado: 125000, Moradia: 120000 });
+  const mixedCurrency = { ...data, movements: [...data.movements, { id: 'usd-expense', accountId: 'usd', title: 'Compra USD', category: 'Mercado', date: '2026-10-10', cents: 9000, type: 'despesa' as const, status: 'pago' as const }] };
+  expect(Object.fromEntries(budgetSpendingByCategory(mixedCurrency, '2026-10', 'USD'))).toEqual({ Mercado: 9000 });
+});
+
+test('finance month uses the current Sao Paulo date across UTC month boundaries', () => {
+  expect(currentSaoPauloMonth(new Date('2026-11-01T02:00:00.000Z'))).toBe('2026-10');
+  expect(currentSaoPauloMonth(new Date('2026-11-01T03:00:00.000Z'))).toBe('2026-11');
 });
 
 test('mobile analysis header keeps its title and period controls inside the yellow hero', async ({ page }) => {

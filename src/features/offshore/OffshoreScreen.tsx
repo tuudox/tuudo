@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { Anchor, Clock3, PencilLine, Plus, Ship, Trash2, X } from 'lucide-react';
 import type { OffshoreCourse, OffshoreCycle, OffshoreOvertime } from './offshore-data';
-import { courseValidity, createOffshoreCourse, createOffshoreCycle, createOffshoreOvertime, cycleDays, offshoreYearStats } from './offshore-data';
+import { courseValidity, createOffshoreCourse, createOffshoreCycle, createOffshoreOvertime, cycleDays, hasOverlappingOffshoreCycle, isValidOffshoreDate, offshoreYearStats } from './offshore-data';
 import { useOffshoreTracking } from './useOffshoreTracking';
 import './offshore.css';
 
@@ -17,13 +17,14 @@ const dateLabel = (value: string) => value ? new Intl.DateTimeFormat('pt-BR', { 
 
 export function OffshoreScreen({ userId }: Props) {
   const { state, update, status, error, retry } = useOffshoreTracking(userId);
+  const [currentYear] = useState(() => new Date().getFullYear());
   const [cycleForm, setCycleForm] = useState<CycleDraft | null>(null);
   const [editingCycle, setEditingCycle] = useState<string>();
   const [courseForm, setCourseForm] = useState<CourseDraft | null>(null);
   const [editingCourse, setEditingCourse] = useState<string>();
   const [overtimeForm, setOvertimeForm] = useState<OvertimeDraft | null>(null);
   const [formError, setFormError] = useState('');
-  const yearStats = useMemo(() => offshoreYearStats(state), [state]);
+  const yearStats = useMemo(() => offshoreYearStats(state,currentYear), [state,currentYear]);
   const platformHistory = useMemo(() => {
     const groups = new Map<string, { company: string; count: number; days: number; last: string }>();
     state.cycles.filter(item => item.status !== 'planejado').forEach(item => {
@@ -37,7 +38,8 @@ export function OffshoreScreen({ userId }: Props) {
 
   function saveCycle(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setFormError('');
-    if (!cycleForm?.platform.trim() || !cycleForm.embarkDate || cycleForm.disembarkDate && cycleForm.disembarkDate < cycleForm.embarkDate || cycleForm.status === 'concluido' && !cycleForm.disembarkDate) { setFormError('Confira a plataforma, o desembarque e as datas do ciclo.'); return; }
+    if (!cycleForm?.platform.trim() || !isValidOffshoreDate(cycleForm.embarkDate) || cycleForm.disembarkDate && (!isValidOffshoreDate(cycleForm.disembarkDate) || cycleForm.disembarkDate < cycleForm.embarkDate) || cycleForm.status === 'concluido' && (!cycleForm.disembarkDate || cycleForm.disembarkDate > dateToday()) || cycleForm.status === 'embarcado' && cycleForm.embarkDate > dateToday()) { setFormError('Confira a plataforma, o desembarque e as datas do ciclo.'); return; }
+    if (hasOverlappingOffshoreCycle(state.cycles, cycleForm, editingCycle)) { setFormError('Esse período cruza outro embarque registrado. Revise as datas.'); return; }
     const edited = editingCycle;
     const cycle = edited ? { ...cycleForm, id: edited } : createOffshoreCycle(cycleForm);
     update({ ...state, cycles: edited ? state.cycles.map(item => item.id === edited ? cycle : item) : [cycle, ...state.cycles] });
@@ -50,7 +52,7 @@ export function OffshoreScreen({ userId }: Props) {
   }
   function saveCourse(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setFormError('');
-    if (!courseForm?.name.trim() || !courseForm.expiryDate || courseForm.issueDate && courseForm.issueDate > courseForm.expiryDate) { setFormError('Informe o nome do curso e confira as datas.'); return; }
+    if (!courseForm?.name.trim() || !isValidOffshoreDate(courseForm.expiryDate) || courseForm.issueDate && (!isValidOffshoreDate(courseForm.issueDate) || courseForm.issueDate > courseForm.expiryDate)) { setFormError('Informe o nome do curso e confira as datas.'); return; }
     const edited = editingCourse;
     const course = edited ? { ...courseForm, id: edited } : createOffshoreCourse(courseForm);
     update({ ...state, courses: edited ? state.courses.map(item => item.id === edited ? course : item) : [course, ...state.courses] });
@@ -78,7 +80,7 @@ export function OffshoreScreen({ userId }: Props) {
     {error && <div className="offshore-feedback offshore-error" role="alert"><span>{error}</span><button type="button" className="capture" onClick={retry}>Tentar novamente</button></div>}
     {status !== 'loading' && <>
       <section className="offshore-stats" aria-label="Resumo do ano">
-        <article><span>DIAS EMBARCADOS · {new Date().getFullYear()}</span><strong>{yearStats.daysOffshore}<small>d</small></strong></article>
+        <article><span>DIAS EMBARCADOS · {currentYear}</span><strong>{yearStats.daysOffshore}<small>d</small></strong></article>
         <article><span>DIAS EM CASA · ANO</span><strong>{yearStats.daysAtHome}<small>d</small></strong></article>
         <article><span>CICLOS CONCLUÍDOS</span><strong>{yearStats.completedCycles}</strong></article>
         <article><span>HE DO CICLO ATUAL</span><strong>{yearStats.currentExtraHours.toLocaleString('pt-BR')}<small>h</small></strong></article>

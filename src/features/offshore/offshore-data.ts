@@ -41,7 +41,12 @@ export type OffshoreTracking = {
 export const emptyOffshoreTracking: OffshoreTracking = { cycles: [], courses: [], overtime: [] };
 
 const text = (value: unknown, fallback = '') => typeof value === 'string' ? value.trim() : fallback;
-const validDate = (value: unknown) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : '';
+export const isValidOffshoreDate = (value: unknown): value is string => {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T12:00:00Z`);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+};
+const validDate = (value: unknown) => isValidOffshoreDate(value) ? value : '';
 const id = (value: unknown) => text(value) || crypto.randomUUID();
 const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
 const signedDateDiff = (start: string, end: string) => Math.round((Date.parse(`${end}T12:00:00Z`) - Date.parse(`${start}T12:00:00Z`)) / 86_400_000);
@@ -56,7 +61,8 @@ export function normalizeOffshoreTracking(value: unknown): OffshoreTracking {
     const embarkDate = validDate(row.embarkDate ?? row.data_embarque);
     const disembarkDate = validDate(row.disembarkDate ?? row.data_desembarque);
     const platform = text(row.platform ?? row.plataforma);
-    if (!embarkDate || !platform) return [];
+    const rawDisembarkDate = row.disembarkDate ?? row.data_desembarque;
+    if (!embarkDate || !platform || rawDisembarkDate && !disembarkDate || disembarkDate && disembarkDate < embarkDate) return [];
     const rawStatus = text(row.status).toLocaleLowerCase('pt-BR');
     const status: OffshoreCycle['status'] = /planej/.test(rawStatus) ? 'planejado' : /embarc|andamento|atual/.test(rawStatus) || !disembarkDate ? 'embarcado' : 'concluido';
     return [{
@@ -71,11 +77,13 @@ export function normalizeOffshoreTracking(value: unknown): OffshoreTracking {
     const row = raw as Record<string, unknown>;
     const name = text(row.name ?? row.nome);
     const expiryDate = validDate(row.expiryDate ?? row.data_vencimento);
-    if (!name || !expiryDate) return [];
+    const rawIssueDate = row.issueDate ?? row.data_emissao;
+    const issueDate = validDate(rawIssueDate);
+    if (!name || !expiryDate || rawIssueDate && !issueDate || issueDate && issueDate > expiryDate) return [];
     const alertDays = Number(row.alertDays ?? row.alerta_dias ?? 90);
     return [{
       id: id(row.id), name, code: text(row.code ?? row.numero), issuer: text(row.issuer ?? row.entidade),
-      issueDate: validDate(row.issueDate ?? row.data_emissao), expiryDate,
+      issueDate, expiryDate,
       alertDays: Number.isFinite(alertDays) ? Math.min(365, Math.max(0, Math.round(alertDays))) : 90,
       emailNotifications: row.emailNotifications === true || row.notif_email === true,
       documentUrl: text(row.documentUrl ?? row.arquivo_url), notes: text(row.notes ?? row.observacoes),
@@ -107,19 +115,44 @@ export function cycleDays(cycle: OffshoreCycle, reference = today()) {
 }
 
 export function offshoreYearStats(state: OffshoreTracking, year = Number(today().slice(0, 4))) {
-  const yearStart = `${year}-01-01`, yearEnd = `${year}-12-31`, reference = today();
-  const daysOffshore = state.cycles.reduce((sum, cycle) => {
-    if (cycle.status === 'planejado' || cycle.embarkDate > yearEnd || cycle.disembarkDate && cycle.disembarkDate < yearStart) return sum;
+  const yearStart = `${year}-01-01`, yearEndExclusive = `${year + 1}-01-01`, reference = today();
+  const intervals = state.cycles.flatMap(cycle => {
+    if (cycle.status === 'planejado' || cycle.embarkDate >= yearEndExclusive || cycle.disembarkDate && cycle.disembarkDate < yearStart) return [];
     const start = cycle.embarkDate < yearStart ? yearStart : cycle.embarkDate;
     const rawEnd = cycle.disembarkDate || reference;
-    const end = rawEnd > yearEnd ? yearEnd : rawEnd;
-    return sum + (end < start ? 0 : Math.max(1, dateDiff(start, end)));
-  }, 0);
-  const cycles = state.cycles.filter(cycle => cycle.status === 'concluido' && cycle.embarkDate <= yearEnd && cycle.disembarkDate !== '');
+    const end = rawEnd > yearEndExclusive ? yearEndExclusive : rawEnd;
+    if (end < start) return [];
+    return [[Date.parse(`${start}T12:00:00Z`), Math.max(Date.parse(`${start}T12:00:00Z`) + 86_400_000, Date.parse(`${end}T12:00:00Z`))] as const];
+  }).sort((left, right) => left[0] - right[0]);
+  let daysOffshore = 0;
+  let activeInterval: [number, number] | undefined;
+  for (const interval of intervals) {
+    if (!activeInterval || interval[0] > activeInterval[1]) {
+      if (activeInterval) daysOffshore += Math.round((activeInterval[1] - activeInterval[0]) / 86_400_000);
+      activeInterval = [...interval];
+    } else activeInterval[1] = Math.max(activeInterval[1], interval[1]);
+  }
+  if (activeInterval) daysOffshore += Math.round((activeInterval[1] - activeInterval[0]) / 86_400_000);
+  const cycles = state.cycles.filter(cycle => cycle.status === 'concluido' && cycle.embarkDate < yearEndExclusive && cycle.disembarkDate >= yearStart);
   const current = state.cycles.find(cycle => cycle.status === 'embarcado' && cycle.embarkDate <= reference && (!cycle.disembarkDate || cycle.disembarkDate >= reference));
   const extraHours = current ? state.overtime.filter(item => item.cycleId === current.id).reduce((sum, item) => sum + item.hours, 0) : 0;
-  const yearLength = new Date(year, 1, 29).getMonth() === 1 ? 366 : 365;
+  const yearLength = new Date(Date.UTC(year, 1, 29)).getUTCMonth() === 1 ? 366 : 365;
   return { daysOffshore, daysAtHome: Math.max(0, yearLength - daysOffshore), completedCycles: cycles.length, currentCycle: current, currentCycleDays: current ? cycleDays(current, reference) : 0, currentExtraHours: extraHours };
+}
+
+export function hasOverlappingOffshoreCycle(cycles: OffshoreCycle[], candidate: Omit<OffshoreCycle, 'id'>, ignoreId?: string, reference = today()) {
+  const candidateEnd = candidate.disembarkDate || (candidate.status === 'planejado' ? '' : reference);
+  if (!candidateEnd) return false;
+  const candidateExclusiveEnd = Math.max(Date.parse(`${candidate.embarkDate}T12:00:00Z`) + 86_400_000, Date.parse(`${candidateEnd}T12:00:00Z`));
+  const candidateStart = Date.parse(`${candidate.embarkDate}T12:00:00Z`);
+  return cycles.some(cycle => {
+    if (cycle.id === ignoreId) return false;
+    const cycleEnd = cycle.disembarkDate || (cycle.status === 'planejado' ? '' : reference);
+    if (!cycleEnd) return false;
+    const start = Date.parse(`${cycle.embarkDate}T12:00:00Z`);
+    const end = Math.max(start + 86_400_000, Date.parse(`${cycleEnd}T12:00:00Z`));
+    return candidateStart < end && start < candidateExclusiveEnd;
+  });
 }
 
 export function courseValidity(course: OffshoreCourse, reference = today()) {

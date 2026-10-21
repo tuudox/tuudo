@@ -30,10 +30,11 @@ export type TrainingProfile = {
   excludedExercises?:string[];
   minutes?:number;
 };
-export type PlannedExercise = { name: string; focus: WorkoutFocus; sets: number; reps: string; restSeconds: number; loadKg?: number };
+export type CustomExercise = { id:string; name:string; focus:WorkoutFocus; equipment:string; primary:string; secondary:string; instructions:string[]; imageDataUrl?:string; source:'user'; category:'strength'; level:'intermediate'; hasImages:false };
+export type PlannedExercise = { name: string; focus: WorkoutFocus; sets: number; reps: string; restSeconds: number; loadKg?: number; customExerciseId?:string };
 export type PlannedWorkoutDay = { weekday: number; title: string; focus: WorkoutFocus[]; exercises: PlannedExercise[] };
 export type CardioSettings = { weeklyDaysTarget: number; weeklyMinutesTarget: number };
-export type TrainingPlan = { schema_version: 1; workoutReminders?: boolean; cardioOnly?: boolean; cardioSettings?: CardioSettings; sessions?: WorkoutSession[]; targets?: WorkoutTarget[]; cardio?: CardioEntry[]; measures?: BodyMeasure[]; profile: TrainingProfile; split: string; days: PlannedWorkoutDay[]; generatedAt: string };
+export type TrainingPlan = { schema_version: 1; workoutReminders?: boolean; cardioOnly?: boolean; cardioSettings?: CardioSettings; sessions?: WorkoutSession[]; targets?: WorkoutTarget[]; cardio?: CardioEntry[]; measures?: BodyMeasure[]; customExercises?:CustomExercise[]; profile: TrainingProfile; split: string; days: PlannedWorkoutDay[]; generatedAt: string };
 
 export function createCardioOnlyPlan(now=new Date()):TrainingPlan {
   const weekday=now.getDay();
@@ -122,9 +123,18 @@ export function validateTrainingPlan(value: unknown): TrainingPlan {
   if (p.limitations !== undefined && (typeof p.limitations !== 'string' || p.limitations.length > 500)) throw new Error('A observação sobre limitações físicas está muito longa.');
   for(const list of [p.equipment,p.excludedExercises])if(list!==undefined&&(!Array.isArray(list)||list.length>100||list.some(item=>typeof item!=='string'||!item.trim()||item.length>100)))throw new Error('Preferências de equipamentos ou exercícios inválidas.');
   if(p.minutes!==undefined&&(!Number.isInteger(p.minutes)||p.minutes<10||p.minutes>120))throw new Error('O tempo disponível deve estar entre 10 e 120 minutos.');
+  const customExercises=plan.customExercises||[];
+  if(plan.customExercises!==undefined&&!Array.isArray(plan.customExercises)||customExercises.length>200)throw new Error('A biblioteca pessoal de exercícios está inválida.');
+  const customExerciseIds=new Set<string>();let customExercisePhotos=0;
+  for(const exercise of customExercises){
+    if(!exercise||typeof exercise.id!=='string'||!/^custom-[\da-f-]{36}$/i.test(exercise.id)||customExerciseIds.has(exercise.id)||typeof exercise.name!=='string'||!exercise.name.trim()||exercise.name.length>100||!workoutFocusAreas.some(area=>area.value===exercise.focus)||typeof exercise.equipment!=='string'||exercise.equipment.length>100||typeof exercise.primary!=='string'||!exercise.primary.trim()||exercise.primary.length>100||typeof exercise.secondary!=='string'||exercise.secondary.length>100||!Array.isArray(exercise.instructions)||exercise.instructions.length>5||exercise.instructions.some(line=>typeof line!=='string'||line.length>1200)||exercise.source!=='user'||exercise.category!=='strength'||exercise.level!=='intermediate'||exercise.hasImages!==false)throw new Error('Confira os dados dos exercícios personalizados.');
+    if(exercise.imageDataUrl!==undefined){customExercisePhotos++;if(typeof exercise.imageDataUrl!=='string'||!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(exercise.imageDataUrl)||exercise.imageDataUrl.length>120000)throw new Error('A foto do exercício é inválida ou muito grande.');}
+    customExerciseIds.add(exercise.id);
+  }
+  if(customExercisePhotos>40)throw new Error('A biblioteca pessoal pode ter até 40 fotos de exercícios.');
   for (const day of plan.days) {
     if (!Number.isInteger(day.weekday) || day.weekday < 0 || day.weekday > 6 || typeof day.title !== 'string' || day.title.length > 100 || !Array.isArray(day.focus) || !day.focus.every(item => workoutFocusAreas.some(area => area.value === item)) || !Array.isArray(day.exercises) || day.exercises.length > 12) throw new Error('Há dias ou exercícios inválidos no planejamento.');
-    for (const exercise of day.exercises) if (typeof exercise.name !== 'string' || exercise.name.length > 100 || !workoutFocusAreas.some(area => area.value === exercise.focus) || !Number.isInteger(exercise.sets) || exercise.sets < 1 || exercise.sets > 8 || typeof exercise.reps !== 'string' || exercise.reps.length > 20 || !Number.isInteger(exercise.restSeconds) || exercise.restSeconds < 0 || exercise.restSeconds > 600) throw new Error('Há exercícios inválidos no planejamento.');
+    for (const exercise of day.exercises) if (typeof exercise.name !== 'string' || exercise.name.length > 100 || !workoutFocusAreas.some(area => area.value === exercise.focus) || !Number.isInteger(exercise.sets) || exercise.sets < 1 || exercise.sets > 8 || typeof exercise.reps !== 'string' || exercise.reps.length > 20 || !Number.isInteger(exercise.restSeconds) || exercise.restSeconds < 0 || exercise.restSeconds > 600 || exercise.customExerciseId!==undefined&&!customExerciseIds.has(exercise.customExerciseId)) throw new Error('Há exercícios inválidos no planejamento.');
   }
   if (new Set(plan.days.map(day => day.weekday)).size !== plan.days.length || plan.days.some(day => !p.weekdays.includes(day.weekday))) throw new Error('Os dias planejados não correspondem aos dias escolhidos.');
   if (plan.sessions !== undefined) validateWorkoutSessions(plan.sessions);

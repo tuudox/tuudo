@@ -1,6 +1,8 @@
 import { test, expect } from '@playwright/test';
 import { existsSync } from 'node:fs';
-import { exerciseLibrary, filterExercises, findLibraryExercise, isStrengthExercise } from '../src/features/workouts/exercise-library';
+import { customExercisesAsLibrary, exerciseLibrary, filterExercises, findLibraryExercise, isStrengthExercise, loadExerciseLibrary } from '../src/features/workouts/exercise-library';
+
+test.beforeAll(async()=>{await loadExerciseLibrary();});
 
 test('localized catalog has both local demonstration images and instructions', () => {
   expect(new Set(exerciseLibrary.map(exercise => exercise.id)).size).toBe(exerciseLibrary.length);
@@ -15,6 +17,9 @@ test('search handles accents, muscle and equipment with region filters', () => {
   expect(filterExercises('halteres', 'chest').map(exercise => exercise.name)).toContain('Supino com halteres');
   expect(filterExercises('legpress', '').map(exercise => exercise.name)).toContain('Leg press');
   expect(filterExercises('leg press 45', '').map(exercise => exercise.name)).toContain('Leg press');
+  expect(filterExercises('LEG PRESS 45º', '').map(exercise => exercise.name)).toContain('Leg press');
+  expect(filterExercises('legpress45', '').map(exercise => exercise.name)).toContain('Leg press');
+  expect(filterExercises('ELEVACAO LATERAL NA MAQUINA', '').map(exercise => exercise.name)).toContain('Elevação lateral na máquina');
   expect(findLibraryExercise('cadeira abdutora')?.id).toBe('Thigh_Abductor');
   expect(filterExercises('abdutora', '').map(exercise => exercise.id)).toContain('Thigh_Abductor');
   expect(filterExercises('cadeira extensora', 'legs').map(exercise => exercise.name)).toContain('Cadeira extensora');
@@ -35,6 +40,7 @@ test('manual workout picker includes curated illustrated exercises and resistanc
 
 test('gym synonyms find common machines and distinguish the floor bicycle exercise from an air bike', () => {
   expect(findLibraryExercise('Leg Press 45º')?.id).toBe('Leg_Press');
+  expect(findLibraryExercise('LEG-PRESS 45')?.id).toBe('Leg_Press');
   expect(findLibraryExercise('cadeira abdutora')?.id).toBe('Thigh_Abductor');
   expect(findLibraryExercise('mesa flexora')?.id).toBe('Lying_Leg_Curls');
   expect(findLibraryExercise('máquina de supino inclinado')?.id).toBe('Leverage_Incline_Chest_Press');
@@ -53,4 +59,10 @@ test('adds Portuguese wger machine variations with visible license metadata', ()
   expect(filterExercises('Graviton','back').map(item=>item.id)).toContain('wger-477');
   expect(isStrengthExercise(exerciseLibrary.find(item=>item.id==='wger-994')!)).toBe(false);
   expect(isStrengthExercise(exerciseLibrary.find(item=>item.id==='wger-983')!)).toBe(false);
+});
+
+test('personal exercises with descriptions and photos can be searched and displayed',()=>{
+  const personal=customExercisesAsLibrary([{id:'custom-123e4567-e89b-12d3-a456-426614174000',name:'Puxada da minha academia',focus:'back',equipment:'Máquina',primary:'Costas',secondary:'',instructions:['Puxe a barra até o peito com controle.'],imageDataUrl:'data:image/jpeg;base64,AA==',source:'user',category:'strength',level:'intermediate',hasImages:false}]);
+  expect(filterExercises('puxada minha academia','', [...exerciseLibrary,...personal])).toMatchObject([{id:'custom-123e4567-e89b-12d3-a456-426614174000',imageDataUrl:'data:image/jpeg;base64,AA==',instructions:['Puxe a barra até o peito com controle.']}]);
+  expect(isStrengthExercise(personal[0])).toBe(true);
 });

@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { importFinzenBackup, courseValidity, cycleDays, offshoreYearStats } from '../src/features/offshore/offshore-data';
+import { importFinzenBackup, courseValidity, cycleDays, hasOverlappingOffshoreCycle, normalizeOffshoreTracking, offshoreYearStats } from '../src/features/offshore/offshore-data';
 import { parseAppBackup } from '../src/features/data/backup';
 
 test('importa ciclos e certificados do formato de backup FinZen', () => {
@@ -33,4 +33,16 @@ test('backup TUUDO preserva dados de embarques', () => {
     },
   };
   expect(parseAppBackup(JSON.stringify(backup)).tables.offshore_snapshot?.state).toEqual({ cycles: [], courses: [], overtime: [] });
+});
+
+test('descarta datas impossíveis, rejeita sobreposição e não duplica dias anuais',()=>{
+  const normalized=normalizeOffshoreTracking({cycles:[
+    {id:'bad-date',embarkDate:'2026-02-31',disembarkDate:'2026-03-03',platform:'P-1',status:'concluido'},
+    {id:'reversed',embarkDate:'2026-04-05',disembarkDate:'2026-04-01',platform:'P-2',status:'concluido'},
+    {id:'one',embarkDate:'2026-03-01',disembarkDate:'2026-03-05',platform:'P-3',status:'concluido'},
+    {id:'two',embarkDate:'2026-03-04',disembarkDate:'2026-03-08',platform:'P-4',status:'concluido'},
+  ],courses:[],overtime:[]});
+  expect(normalized.cycles.map(cycle=>cycle.id)).toEqual(['one','two']);
+  expect(offshoreYearStats(normalized,2026).daysOffshore).toBe(7);
+  expect(hasOverlappingOffshoreCycle(normalized.cycles,{embarkDate:'2026-03-07',disembarkDate:'2026-03-10',platform:'P-5',company:'',contract:'',rotation:'14x21',status:'concluido',notes:''})).toBe(true);
 });

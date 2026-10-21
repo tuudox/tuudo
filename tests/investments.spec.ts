@@ -17,6 +17,8 @@ test('investment ledger updates holdings for trades, isolates dividends and reje
   let updated=saveInvestmentOperation(structuredClone(data),{id:'buy-1',kind:'compra',date:'2026-10-18',broker:'NOMAD',accountId:'nomad',ticker:'AAPL',name:'Apple',assetType:'Stocks',quantity:1,amountCents:10000,feeCents:100,currency:'USD',fxRateToBrl:5.5});
   expect(investmentPositions(updated).find(item=>item.ticker==='AAPL')).toMatchObject({quantity:3,currentValueBrl:165000,costValueBrl:155550});
   expect(updated.accounts.find(item=>item.id==='nomad')?.balance).toBe(14900);
+  const purchase=updated.investmentOperations?.find(item=>item.id==='buy-1');
+  expect(purchase&&investmentOperationBrl(purchase)).toBe(55550);
   updated=saveInvestmentOperation(updated,{id:'income-1',kind:'dividendo',date:'2026-10-19',broker:'NOMAD',accountId:'nomad',ticker:'AAPL',name:'Apple',assetType:'Stocks',quantity:0,amountCents:5000,feeCents:0,currency:'USD',fxRateToBrl:5.5,dividendType:'dividendo'});
   expect(investmentPositions(updated).find(item=>item.ticker==='AAPL')?.quantity).toBe(3);
   const dividend=updated.investmentOperations?.find(item=>item.id==='income-1');
@@ -67,10 +69,12 @@ test('portfolio history starts only with quoted positions and updates its daily 
     {ticker:'ITUB4',price:50,currency:'BRL',fetchedAt:new Date().toISOString(),marketTime:'2026-10-19'},
   ]);
   const first=captureInvestmentHistory(quoted,'2026-10-19');
-  expect(first.investmentHistory).toEqual([{date:'2026-10-19',valueBrl:170000,costBrl:135000,quotesAsOf:'2026-10-19',assetCount:2}]);
+  expect(first.investmentHistory).toHaveLength(2);
+  expect(first.investmentHistory).toContainEqual({date:'2026-10-19',valueBrl:170000,costBrl:135000,quotesAsOf:'2026-10-19',assetCount:2});
   const revised=mergeInvestmentQuotes(first,[{ticker:'ITUB4',price:55,currency:'BRL',fetchedAt:new Date().toISOString(),marketTime:'2026-10-19'}]);
-  expect(revised.investmentHistory).toHaveLength(1);
-  expect(revised.investmentHistory?.[0]).toMatchObject({date:'2026-10-19',valueBrl:175000,costBrl:135000});
+  expect(revised.investmentHistory).toHaveLength(2);
+  expect(revised.investmentHistory).toContainEqual({date:'2026-10-19',valueBrl:170000,costBrl:135000,quotesAsOf:'2026-10-19',assetCount:2});
+  expect(revised.investmentHistory?.at(-1)).toMatchObject({valueBrl:175000,costBrl:135000});
 });
 
 test('portfolio chart shows the latest snapshot of each month',()=>{
@@ -237,6 +241,6 @@ test('asset quote can be retried individually and entered manually when unavaila
   await page.route('**/functions/v1/investment-quotes',route=>{requested=route.request().postDataJSON().symbols;return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({quotes:[],unavailable:['AAPL']})});});
   await page.setViewportSize({width:390,height:844});await page.goto('/financas');await page.locator('.finance-mobile-menu summary').click();await page.locator('.finance-mobile-menu-list').getByRole('button',{name:'Patrimônio'}).click();
   await page.getByRole('button',{name:'Atualizar cotação'}).click();await expect(page.locator('.investment-list')).toContainText('Sem cotação automática para AAPL');expect(requested).toEqual(['AAPL']);
-  await page.getByRole('button',{name:'Informar cotação'}).click();const dialog=page.getByRole('dialog');await dialog.getByLabel('Cotação manual',{exact:true}).fill('125,00');await dialog.getByLabel('Cotação manual do dólar').fill('5,20');await dialog.getByRole('button',{name:'Salvar cotação'}).click();
+  await page.getByRole('button',{name:'Informar ou editar cotação de AAPL'}).click();const dialog=page.getByRole('dialog');await dialog.getByLabel('Cotação manual',{exact:true}).fill('125,00');await dialog.getByLabel('Cotação manual do dólar').fill('5,20');await dialog.getByRole('button',{name:'Salvar cotação'}).click();
   await expect(page.locator('.investment-list')).toContainText('US$ 125,00');await expect(page.locator('.investment-list')).toContainText('informada manualmente');await expect(page.locator('.investment-list')).toContainText('R$ 1.300,00');
 });
