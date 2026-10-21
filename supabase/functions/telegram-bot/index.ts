@@ -1,4 +1,5 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import { inferExpenseCategory } from './expense-category.mjs';
 
 const url = Deno.env.get('SUPABASE_URL') || '';
 const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
@@ -183,13 +184,15 @@ async function message(msg: Message) {
       if (!Number.isInteger(card.closingDay) || !Number.isInteger(card.dueDay)) return send(chat, 'O cadastro deste cartão está incompleto. Confira fechamento e vencimento em Finanças → Cartões.');
       const month = cardInvoiceMonth(state, card as { id: string; closingDay: number; dueDay: number }, expense.date);
       const amount = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(expense.cents / 100);
-      return queue(linked.user_id, chat, 'expense', { ...expense, paymentMode: 'card', cardId: card.id, cardName: card.name || card.bank || 'Cartão', month, category: 'Outros' }, `<b>Compra no cartão</b>\n${amount} · ${html(expense.title)}\nData: ${expense.date}\nCartão: ${html(card.name || card.bank || 'Cartão')}\nFatura prevista: ${month}\nSituação: em aberto${expense.notes ? `\nNota: ${html(expense.notes)}` : ''}`);
+      const category = inferExpenseCategory(expense.title, text);
+      return queue(linked.user_id, chat, 'expense', { ...expense, paymentMode: 'card', cardId: card.id, cardName: card.name || card.bank || 'Cartão', month, category }, `<b>Compra no cartão</b>\n${amount} · ${html(expense.title)}\nCategoria: ${html(category)}\nData: ${expense.date}\nCartão: ${html(card.name || card.bank || 'Cartão')}\nFatura prevista: ${month}\nSituação: em aberto${expense.notes ? `\nNota: ${html(expense.notes)}` : ''}`);
     }
     const accounts = Array.isArray(data?.state?.accounts) ? data.state.accounts as Array<{ id: string; name?: string; currency?: string; archived?: boolean }> : [];
     const account = accounts.find(item => item.currency === 'BRL' && !item.archived);
     if (!account) return send(chat, 'Cadastre uma conta ativa em reais em Finanças antes de registrar uma despesa.');
     const amount = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(expense.cents / 100);
-    return queue(linked.user_id, chat, 'expense', { ...expense, accountId: account.id, accountName: account.name || 'Conta', category: 'Sem categoria' }, `<b>Despesa</b>\n${amount} · ${html(expense.title)}\nData: ${expense.date}\nConta: ${html(account.name || 'Conta')}\nSituação: ${expense.status === 'pago' ? 'paga' : 'pendente'}${expense.notes ? `\nNota: ${html(expense.notes)}` : ''}`);
+    const category = inferExpenseCategory(expense.title, text);
+    return queue(linked.user_id, chat, 'expense', { ...expense, accountId: account.id, accountName: account.name || 'Conta', category }, `<b>Despesa</b>\n${amount} · ${html(expense.title)}\nCategoria: ${html(category)}\nData: ${expense.date}\nConta: ${html(account.name || 'Conta')}\nSituação: ${expense.status === 'pago' ? 'paga' : 'pendente'}${expense.notes ? `\nNota: ${html(expense.notes)}` : ''}`);
   }
   return query(linked.user_id, chat, text);
 }
