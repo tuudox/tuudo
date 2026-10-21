@@ -74,7 +74,7 @@ function validateFinance(state: Row): FinanceData {
   const accountIds = new Set(accounts.map(item => item.id));
   const movements = list(state.movements, 'lançamentos').map(item => {
     if (!accountIds.has(text(item.accountId, 200)) || !['receita', 'despesa'].includes(String(item.type)) || !['pago', 'pendente'].includes(String(item.status))) throw new Error('Há lançamentos sem vínculo ou com situação inválida.');
-    return { ...item, id: requiredText(item.id), accountId: requiredText(item.accountId), title: requiredText(item.title), category: requiredText(item.category), date: date(item.date), cents: amount(item.cents), type:item.type as 'receita'|'despesa', status:item.status as 'pago'|'pendente' };
+    return { ...item, id: requiredText(item.id), accountId: requiredText(item.accountId), title: requiredText(item.title), category: requiredText(item.category), date: date(item.date), cents: amount(item.cents), type:item.type as 'receita'|'despesa', status:item.status as 'pago'|'pendente', notes:item.notes===undefined?undefined:text(item.notes,500) };
   });
   unique(movements);
   const transfers = list(state.transfers, 'transferências').map(item => {

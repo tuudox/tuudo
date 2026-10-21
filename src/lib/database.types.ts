@@ -53,12 +53,25 @@ export type Database = {
         Update: { schema_version?: number; state?: Json; updated_at?: string };
         Relationships: [];
       };
+      telegram_connections: {
+        Row: { user_id: string; chat_id: string; linked_at: string };
+        Insert: { user_id: string; chat_id: string; linked_at?: string };
+        Update: { chat_id?: string; linked_at?: string };
+        Relationships: [];
+      };
+      telegram_link_codes: {
+        Row: { code_hash: string; user_id: string; expires_at: string; used_at: string | null; created_at: string };
+        Insert: { code_hash: string; user_id: string; expires_at: string; used_at?: string | null; created_at?: string };
+        Update: { expires_at?: string; used_at?: string | null };
+        Relationships: [];
+      };
     };
     Views: { [_ in never]: never };
     Functions: {
       replace_tuudo_app_backup: { Args: { p_backup: Json }; Returns: Json };
       replace_tuudo_agenda_backup: { Args: { p_events: Json }; Returns: number };
       replace_tuudo_offshore_backup: { Args: { p_state: Json }; Returns: undefined };
+      append_telegram_expense: { Args: { p_user_id: string; p_movement: Json }; Returns: undefined };
     };
     Enums: { [_ in never]: never };
     CompositeTypes: { [_ in never]: never };

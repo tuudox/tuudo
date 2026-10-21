@@ -36,6 +36,7 @@ import { useTasks } from "./features/tasks/useTasks";
 import { supabase } from "./lib/supabase";
 
 import { AppDataScreen } from "./features/data/AppDataScreen";
+import { TelegramSettings } from "./features/telegram/TelegramSettings";
 import { useUiPreferences, updateUiPreferences } from "./preferences/ui-preferences";
 const modules = [
   { path: "/", title: "Hoje", icon: House },
@@ -254,6 +255,7 @@ function AppContent() {
                   <Route path="/mais" element="Organizar e configurar" />
                   <Route path="/dados" element="Dados e backup" />
                   <Route path="/embarques" element="Embarques" />
+                  <Route path="/telegram" element="Telegram" />
                   <Route path="*" element="Página não encontrada" />
                 </Routes>
               </h1>
@@ -276,11 +278,13 @@ function AppContent() {
               <NavLink className="more-destination-secondary" to="/metas"><Target size={26}/><div><h2>Metas</h2><p>Acompanhe seus objetivos e próximos passos.</p></div><ArrowUpRight/></NavLink>
               <NavLink to="/agenda"><CalendarDays size={26}/><div><h2>Agenda e calendários</h2><p>Planeje compromissos, tarefas e atividades da semana.</p></div><ArrowUpRight/></NavLink>
               <NavLink to="/embarques"><Ship size={26}/><div><h2>Embarques e cursos</h2><p>Controle ciclos offshore, plataformas, cursos e vencimentos.</p></div><ArrowUpRight/></NavLink>
+              <NavLink to="/telegram"><Sparkles size={26}/><div><h2>TUUDO no Telegram</h2><p>Consulte informações e registre compromissos pelo chat.</p></div><ArrowUpRight/></NavLink>
               <NavLink to="/financas?view=manage"><Wallet size={26}/><div><h2>Cadastros financeiros</h2><p>Gerencie as contas e os cartões do TUUDO.</p></div><ArrowUpRight/></NavLink>
               <NavLink to="/financas?view=reconciliation"><ClipboardCheck size={26}/><div><h2>Conciliação financeira</h2><p>Confira os saldos das contas com seus extratos.</p></div><ArrowUpRight/></NavLink>
               <NavLink to="/dados"><Wallet size={26}/><div><h2>Dados e backup</h2><p>Baixe ou restaure todos os dados do seu espaço.</p></div><ArrowUpRight/></NavLink>
             </section><section className="more-preferences" aria-labelledby="preferences-title"><div><span className="eyebrow">DO SEU JEITO</span><h2 id="preferences-title">Preferências</h2><p>Ajuste a aparência e a privacidade dos seus valores.</p></div><div className="preference-actions"><button type="button" className="preference-action" aria-pressed={preferences.theme === "dark"} onClick={() => updateUiPreferences({ theme: preferences.theme === "dark" ? "light" : "dark" })}>{preferences.theme === "dark" ? <Sun size={21}/> : <Moon size={21}/>}<span><b>{preferences.theme === "dark" ? "Usar modo claro" : "Ativar modo escuro"}</b><small>Aparência atual: {preferences.theme === "dark" ? "escura" : "clara"}</small></span></button><button type="button" className="preference-action" aria-pressed={preferences.hideValues} onClick={() => updateUiPreferences({ hideValues: !preferences.hideValues })}>{preferences.hideValues ? <Eye size={21}/> : <EyeOff size={21}/>}<span><b>{preferences.hideValues ? "Mostrar valores" : "Ocultar valores"}</b><small>Privacidade rápida para saldos e lançamentos</small></span></button></div></section></div>}/>
             <Route path="/dados" element={<AppDataScreen/>}/>
+            <Route path="/telegram" element={<TelegramSettings/>}/>
             <Route
               path="/agenda"
               element={
