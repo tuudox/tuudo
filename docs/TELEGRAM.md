@@ -16,7 +16,7 @@ O código de vinculação dura 10 minutos, é usado uma vez e é guardado no ban
 ## Mensagens reconhecidas
 
 - Consultas: `saldo`, `despesas do mês`, `agenda hoje`, `agenda amanhã`.
-- Despesas: `gastei 42,50 no almoço`; `despesa pendente de 80 reais na farmácia`; pode incluir `ontem`, uma data `dd/mm` ou `nota: ...`.
+- Despesas: `gastei 42,50 no almoço`; `despesa pendente de 80 reais na farmácia`; `gastei 64,16 de GNV no cartão Bradesco`. Pode incluir `ontem`, uma data `dd/mm` ou `nota: ...`.
 - Compromissos: `marcar dentista amanhã às 14h`; `marcar reunião 25/10 às 10:30 nota: levar os exames`.
 
-O bot apresenta a conta, o valor ou o horário detectado e aguarda o botão **Confirmar e salvar**. Compromissos recebem, por padrão, duração de uma hora e lembrete 15 minutos antes. Despesas vão para a primeira conta ativa em reais; a conta aparece na prévia. Use apenas conversa privada com o bot. O Telegram não oferece criptografia de ponta a ponta em conversas com bots.
+O bot apresenta a conta ou cartão, o valor ou o horário detectado e aguarda o botão **Confirmar e salvar**. Compras com cartão são incluídas na fatura prevista do cartão informado e ficam em aberto; o saldo da conta bancária não é alterado. Se o cartão não puder ser identificado sem ambiguidade, o bot pede que você especifique um cadastrado no TUUDO. Despesas sem indicação de cartão vão para a primeira conta ativa em reais, que aparece na prévia. A consulta de despesas soma gastos em conta e compras por cartão sem duplicar pagamentos de faturas. Compromissos recebem, por padrão, duração de uma hora e lembrete 15 minutos antes. Use apenas conversa privada com o bot. O Telegram não oferece criptografia de ponta a ponta em conversas com bots.

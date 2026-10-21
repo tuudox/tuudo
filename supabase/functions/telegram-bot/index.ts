@@ -37,12 +37,37 @@ function expenseFrom(text: string) {
   if (!amountMatch) return { error: 'Não encontrei o valor. Exemplo: “gastei 42,50 no almoço”.' };
   const cents = Math.round(Number(amountMatch[1].replace(/\./g, '').replace(',', '.')) * 100);
   if (!Number.isSafeInteger(cents) || cents < 1 || cents > 100_000_000) return { error: 'O valor precisa ser positivo e menor que R$ 1.000.000,00.' };
-  let title = text.replace(/\b(gastei|paguei|despesa|anota(?:r)? despesa|comprei)\b/ig, '').replace(amountMatch[0], '').replace(/\b(reais?|hoje|ontem|pago|paga|pendente|a pagar)\b/ig, '').replace(/\s+/g, ' ').trim();
-  const date = /\bontem\b/i.test(text) ? dateOffset(-1) : dateFrom(text) || today();
-  title = title.replace(/\b\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\b/, '').replace(/\b(no|na|em)\s*$/i, '').trim() || 'Despesa pelo Telegram';
   const notes = text.match(/\b(?:obs|nota|observa[cç][aã]o):\s*(.+)$/i)?.[1]?.trim() || '';
-  if (notes) title = title.replace(/\b(?:obs|nota|observa[cç][aã]o):.+$/i, '').trim();
+  let title = text.replace(/\b(?:obs|nota|observa[cç][aã]o):.+$/i, '').replace(/\b(gastei|paguei|despesa|anota(?:r)? despesa|comprei)\b/ig, '').replace(amountMatch[0], '').replace(/\b(reais?|hoje|ontem|pago|paga|pendente|a pagar)\b/ig, '').replace(/\b(?:no|na|pelo|pela|com)\s+(?:cart[aã]o(?:\s+de\s+cr[eé]dito)?|cr[eé]dito)\s+[^,;]+$/i, '').replace(/\s+/g, ' ').trim();
+  const date = /\bontem\b/i.test(text) ? dateOffset(-1) : dateFrom(text) || today();
+  title = title.replace(/\b\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\b/, '').replace(/^\s*(?:de|do|da|no|na|em)\s+/i, '').replace(/\b(no|na|em)\s*$/i, '').trim() || 'Despesa pelo Telegram';
   return { cents, title: title.slice(0, 120), notes: notes.slice(0, 500), date, status: /\b(pendente|a pagar)\b/i.test(text) ? 'pendente' as const : 'pago' as const };
+}
+const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR');
+const isCardPayment = (text: string) => /\b(?:no|na|pelo|pela|com)\s+(?:cart[aã]o(?:\s+de\s+cr[eé]dito)?|cr[eé]dito)\b/i.test(text);
+function shiftMonth(month: string, delta: number) {
+  const index = Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7)) - 1 + delta;
+  return `${Math.floor(index / 12)}-${String(index % 12 + 1).padStart(2, '0')}`;
+}
+function cardInvoiceMonth(state: Record<string, any>, card: { id: string; closingDay: number; dueDay: number }, date: string) {
+  const [year, month, day] = date.split('-').map(Number);
+  const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  let candidate = shiftMonth(date.slice(0, 7), (day >= Math.min(card.closingDay, lastDay) ? 1 : 0) + (card.dueDay <= card.closingDay ? 1 : 0));
+  const charges = Array.isArray(state.charges) ? state.charges as Array<{ cardId: string; month: string; cents: number; status: string }> : [];
+  const links = Array.isArray(state.invoiceLinks) ? state.invoiceLinks as Array<{ cardId: string; month: string; movementIds: string[]; adjustments?: Array<{ cents: number }> }> : [];
+  const movements = Array.isArray(state.movements) ? state.movements as Array<{ id: string; cents: number; status: string }> : [];
+  for (let i = 0; i < 120; i++) {
+    const rows = charges.filter(item => item.cardId === card.id && item.month === candidate);
+    const debits = rows.filter(item => item.cents > 0);
+    const link = links.find(item => item.cardId === card.id && item.month === candidate);
+    const paid = movements.filter(item => link?.movementIds.includes(item.id) && item.status === 'pago').reduce((sum, item) => sum + item.cents, 0);
+    const open = rows.filter(item => item.status === 'aberta').reduce((sum, item) => sum + item.cents, 0);
+    const adjustment = (link?.adjustments || []).reduce((sum, item) => sum + item.cents, 0);
+    const paidInSession = !!link && link.movementIds.some(id => movements.some(item => item.id === id && item.status === 'pago')) && Math.max(0, open + adjustment - paid) === 0;
+    if (!debits.length || (!debits.every(item => item.status === 'paga') && !paidInSession)) return candidate;
+    candidate = shiftMonth(candidate, 1);
+  }
+  throw new Error('Não foi possível sugerir a fatura deste cartão. Confira o cadastro no TUUDO.');
 }
 function agendaFrom(text: string) {
   if (!/\b(agendar|marcar|compromisso|reuni[aã]o|consulta|evento)\b/i.test(text)) return null;
@@ -87,11 +112,22 @@ async function query(userId: string, chat: number, text: string) {
   if (/\b(despesas?|gastei|gastos?)\b/i.test(text)) {
     const { data, error } = await db!.from('finance_snapshots').select('state').eq('user_id', userId).maybeSingle();
     if (error) throw error;
-    const entries = Array.isArray(data?.state?.movements) ? data.state.movements as Array<{ date?: string; type?: string; cents?: number; title?: string }> : [];
-    const month = today().slice(0, 7), expenses = entries.filter(item => item.type === 'despesa' && item.date?.startsWith(month));
-    const total = expenses.reduce((sum, item) => sum + (Number(item.cents) || 0), 0) / 100;
-    const recent = expenses.sort((a, b) => (b.date || '').localeCompare(a.date || '')).slice(0, 5);
-    return send(chat, `<b>Despesas deste mês:</b> ${new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(total)}${recent.length ? `\n${recent.map(item => `${html(item.date || '')} · ${html(item.title || 'Despesa')} · ${new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format((Number(item.cents) || 0) / 100)}`).join('\n')}` : '\nNenhuma despesa encontrada.'}`);
+    const state = (data?.state || {}) as Record<string, any>;
+    const entries = Array.isArray(state.movements) ? state.movements as Array<{ id?: string; date?: string; type?: string; cents?: number; title?: string }> : [];
+    const charges = Array.isArray(state.charges) ? state.charges as Array<{ date?: string; month?: string; cents?: number; title?: string; cardId?: string }> : [];
+    const links = Array.isArray(state.invoiceLinks) ? state.invoiceLinks as Array<{ movementIds?: string[] }> : [];
+    const linkedPayments = new Set(links.flatMap(link => link.movementIds || []));
+    const cards = Array.isArray(state.cards) ? state.cards as Array<{ id: string; name?: string; bank?: string }> : [];
+    const month = today().slice(0, 7);
+    const cash = entries.filter(item => item.type === 'despesa' && item.date?.startsWith(month) && !linkedPayments.has(item.id || ''));
+    const cardPurchases = charges.filter(item => item.month === month && (Number(item.cents) || 0) > 0);
+    const totalCents = [...cash, ...cardPurchases].reduce((sum, item) => sum + (Number(item.cents) || 0), 0);
+    const recent = [
+      ...cash.map(item => ({ date: item.date || '', title: item.title || 'Despesa', cents: Number(item.cents) || 0, method: '' })),
+      ...cardPurchases.map(item => ({ date: item.date || '', title: item.title || 'Compra no cartão', cents: Number(item.cents) || 0, method: cards.find(card => card.id === item.cardId)?.name || cards.find(card => card.id === item.cardId)?.bank || 'Cartão' })),
+    ].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
+    const money = (cents: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(cents / 100);
+    return send(chat, `<b>Despesas deste mês:</b> ${money(totalCents)}${recent.length ? `\n${recent.map(item => `${html(item.date)} · ${html(item.title)} · ${money(item.cents)}${item.method ? ` · ${html(item.method)}` : ''}`).join('\n')}` : '\nNenhuma despesa encontrada.'}`);
   }
   return send(chat, 'Posso consultar saldo, despesas do mês e compromissos de hoje ou amanhã. Também registro despesas e compromissos após sua confirmação. Envie /ajuda para ver exemplos.');
 }
@@ -115,7 +151,7 @@ async function message(msg: Message) {
   }
   const linked = await connection(String(chat));
   if (!linked) return send(chat, 'Sua conta ainda não está conectada. No TUUDO, abra Mais → Telegram e gere um código de vinculação.');
-  if (/^\/(ajuda|help)(?:@\w+)?$/i.test(text)) return send(chat, '<b>Consultas</b>\n• saldo\n• despesas do mês\n• agenda hoje / agenda amanhã\n\n<b>Registros</b>\n• gastei 42,50 no almoço\n• despesa pendente de 80 reais na farmácia\n• marcar dentista amanhã às 14h\n• marcar reunião 25/10 às 10:30 obs: levar os exames\n\nMostro uma prévia e só salvo depois que você confirmar.');
+  if (/^\/(ajuda|help)(?:@\w+)?$/i.test(text)) return send(chat, '<b>Consultas</b>\n• saldo\n• despesas do mês\n• agenda hoje / agenda amanhã\n\n<b>Registros</b>\n• gastei 42,50 no almoço\n• gastei 64,16 de GNV no cartão Bradesco\n• despesa pendente de 80 reais na farmácia\n• marcar dentista amanhã às 14h\n• marcar reunião 25/10 às 10:30 obs: levar os exames\n\nMostro uma prévia e só salvo depois que você confirmar.');
   if (/^\/sair(?:@\w+)?$/i.test(text)) {
     const result = await db!.from('telegram_connections').delete().eq('user_id', linked.user_id).eq('chat_id', String(chat));
     return send(chat, result.error ? 'Não consegui desconectar agora.' : 'Telegram desconectado da sua conta TUUDO.');
@@ -131,6 +167,24 @@ async function message(msg: Message) {
   if (expense) {
     const { data, error } = await db!.from('finance_snapshots').select('state').eq('user_id', linked.user_id).maybeSingle();
     if (error) throw error;
+    const state = (data?.state || {}) as Record<string, any>;
+    if (isCardPayment(text)) {
+      const cards = Array.isArray(state.cards) ? state.cards as Array<{ id: string; name?: string; bank?: string; active?: boolean; closingDay?: number; dueDay?: number }> : [];
+      const activeCards = cards.filter(card => card.active !== false);
+      const normalizedText = normalize(text);
+      const matches = activeCards.filter(card => [card.name, card.bank].some(label => !!label && normalize(label).length >= 3 && normalizedText.includes(normalize(label))));
+      const namedCard = normalizedText.match(/\b(?:cartao|credito)\s+(?:(?:de\s+)?credito\s+)?(.+)$/)?.[1]?.trim();
+      const card = matches.length === 1 ? matches[0] : matches.length === 0 && activeCards.length === 1 && !namedCard ? activeCards[0] : null;
+      if (!card) {
+        if (!activeCards.length) return send(chat, 'Não encontrei cartão ativo cadastrado no TUUDO. Cadastre o cartão em Finanças → Cartões e tente novamente.');
+        const options = activeCards.map(item => html([item.name, item.bank].filter(Boolean).join(' · '))).join('\n');
+        return send(chat, matches.length > 1 ? `Encontrei mais de um cartão compatível. Especifique qual deles:\n${options}` : `Não consegui identificar o cartão mencionado. Escreva o nome como aparece no TUUDO. Cartões ativos:\n${options}`);
+      }
+      if (!Number.isInteger(card.closingDay) || !Number.isInteger(card.dueDay)) return send(chat, 'O cadastro deste cartão está incompleto. Confira fechamento e vencimento em Finanças → Cartões.');
+      const month = cardInvoiceMonth(state, card as { id: string; closingDay: number; dueDay: number }, expense.date);
+      const amount = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(expense.cents / 100);
+      return queue(linked.user_id, chat, 'expense', { ...expense, paymentMode: 'card', cardId: card.id, cardName: card.name || card.bank || 'Cartão', month, category: 'Outros' }, `<b>Compra no cartão</b>\n${amount} · ${html(expense.title)}\nData: ${expense.date}\nCartão: ${html(card.name || card.bank || 'Cartão')}\nFatura prevista: ${month}\nSituação: em aberto${expense.notes ? `\nNota: ${html(expense.notes)}` : ''}`);
+    }
     const accounts = Array.isArray(data?.state?.accounts) ? data.state.accounts as Array<{ id: string; name?: string; currency?: string; archived?: boolean }> : [];
     const account = accounts.find(item => item.currency === 'BRL' && !item.archived);
     if (!account) return send(chat, 'Cadastre uma conta ativa em reais em Finanças antes de registrar uma despesa.');
@@ -160,9 +214,14 @@ async function callback(update: Update) {
       const saved = await db!.from('agenda_events').insert({ user_id: linked.user_id, ...p });
       if (saved.error) throw saved.error;
     } else if (result.data.kind === 'expense') {
-      const p = result.data.payload as { title: string; date: string; cents: number; status: 'pago' | 'pendente'; accountId: string; category: string };
-      const movement = { id: crypto.randomUUID(), accountId: p.accountId, category: p.category || 'Sem categoria', title: p.title, notes: typeof p.notes === 'string' ? p.notes.slice(0, 500) : '', date: p.date, cents: p.cents, type: 'despesa', status: p.status, recordedAt: new Date().toISOString() };
-      const saved = await db!.rpc('append_telegram_expense', { p_user_id: linked.user_id, p_movement: movement });
+      const p = result.data.payload as { title: string; date: string; month?: string; cents: number; status: 'pago' | 'pendente'; accountId?: string; cardId?: string; category?: string; notes?: string; paymentMode?: 'cash' | 'card' };
+      let saved;
+      if (p.paymentMode === 'card') {
+        const purchaseId = crypto.randomUUID();
+        saved = await db!.rpc('append_telegram_card_charge', { p_user_id: linked.user_id, p_charge: { id: `${purchaseId}-1`, purchaseId, cardId: p.cardId, title: p.title, category: p.category || 'Outros', date: p.date, month: p.month, installment: 1, installments: 1, cents: p.cents, status: 'aberta', recordedAt: new Date().toISOString() } });
+      } else {
+        saved = await db!.rpc('append_telegram_expense', { p_user_id: linked.user_id, p_movement: { id: crypto.randomUUID(), accountId: p.accountId, category: p.category || 'Sem categoria', title: p.title, notes: typeof p.notes === 'string' ? p.notes.slice(0, 500) : '', date: p.date, cents: p.cents, type: 'despesa', status: p.status, recordedAt: new Date().toISOString() } });
+      }
       if (saved.error) throw saved.error;
     } else throw new Error('Unsupported action');
     await db!.from('telegram_pending_actions').update({ status: 'completed' }).eq('id', id).eq('user_id', linked.user_id);
