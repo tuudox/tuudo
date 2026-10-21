@@ -248,12 +248,28 @@ async function callback(update: Update) {
 
 Deno.serve(async request => {
   if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 });
-  if (!db || !botToken || !webhookSecret) return new Response('Unavailable', { status: 503 });
-  if (request.headers.get('x-telegram-bot-api-secret-token') !== webhookSecret) return new Response('Unauthorized', { status: 401 });
+  if (!db || !botToken || !webhookSecret) {
+    console.error('telegram_webhook_unavailable', { hasDatabase: !!db, hasBotToken: !!botToken, hasWebhookSecret: !!webhookSecret });
+    return new Response('Unavailable', { status: 503 });
+  }
+  if (request.headers.get('x-telegram-bot-api-secret-token') !== webhookSecret) {
+    console.error('telegram_webhook_secret_mismatch', { hasSecretHeader: request.headers.has('x-telegram-bot-api-secret-token') });
+    return new Response('Unauthorized', { status: 401 });
+  }
+  let update: Update | null = null;
   try {
-    const update = await request.json() as Update;
+    update = await request.json() as Update;
+    console.log('telegram_webhook_update_received', { hasMessage: !!update.message, hasCallback: !!update.callback_query, messageId: update.message?.message_id });
     if (update.callback_query) await callback(update);
     else if (update.message) await message(update.message);
     return new Response('ok');
-  } catch { return new Response('Webhook processing failed', { status: 500 }); }
+  } catch (error) {
+    console.error('telegram_webhook_processing_failed', { error: error instanceof Error ? error.message : String(error) });
+    const chatId = update?.message?.chat.id ?? update?.callback_query?.message?.chat.id;
+    if (chatId !== undefined) {
+      try { await send(chatId, 'Não consegui processar essa mensagem agora. Tente enviá-la novamente em instantes.'); }
+      catch (replyError) { console.error('telegram_webhook_error_reply_failed', { error: replyError instanceof Error ? replyError.message : String(replyError) }); }
+    }
+    return new Response('ok');
+  }
 });
