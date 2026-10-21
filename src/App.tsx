@@ -12,6 +12,7 @@ import {
   MoreHorizontal,
   Moon,
   Plus,
+  Ship,
   Sparkles,
   Sun,
   Target,
@@ -26,6 +27,7 @@ import { useGoogleCalendar } from "./features/calendar/useGoogleCalendar";
 import { BrandMark } from "./components/DayOverview";
 import { TodayDashboard } from "./components/TodayDashboard";
 import { AgendaScreen } from "./features/calendar/AgendaScreen";
+import { OffshoreScreen } from "./features/offshore/OffshoreScreen";
 import { AuthProvider } from "./features/auth/AuthContext";
 import { useAuth } from "./features/auth/auth-state";
 import { AuthScreen } from "./features/auth/AuthScreen";
@@ -56,7 +58,7 @@ function AppContent() {
   }, [location.pathname]);
   const financePage = currentPath === "/financas";
   const financeView = new URLSearchParams(location.search).get("view");
-  const moreActive = ["/mais", "/metas", "/dados"].includes(currentPath) || (financePage && ["manage", "reconciliation"].includes(financeView || ""));
+  const moreActive = ["/mais", "/metas", "/dados", "/embarques"].includes(currentPath) || (financePage && ["manage", "reconciliation"].includes(financeView || ""));
   const dateLabel = financePage ? "Consulta financeira" : new Intl.DateTimeFormat("pt-BR", { dateStyle: "full", timeZone: "America/Sao_Paulo" }).format(new Date(auth.session ? calendar.now : "2026-10-17T12:00:00Z"));
   const { tasks, loading, busy, error, status, add, toggle, retry } = useTasks(
     auth.session?.user.id,
@@ -251,6 +253,7 @@ function AppContent() {
                   ))}
                   <Route path="/mais" element="Organizar e configurar" />
                   <Route path="/dados" element="Dados e backup" />
+                  <Route path="/embarques" element="Embarques" />
                   <Route path="*" element="Página não encontrada" />
                 </Routes>
               </h1>
@@ -272,6 +275,7 @@ function AppContent() {
             <Route path="/mais" element={<div className="more-hub"><AccountProfileEditor/><section className="more-destinations" aria-label="Outros módulos">
               <NavLink className="more-destination-secondary" to="/metas"><Target size={26}/><div><h2>Metas</h2><p>Acompanhe seus objetivos e próximos passos.</p></div><ArrowUpRight/></NavLink>
               <NavLink to="/agenda"><CalendarDays size={26}/><div><h2>Agenda e calendários</h2><p>Planeje compromissos, tarefas e atividades da semana.</p></div><ArrowUpRight/></NavLink>
+              <NavLink to="/embarques"><Ship size={26}/><div><h2>Embarques e cursos</h2><p>Controle ciclos offshore, plataformas, cursos e vencimentos.</p></div><ArrowUpRight/></NavLink>
               <NavLink to="/financas?view=manage"><Wallet size={26}/><div><h2>Cadastros financeiros</h2><p>Gerencie as contas e os cartões do TUUDO.</p></div><ArrowUpRight/></NavLink>
               <NavLink to="/financas?view=reconciliation"><ClipboardCheck size={26}/><div><h2>Conciliação financeira</h2><p>Confira os saldos das contas com seus extratos.</p></div><ArrowUpRight/></NavLink>
               <NavLink to="/dados"><Wallet size={26}/><div><h2>Dados e backup</h2><p>Baixe ou restaure todos os dados do seu espaço.</p></div><ArrowUpRight/></NavLink>
@@ -283,6 +287,7 @@ function AppContent() {
                 <AgendaScreen key={auth.session?.user.id||'demo'} calendar={calendar} demo={!auth.session} userId={auth.session?.user.id} tasks={tasks} tasksLoading={loading} tasksBusy={busy} onToggleTask={toggle} onAddTask={add} onEnter={()=>auth.setDemo(false)} onDateChange={date=>navigate(`/agenda?date=${date}`,{replace:true})}/>
               }
             />
+            <Route path="/embarques" element={<OffshoreScreen key={auth.session?.user.id||'demo'} userId={auth.session?.user.id}/>}/>
             <Route
               path="/treinos"
               element={<Suspense fallback={<p role="status" className="task-feedback">Abrindo Treinos…</p>}><WorkoutScreen/></Suspense>}

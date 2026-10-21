@@ -35,6 +35,12 @@ export type Database = {
         Update: { schema_version?: number; state?: Record<string, unknown> };
         Relationships: [];
       };
+      offshore_tracking: {
+        Row: { user_id: string; schema_version: number; state: Json; created_at: string; updated_at: string };
+        Insert: { user_id: string; schema_version?: number; state?: Json; created_at?: string; updated_at?: string };
+        Update: { schema_version?: number; state?: Json; updated_at?: string };
+        Relationships: [];
+      };
       finance_notification_preferences: {
         Row: { user_id: string; days_ahead: number; excluded_account_ids: string[]; excluded_card_ids: string[]; updated_at: string };
         Insert: { user_id: string; days_ahead?: number; excluded_account_ids?: string[]; excluded_card_ids?: string[]; updated_at?: string };
@@ -52,6 +58,7 @@ export type Database = {
     Functions: {
       replace_tuudo_app_backup: { Args: { p_backup: Json }; Returns: Json };
       replace_tuudo_agenda_backup: { Args: { p_events: Json }; Returns: number };
+      replace_tuudo_offshore_backup: { Args: { p_state: Json }; Returns: undefined };
     };
     Enums: { [_ in never]: never };
     CompositeTypes: { [_ in never]: never };

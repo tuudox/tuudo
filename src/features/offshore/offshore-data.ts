@@ -1,0 +1,134 @@
+export type OffshoreCycle = {
+  id: string;
+  embarkDate: string;
+  disembarkDate: string;
+  platform: string;
+  company: string;
+  contract: string;
+  rotation: string;
+  status: 'planejado' | 'embarcado' | 'concluido';
+  notes: string;
+};
+
+export type OffshoreCourse = {
+  id: string;
+  name: string;
+  code: string;
+  issuer: string;
+  issueDate: string;
+  expiryDate: string;
+  alertDays: number;
+  emailNotifications: boolean;
+  documentUrl: string;
+  notes: string;
+};
+
+export type OffshoreOvertime = {
+  id: string;
+  cycleId: string;
+  date: string;
+  hours: number;
+  kind: 'extra' | 'sobreaviso';
+  notes: string;
+};
+
+export type OffshoreTracking = {
+  cycles: OffshoreCycle[];
+  courses: OffshoreCourse[];
+  overtime: OffshoreOvertime[];
+};
+
+export const emptyOffshoreTracking: OffshoreTracking = { cycles: [], courses: [], overtime: [] };
+
+const text = (value: unknown, fallback = '') => typeof value === 'string' ? value.trim() : fallback;
+const validDate = (value: unknown) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : '';
+const id = (value: unknown) => text(value) || crypto.randomUUID();
+const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+const signedDateDiff = (start: string, end: string) => Math.round((Date.parse(`${end}T12:00:00Z`) - Date.parse(`${start}T12:00:00Z`)) / 86_400_000);
+const dateDiff = (start: string, end: string) => Math.max(0, signedDateDiff(start, end));
+
+export function normalizeOffshoreTracking(value: unknown): OffshoreTracking {
+  if (!value || typeof value !== 'object') return structuredClone(emptyOffshoreTracking);
+  const state = value as Record<string, unknown>;
+  const cycles = Array.isArray(state.cycles) ? state.cycles.flatMap(raw => {
+    if (!raw || typeof raw !== 'object') return [];
+    const row = raw as Record<string, unknown>;
+    const embarkDate = validDate(row.embarkDate ?? row.data_embarque);
+    const disembarkDate = validDate(row.disembarkDate ?? row.data_desembarque);
+    const platform = text(row.platform ?? row.plataforma);
+    if (!embarkDate || !platform) return [];
+    const rawStatus = text(row.status).toLocaleLowerCase('pt-BR');
+    const status: OffshoreCycle['status'] = /planej/.test(rawStatus) ? 'planejado' : /embarc|andamento|atual/.test(rawStatus) || !disembarkDate ? 'embarcado' : 'concluido';
+    return [{
+      id: id(row.id), embarkDate, disembarkDate, platform,
+      company: text(row.company ?? row.empresa), contract: text(row.contract ?? row.contrato),
+      rotation: text(row.rotation ?? row.regime, 'Variável'), status, notes: text(row.notes ?? row.observacoes),
+    }];
+  }) : [];
+  const sourceCourses = state.courses ?? state.certifications;
+  const courses = Array.isArray(sourceCourses) ? sourceCourses.flatMap(raw => {
+    if (!raw || typeof raw !== 'object') return [];
+    const row = raw as Record<string, unknown>;
+    const name = text(row.name ?? row.nome);
+    const expiryDate = validDate(row.expiryDate ?? row.data_vencimento);
+    if (!name || !expiryDate) return [];
+    const alertDays = Number(row.alertDays ?? row.alerta_dias ?? 90);
+    return [{
+      id: id(row.id), name, code: text(row.code ?? row.numero), issuer: text(row.issuer ?? row.entidade),
+      issueDate: validDate(row.issueDate ?? row.data_emissao), expiryDate,
+      alertDays: Number.isFinite(alertDays) ? Math.min(365, Math.max(0, Math.round(alertDays))) : 90,
+      emailNotifications: row.emailNotifications === true || row.notif_email === true,
+      documentUrl: text(row.documentUrl ?? row.arquivo_url), notes: text(row.notes ?? row.observacoes),
+    }];
+  }) : [];
+  const sourceOvertime = state.overtime ?? state.offshore_overtime;
+  const overtime = Array.isArray(sourceOvertime) ? sourceOvertime.flatMap(raw => {
+    if (!raw || typeof raw !== 'object') return [];
+    const row = raw as Record<string, unknown>;
+    const date = validDate(row.date ?? row.data);
+    const hours = Number(row.hours ?? row.horas ?? row.quantidade_horas);
+    if (!date || !Number.isFinite(hours) || hours <= 0 || hours > 1000) return [];
+    return [{ id: id(row.id), cycleId: text(row.cycleId ?? row.cycle_id ?? row.ciclo_id), date, hours, kind: /sobreaviso/i.test(text(row.kind ?? row.tipo)) ? 'sobreaviso' as const : 'extra' as const, notes: text(row.notes ?? row.observacoes ?? row.descricao) }];
+  }) : [];
+  return { cycles, courses, overtime };
+}
+
+export function importFinzenBackup(value: unknown): OffshoreTracking {
+  if (!value || typeof value !== 'object' || !('dados' in value)) throw new Error('Este arquivo não parece ser um backup do FinZen.');
+  const data = (value as { dados?: Record<string, unknown> }).dados;
+  if (!data || !Array.isArray(data.offshore_cycles) || !Array.isArray(data.certifications)) throw new Error('O backup não contém ciclos de embarque e cursos.');
+  return normalizeOffshoreTracking({ cycles: data.offshore_cycles, courses: data.certifications, overtime: data.offshore_overtime });
+}
+
+export function cycleDays(cycle: OffshoreCycle, reference = today()) {
+  if (cycle.status === 'planejado' || reference < cycle.embarkDate) return 0;
+  const end = cycle.disembarkDate && cycle.disembarkDate < reference ? cycle.disembarkDate : reference;
+  return Math.max(1, dateDiff(cycle.embarkDate, end));
+}
+
+export function offshoreYearStats(state: OffshoreTracking, year = Number(today().slice(0, 4))) {
+  const yearStart = `${year}-01-01`, yearEnd = `${year}-12-31`, reference = today();
+  const daysOffshore = state.cycles.reduce((sum, cycle) => {
+    if (cycle.status === 'planejado' || cycle.embarkDate > yearEnd || cycle.disembarkDate && cycle.disembarkDate < yearStart) return sum;
+    const start = cycle.embarkDate < yearStart ? yearStart : cycle.embarkDate;
+    const rawEnd = cycle.disembarkDate || reference;
+    const end = rawEnd > yearEnd ? yearEnd : rawEnd;
+    return sum + (end < start ? 0 : Math.max(1, dateDiff(start, end)));
+  }, 0);
+  const cycles = state.cycles.filter(cycle => cycle.status === 'concluido' && cycle.embarkDate <= yearEnd && cycle.disembarkDate !== '');
+  const current = state.cycles.find(cycle => cycle.status === 'embarcado' && cycle.embarkDate <= reference && (!cycle.disembarkDate || cycle.disembarkDate >= reference));
+  const extraHours = current ? state.overtime.filter(item => item.cycleId === current.id).reduce((sum, item) => sum + item.hours, 0) : 0;
+  const yearLength = new Date(year, 1, 29).getMonth() === 1 ? 366 : 365;
+  return { daysOffshore, daysAtHome: Math.max(0, yearLength - daysOffshore), completedCycles: cycles.length, currentCycle: current, currentCycleDays: current ? cycleDays(current, reference) : 0, currentExtraHours: extraHours };
+}
+
+export function courseValidity(course: OffshoreCourse, reference = today()) {
+  const remainingDays = signedDateDiff(reference, course.expiryDate);
+  if (course.expiryDate < reference) return { remainingDays, status: 'expired' as const, label: `Vencido há ${Math.abs(remainingDays)}d` };
+  if (remainingDays <= course.alertDays) return { remainingDays, status: 'warning' as const, label: `Vence em ${remainingDays}d` };
+  return { remainingDays, status: 'valid' as const, label: `Vence em ${remainingDays}d` };
+}
+
+export function createOffshoreCycle(input: Omit<OffshoreCycle, 'id'>): OffshoreCycle { return { ...input, id: crypto.randomUUID() }; }
+export function createOffshoreCourse(input: Omit<OffshoreCourse, 'id'>): OffshoreCourse { return { ...input, id: crypto.randomUUID() }; }
+export function createOffshoreOvertime(input: Omit<OffshoreOvertime, 'id'>): OffshoreOvertime { return { ...input, id: crypto.randomUUID() }; }
