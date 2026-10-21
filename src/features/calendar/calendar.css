@@ -23,3 +23,12 @@
 
 .calendar-panel .entry-notice { font-size:14px; color:var(--muted); line-height:1.5; }
 .calendar-reconnecting { padding:22px; color:var(--muted); }
+.today-agenda-list { display:grid; gap:10px; }
+.today-agenda-entry { display:grid; grid-template-columns:54px minmax(0,1fr); align-items:start; gap:4px 12px; padding:12px 14px; border:1px solid var(--line); border-radius:13px; background:var(--canvas); }
+.today-agenda-entry time { grid-row:span 2; padding-top:2px; color:var(--mineral); font-size:15px; font-weight:700; font-variant-numeric:tabular-nums; }
+.today-agenda-entry h3 { margin:2px 0 3px; font:600 15px/1.35 Sora,sans-serif; overflow-wrap:anywhere; }
+.today-agenda-entry p { margin:0; color:var(--muted); font-size:13px; line-height:1.4; overflow-wrap:anywhere; }
+.today-agenda-source { color:var(--muted); font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; }
+.today-google-source { display:block; margin:14px 0 8px; }
+.today-agenda-note { margin:12px 0 0; color:var(--muted); font-size:13px; }
+.today-agenda-note a { color:var(--mineral); }

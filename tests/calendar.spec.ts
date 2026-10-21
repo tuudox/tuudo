@@ -140,6 +140,17 @@ test('Agenda creates, edits and removes a TUUDO commitment',async({page})=>{
   await expect(page.getByRole('heading',{name:'Consulta atualizada',exact:true})).toHaveCount(0);
 });
 
+test('Today shows TUUDO commitments even when Google has no events',async({page})=>{
+  await setup(page);
+  await page.route('https://iqsuankjqwpklwvlnfgy.supabase.co/rest/v1/agenda_events**',route=>route.fulfill({json:[{id:'550e8400-e29b-41d4-a716-446655440021',title:'Consulta no TUUDO',notes:'Levar exames',starts_at:'2026-10-18T17:00:00.000Z',duration_minutes:30,reminder_minutes:15}]}));
+  await page.setViewportSize({width:390,height:844});
+  await page.goto('/');
+  const todayAgenda=page.getByRole('region',{name:'Sua agenda'});
+  await expect(todayAgenda.getByRole('heading',{name:'Consulta no TUUDO',exact:true})).toBeVisible();
+  await expect(todayAgenda.getByText('Compromisso TUUDO',{exact:true})).toBeVisible();
+  await expect(todayAgenda).not.toContainText('Nenhum compromisso do TUUDO para hoje.');
+});
+
 test('calendar restores a valid token after reload without requesting Google authorization',async({page})=>{
   await setup(page);
   await page.goto('/agenda');

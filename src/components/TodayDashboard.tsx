@@ -4,6 +4,7 @@ import { NavLink } from 'react-router-dom';
 import { DayOverview } from './DayOverview';
 import { CalendarPanel } from '../features/calendar/CalendarPanel';
 import type { GoogleCalendarState } from '../features/calendar/useGoogleCalendar';
+import { useAgendaEvents } from '../features/calendar/useAgendaEvents';
 import { useAuth } from '../features/auth/auth-state';
 import { useTrainingPlan } from '../features/workouts/use-training-plan';
 import { completedWorkoutSessions, workoutGamification } from '../features/workouts/workout-gamification';
@@ -22,6 +23,7 @@ export function TodayDashboard({ tasks, loading, error, taskList, calendar, demo
   const completed = tasks.filter(task => task.done).length;
   const available = !loading && !error;
   const auth = useAuth();
+  const agenda = useAgendaEvents(auth.session?.user.id);
   const { plan } = useTrainingPlan(auth.session?.user.id);
   const now = new Date(calendar.now);
   const todayPlan = plan?.days.find(day => day.weekday === now.getDay() && day.exercises.length > 0);
@@ -48,7 +50,7 @@ export function TodayDashboard({ tasks, loading, error, taskList, calendar, demo
         <div className="panel-heading"><h2 id="today-tasks-title">Foco de hoje</h2><span className="today-count" aria-label={`${completed} de ${tasks.length} tarefas concluídas`}>{available ? `${completed}/${tasks.length}` : '—'}</span></div>{taskList}
         <button className="today-add-task" onClick={onCapture} disabled={loading || Boolean(error)}><Plus size={16} /> Adicionar tarefa</button>
       </section>
-      <CalendarPanel calendar={calendar} demo={demo} onEnter={onEnter} />
+      <CalendarPanel calendar={calendar} demo={demo} agendaEvents={agenda.events} agendaLoading={agenda.loading} onEnter={onEnter} />
       <section className="panel today-movement" aria-labelledby="today-movement-title">
         <div className="panel-heading"><h2 id="today-movement-title">Seu movimento</h2><Dumbbell size={21} /></div>
         <div className="today-movement-content">

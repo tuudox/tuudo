@@ -1,18 +1,25 @@
 import {CalendarDays,RefreshCw,Link2} from 'lucide-react';
 import {NavLink} from 'react-router-dom';
-import {eventDuration,eventTime,type CalendarEvent} from './google-calendar';
+import {calendarDate,eventDuration,eventTime,type CalendarEvent} from './google-calendar';
 import type {GoogleCalendarState} from './useGoogleCalendar';
+import type {AgendaEvent} from './useAgendaEvents';
 import './calendar.css';
 
 export function EventList({events}:{events:CalendarEvent[]}){
   return <div className="timeline">{events.map(event=><article className="event" key={event.id}><time dateTime={event.start}>{eventTime(event)}</time><i/><div><span className="eyebrow">{event.calendarName}</span><h3>{event.title}</h3><p>{eventDuration(event)}{event.location?' · '+event.location:''}</p>{event.url&&<a className="text-link" href={event.url} target="_blank" rel="noopener noreferrer">Abrir no Google Agenda ↗</a>}</div></article>)}</div>;
 }
-export function CalendarPanel({calendar,demo=false,full=false,showEvents=true,onEnter}:{calendar:GoogleCalendarState;demo?:boolean;full?:boolean;showEvents?:boolean;onEnter:()=>void}){
+export function CalendarPanel({calendar,demo=false,full=false,showEvents=true,agendaEvents=[],agendaLoading=false,onEnter}:{calendar:GoogleCalendarState;demo?:boolean;full?:boolean;showEvents?:boolean;agendaEvents?:AgendaEvent[];agendaLoading?:boolean;onEnter:()=>void}){
+  const personalEvents=agendaEvents.filter(event=>calendarDate(new Date(event.starts_at))===calendar.todayDate).sort((a,b)=>Date.parse(a.starts_at)-Date.parse(b.starts_at));
   if(!full)return <section className="panel calendar-panel today-agenda" aria-label="Sua agenda"><div className="panel-heading"><h2>Na sua agenda</h2><NavLink to="/agenda">Ver agenda ↗</NavLink></div>
-    {demo?<div className="today-calendar-empty"><Link2 size={27}/><h3>Conecte sua agenda.</h3><p>Seus compromissos, junto da sua rotina.</p><button className="capture" onClick={onEnter}>Entrar para conectar minha agenda</button></div>:<>
-      {calendar.error&&<p role="alert" className="form-error">{calendar.error}</p>}
-      {calendar.loading||calendar.silentConnecting?<p className="calendar-empty" role="status">Consultando sua agenda…</p>:calendar.connected&&!calendar.error?calendar.events.length?<EventList events={calendar.events.slice(0,3)}/>:<div className="today-calendar-empty"><CalendarDays size={27}/><h3>Seu dia tem espaço.</h3><p>Nenhum compromisso nos calendários selecionados.</p></div>:!calendar.error?<div className="today-calendar-empty"><Link2 size={27}/><h3>Conecte seu calendário.</h3><p>Google Agenda, no seu Tuudo.</p><NavLink className="capture" to="/agenda">Configurar agenda</NavLink></div>:null}
-    </>}
+    {agendaLoading?<p className="calendar-empty" role="status">Carregando seus compromissos…</p>:null}
+    {calendar.error&&<p role="alert" className="form-error">{calendar.error}</p>}
+    {personalEvents.length>0&&<div className="today-agenda-list" aria-label="Compromissos do TUUDO">
+      {personalEvents.slice(0,3).map(event=><article className="today-agenda-entry" key={event.id}><time dateTime={event.starts_at}>{new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit'}).format(new Date(event.starts_at))}</time><div><span className="today-agenda-source">Compromisso TUUDO</span><h3>{event.title}</h3><p>{event.duration_minutes} min{event.notes?` · ${event.notes}`:''}</p></div></article>)}
+    </div>}
+    {calendar.connected&&!calendar.error&&calendar.events.length>0&&<><p className="today-agenda-source today-google-source">Google Agenda</p><EventList events={calendar.events.slice(0,Math.max(0,3-personalEvents.length))}/></>}
+    {!agendaLoading&&!personalEvents.length&&calendar.loading?<p className="calendar-empty" role="status">Consultando seus compromissos de hoje…</p>:null}
+    {!agendaLoading&&!personalEvents.length&&!calendar.loading&&!calendar.silentConnecting&&(!calendar.connected||!calendar.events.length)&&<div className="today-calendar-empty"><CalendarDays size={27}/><h3>{demo?'Planeje seu dia.':'Seu dia tem espaço.'}</h3><p>{demo?'Entre para salvar compromissos no TUUDO e conectar o Google Agenda.':calendar.connected?'Nenhum compromisso do TUUDO ou do Google para hoje.':'Nenhum compromisso do TUUDO para hoje.'}</p>{demo?<button className="capture" onClick={onEnter}>Entrar no TUUDO</button>:!calendar.connected?<NavLink className="capture" to="/agenda">Ver Agenda</NavLink>:null}</div>}
+    {!agendaLoading&&personalEvents.length>0&&!calendar.connected&&!demo&&<p className="today-agenda-note">Seus compromissos do TUUDO aparecem aqui. <NavLink to="/agenda">Google Agenda desconectado</NavLink></p>}
   </section>;
   return <section className={'panel calendar-panel '+(full?'module':'today-agenda')} aria-label={full?'Google Agenda':'Sua agenda'}><div className="panel-heading"><h2>{full?'Google Agenda':'O ritmo de hoje'}{calendar.connected&&!calendar.loading&&!calendar.error&&<span className="section-count">{calendar.events.length} {calendar.events.length===1?'compromisso':'compromissos'}</span>}</h2>{full?<CalendarDays size={22}/>:<NavLink to="/agenda">Ver agenda ↗</NavLink>}</div>
     {demo?<div className="calendar-connect"><Link2 size={24}/><h3>Conecte sua agenda</h3><p>Seus compromissos aparecerão aqui depois que você entrar e conectar sua conta Google.</p><button className="capture" onClick={onEnter}>Entrar para conectar minha agenda</button></div>:<>
