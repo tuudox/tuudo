@@ -169,6 +169,26 @@ test('mobile session saves sets, resumes after reload and displays history',asyn
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
 });
 
+test('editing the plan from an active workout saves the template and resumes the current session',async({page})=>{
+  const plan=createTrainingPlan({goal:'hypertrophy',frequency:3,weekdays:[1,3,5],setup:'full_gym',focus:[],experience:'beginner'});
+  const day=plan.days[0];
+  plan.sessions=[{id:'edit-plan-active-session',weekday:day.weekday,title:day.title,exercises:structuredClone(day.exercises),startedAt:new Date().toISOString(),sets:[]}];
+  await page.addInitScript(value=>{sessionStorage.setItem('tuudo.demo','true');localStorage.setItem('tuudo.demo.training-plan.v1',JSON.stringify(value));},plan);
+  await page.goto('/treinos?view=legacy');
+  await expect(page.locator('.workout-player')).toBeVisible();
+  await page.getByRole('button',{name:'Abrir lista de exercícios'}).click();
+  const list=page.getByRole('dialog',{name:'Lista de exercícios'});
+  await list.getByRole('button',{name:'Editar ficha'}).click();
+  const editor=page.locator('.workout-day-editor');
+  await expect(editor.getByRole('heading',{name:/Monte o treino de/})).toBeVisible();
+  await editor.getByLabel('Repetições ou tempo').first().fill('10–12');
+  await editor.getByRole('button',{name:'Salvar ficha'}).click();
+  await expect(page.locator('.workout-player')).toBeVisible();
+  const saved=await page.evaluate(weekday=>{const plan=JSON.parse(localStorage.getItem('tuudo.demo.training-plan.v1')||'{}');return {reps:plan.days.find((item:{weekday:number})=>item.weekday===weekday).exercises[0].reps,finishedAt:plan.sessions.find((item:{id:string})=>item.id==='edit-plan-active-session').finishedAt};},day.weekday);
+  expect(saved.reps).toBe('10–12');
+  expect(saved.sessions.find((item:{id:string})=>item.id==='edit-plan-active-session').finishedAt).toBeUndefined();
+});
+
 test('photo gallery groups dated records, opens the viewer and compares angles on mobile',async({page})=>{
   const plan=createTrainingPlan({goal:'hypertrophy',frequency:3,weekdays:[1,3,5],setup:'full_gym',focus:[],experience:'beginner'});
   const photoPlan={...plan,measures:[{id:'measure-18',date:'2026-10-18',weightKg:82},{id:'measure-19',date:'2026-10-19',weightKg:81}]};

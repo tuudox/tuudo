@@ -212,6 +212,27 @@ test('overview and gamification both count partial workouts with logged work set
   await expect(gamification.locator('.wm-badge-list article').filter({ hasText: 'Primeiro treino' })).toContainText('Conquistada');
 });
 
+test('overview suggests the next scheduled workout after a workout was completed today', async ({ page }) => {
+  const plan = createTrainingPlan({ goal: 'hypertrophy', frequency: 3, weekdays: [1, 3, 5], setup: 'full_gym', focus: [], experience: 'beginner' });
+  const today = new Date().getDay();
+  const nextDay = (today + 1) % 7;
+  const todayWorkout = { ...plan.days[0], weekday: today, title: 'Treino concluído hoje' };
+  const nextWorkout = { ...plan.days[0], weekday: nextDay, title: 'Próxima ficha' };
+  const finishedAt = new Date().toISOString();
+  plan.days = [todayWorkout, nextWorkout];
+  plan.sessions = [{ id: 'completed-today', weekday: today, title: todayWorkout.title, exercises: todayWorkout.exercises, startedAt: finishedAt, finishedAt, sets: [{ exerciseIndex: 0, setIndex: 0, value: 10, unit: 'reps', loadKg: 20, completedAt: finishedAt }] }];
+  await page.addInitScript(value => {
+    sessionStorage.setItem('tuudo.demo', 'true');
+    localStorage.setItem('tuudo.demo.training-plan.v1', JSON.stringify(value));
+  }, plan);
+  await page.goto('/treinos');
+  const suggestion = page.locator('.wm-today');
+  await expect(suggestion).toContainText('Próximo treino');
+  await expect(suggestion).toContainText('Próxima ficha');
+  await expect(suggestion).toContainText('Treino de hoje concluído');
+  await expect(suggestion).not.toContainText('Treino concluído hoje');
+});
+
 test('incentives appear on overview and stay out of the evolution page', async ({ page }) => {
   const plan = createTrainingPlan({ goal: 'hypertrophy', frequency: 3, weekdays: [1, 3, 5], setup: 'full_gym', focus: [], experience: 'beginner' });
   await page.addInitScript(value => {
