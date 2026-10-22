@@ -49,6 +49,8 @@
 .wm-bolt { display:grid; place-items:center; width:48px; height:48px; flex:0 0 auto; border-radius:14px; color:white; background:var(--wm-accent); }
 .wm-today-meta { display:flex; flex-wrap:wrap; gap:7px 14px; padding-top:12px; border-top:1px solid var(--wm-border); color:var(--wm-muted); font-size:13px; }
 .wm-completed-today { display:block; margin:0; color:var(--wm-muted); font-size:13px; }
+.wm-recovery-note { display:block; color:var(--wm-muted); font-size:12px; line-height:1.45; }
+.wm-plan-review { display:grid; gap:5px; border-color:color-mix(in srgb,var(--wm-accent) 35%,var(--wm-border)); }.wm-plan-review b { font-size:14px; }.wm-plan-review p { margin:0; color:var(--wm-muted); font-size:12px; line-height:1.45; }.wm-plan-review.due { border-color:var(--wm-accent); background:color-mix(in srgb,var(--wm-accent) 8%,var(--wm-card)); }
 .wm-primary-label { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:48px; width:max-content; max-width:100%; padding:0 17px; border:0; border-radius:12px; color:#21150c; background:linear-gradient(110deg,#ff771c,#f1a10d); font:inherit; font-size:15px; font-weight:750; cursor:pointer; }
 .wm-empty { justify-items:start; padding:24px; }.wm-empty h2 { font-size:19px; }.wm-empty p { max-width:56ch; color:var(--wm-muted); }
 .wm-section-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:10px; }.wm-section-heading h2,.wm-section-title { font-size:17px; font-weight:750; letter-spacing:-.02em; }.wm-section-heading button,.wm-text-action { padding:7px 0; border:0; color:var(--wm-accent); background:none; font-size:13px; font-weight:700; cursor:pointer; }.wm-section-title { margin:0 0 10px!important; }

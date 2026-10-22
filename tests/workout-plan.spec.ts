@@ -10,10 +10,10 @@ const profile = {
   experience: 'intermediate' as const,
 };
 
-test('suggests a four-day upper/lower split on the selected weekdays', () => {
+test('creates a four-workout upper/lower sequence independent of weekdays', () => {
   const plan = createTrainingPlan({ ...profile, focus: [...profile.focus] }, '2026-10-18T00:00:00.000Z');
   expect(plan.split).toBe('Superior e inferior · 4 dias');
-  expect(plan.days.map(day => day.weekday)).toEqual([1, 2, 4, 6]);
+  expect(plan.days.map(day => day.weekday)).toEqual([0, 1, 2, 3]);
   expect(plan.days[0].exercises.every(exercise => exercise.sets >= 3 && exercise.reps === '5–8')).toBe(true);
   expect(validateTrainingPlan(plan)).toEqual(plan);
 });
@@ -57,10 +57,18 @@ test('persists user-created exercises with photo and description in the plan',()
   expect(()=>validateTrainingPlan({...plan,customExercises:[{...custom,imageDataUrl:'https://example.com/image.jpg'}]})).toThrow('foto do exercício');
 });
 
+test('supports a seven-workout target while keeping sequence slots separate from weekdays', () => {
+  const plan = createTrainingPlan({ ...profile, frequency: 7, weekdays: [0, 1, 2, 3, 4, 5, 6] });
+  expect(plan.days).toHaveLength(7);
+  expect(plan.days.map(day => day.weekday)).toEqual([0, 1, 2, 3, 4, 5, 6]);
+  expect(plan.days[6].title).toBe('Acessórios e core');
+  expect(validateTrainingPlan(plan)).toEqual(plan);
+});
+
 test('rejects profile and plan day mismatches', () => {
-  expect(() => createTrainingPlan({ ...profile, weekdays: [1, 2] })).toThrow('dias de treino');
+  expect(() => createTrainingPlan({ ...profile, frequency: 8, weekdays: [1, 2] })).toThrow('2 a 7');
   const plan = createTrainingPlan({ ...profile, focus: [...profile.focus] }, '2026-10-18T00:00:00.000Z');
-  plan.days[0].weekday = 0;
+  plan.days[0].weekday = 1;
   expect(() => validateTrainingPlan(plan)).toThrow('não correspondem');
 });
 

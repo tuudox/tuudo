@@ -81,6 +81,7 @@ const exerciseBySetup: Record<TrainingProfile['setup'], Record<WorkoutFocus, str
     core: ['Prancha', 'Dead bug', 'Abdominal controlado'],
   },
 };
+export const trainingDayLabel = (index: number) => `Treino ${String.fromCharCode(65 + index)}`;
 const dayNames = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
 
 export function createTrainingPlan(profile: TrainingProfile, generatedAt = new Date().toISOString()): TrainingPlan {
@@ -90,14 +91,16 @@ export function createTrainingPlan(profile: TrainingProfile, generatedAt = new D
     3: { split: 'Corpo inteiro · 3 dias', names: ['Corpo inteiro A', 'Corpo inteiro B', 'Corpo inteiro C'], targets: [groups, groups, groups] },
     4: { split: 'Superior e inferior · 4 dias', names: ['Superior A', 'Inferior A', 'Superior B', 'Inferior B'], targets: [['chest', 'back', 'shoulders', 'arms', 'core'], ['legs', 'glutes', 'core'], ['chest', 'back', 'shoulders', 'arms'], ['legs', 'glutes', 'core']] },
     5: { split: 'Divisão equilibrada · 5 dias', names: ['Empurrar', 'Puxar', 'Pernas', 'Superior', 'Inferior'], targets: [['chest', 'shoulders', 'arms'], ['back', 'arms', 'core'], ['legs', 'glutes', 'core'], ['chest', 'back', 'shoulders'], ['legs', 'glutes']] },
-    6: { split: 'Empurrar, puxar e pernas · 6 dias', names: ['Empurrar A', 'Puxar A', 'Pernas A', 'Empurrar B', 'Puxar B', 'Pernas B'], targets: [['chest', 'shoulders', 'arms'], ['back', 'arms', 'core'], ['legs', 'glutes', 'core'], ['chest', 'shoulders', 'arms'], ['back', 'arms', 'core'], ['legs', 'glutes', 'core']] },
+    6: { split: 'Empurrar, puxar e pernas · 6 treinos por semana', names: ['Empurrar A', 'Puxar A', 'Pernas A', 'Empurrar B', 'Puxar B', 'Pernas B'], targets: [['chest', 'shoulders', 'arms'], ['back', 'arms', 'core'], ['legs', 'glutes', 'core'], ['chest', 'shoulders', 'arms'], ['back', 'arms', 'core'], ['legs', 'glutes', 'core']] },
+    7: { split: 'Divisão equilibrada · 7 treinos por semana', names: ['Empurrar A', 'Puxar A', 'Pernas A', 'Empurrar B', 'Puxar B', 'Pernas B', 'Acessórios e core'], targets: [['chest', 'shoulders', 'arms'], ['back', 'arms', 'core'], ['legs', 'glutes', 'core'], ['chest', 'shoulders', 'arms'], ['back', 'arms', 'core'], ['legs', 'glutes', 'core'], ['core', 'arms']] },
   };
   const template = splitByFrequency[count];
-  if (!template || profile.weekdays.length !== count || new Set(profile.weekdays).size !== count || profile.weekdays.some(day => !Number.isInteger(day) || day < 0 || day > 6)) throw new Error('Confira a quantidade e os dias de treino escolhidos.');
+  if (!template || count < 2 || count > 7) throw new Error('Escolha uma frequência de 2 a 7 treinos por semana.');
   const sets = profile.experience === 'beginner' ? 2 : profile.experience === 'advanced' ? 4 : 3;
   const reps = profile.goal === 'strength' ? '5–8' : profile.goal === 'hypertrophy' ? '8–12' : '8–15';
   const restSeconds = profile.goal === 'strength' ? 120 : 90;
-  const days = profile.weekdays.slice().sort((a, b) => a - b).map((weekday, index) => {
+  const days = Array.from({ length: count }, (_, index) => {
+    const weekday = index;
     const targets = template.targets[index];
     const priorities = targets.filter(item => profile.focus.includes(item));
     const orderedTargets = [...priorities, ...targets.filter(item => !priorities.includes(item))];
@@ -111,7 +114,7 @@ export function createTrainingPlan(profile: TrainingProfile, generatedAt = new D
     }));
     return { weekday, title: template.names[index], focus: dayFocus, exercises };
   });
-  return { schema_version: 1, profile: { ...profile, focus: [...profile.focus], weekdays: [...profile.weekdays] }, split: template.split, days, generatedAt };
+  return { schema_version: 1, profile: { ...profile, focus: [...profile.focus], weekdays: days.map(day => day.weekday) }, split: template.split, days, generatedAt };
 }
 
 export function validateTrainingPlan(value: unknown): TrainingPlan {

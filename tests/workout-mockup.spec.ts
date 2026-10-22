@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { createTrainingPlan } from '../src/features/workouts/workout-plan';
 import { exerciseLibrary } from '../src/features/workouts/exercise-library';
 import { workoutGamification } from '../src/features/workouts/workout-gamification';
+import { nextRecoveryReadyWorkout, workoutPlanReview } from '../src/features/workouts/workout-recovery';
 
 test('workout overview uses Tuudo navigation and avoids sample-only metrics', async ({ page }) => {
   await page.addInitScript(() => sessionStorage.setItem('tuudo.demo', 'true'));
@@ -216,9 +217,10 @@ test('overview suggests the next scheduled workout after a workout was completed
   const plan = createTrainingPlan({ goal: 'hypertrophy', frequency: 3, weekdays: [1, 3, 5], setup: 'full_gym', focus: [], experience: 'beginner' });
   const today = new Date().getDay();
   const nextDay = (today + 1) % 7;
-  const todayWorkout = { ...plan.days[0], weekday: today, title: 'Treino concluído hoje' };
-  const nextWorkout = { ...plan.days[0], weekday: nextDay, title: 'Próxima ficha' };
+  const todayWorkout = { ...plan.days[0], weekday: today, title: 'Treino concluído hoje', focus: ['chest' as const], exercises: [{ ...plan.days[0].exercises[0], focus: 'chest' as const }] };
+  const nextWorkout = { ...plan.days[0], weekday: nextDay, title: 'Próxima ficha', focus: ['legs' as const], exercises: [{ ...plan.days[0].exercises[0], focus: 'legs' as const }] };
   const finishedAt = new Date().toISOString();
+  plan.profile = { ...plan.profile, frequency: 2, weekdays: [today, nextDay] };
   plan.days = [todayWorkout, nextWorkout];
   plan.sessions = [{ id: 'completed-today', weekday: today, title: todayWorkout.title, exercises: todayWorkout.exercises, startedAt: finishedAt, finishedAt, sets: [{ exerciseIndex: 0, setIndex: 0, value: 10, unit: 'reps', loadKg: 20, completedAt: finishedAt }] }];
   await page.addInitScript(value => {
@@ -229,8 +231,62 @@ test('overview suggests the next scheduled workout after a workout was completed
   const suggestion = page.locator('.wm-today');
   await expect(suggestion).toContainText('Próximo treino');
   await expect(suggestion).toContainText('Próxima ficha');
-  await expect(suggestion).toContainText('Treino de hoje concluído');
+  await expect(suggestion).toContainText('Treino B');
   await expect(suggestion).not.toContainText('Treino concluído hoje');
+});
+
+test('recovery logic surfaces the most rested split when every trained focus is still within 48 hours', () => {
+  const now = new Date(2026, 9, 22, 18);
+  const chestDay = now.getDay();
+  const legsDay = (chestDay + 1) % 7;
+  const chestExercise = { name: 'Supino', focus: 'chest' as const, sets: 3, reps: '8–12', restSeconds: 90 };
+  const legsExercise = { name: 'Leg press', focus: 'legs' as const, sets: 3, reps: '8–12', restSeconds: 90 };
+  const days = [
+    { weekday: chestDay, title: 'Peito', focus: ['chest' as const], exercises: [chestExercise] },
+    { weekday: legsDay, title: 'Pernas', focus: ['legs' as const], exercises: [legsExercise] },
+  ];
+  const startedAt = new Date(now.getTime() - 26 * 60 * 60 * 1000).toISOString();
+  const session = {
+    id: 'recovery-priority', weekday: chestDay, title: 'Treino misto', exercises: [chestExercise, legsExercise],
+    startedAt, finishedAt: new Date(now.getTime() - 4 * 60 * 60 * 1000).toISOString(),
+    sets: [
+      { exerciseIndex: 0, setIndex: 0, value: 10, unit: 'reps' as const, loadKg: 20, completedAt: new Date(now.getTime() - 4 * 60 * 60 * 1000).toISOString() },
+      { exerciseIndex: 1, setIndex: 0, value: 10, unit: 'reps' as const, loadKg: 20, completedAt: new Date(now.getTime() - 20 * 60 * 60 * 1000).toISOString() },
+    ],
+  };
+  const recommendation = nextRecoveryReadyWorkout(days, [session], now);
+  expect(recommendation?.mostRecoveredNow?.day.title).toBe('Pernas');
+  expect(recommendation?.mostRecoveredNow?.focus).toBe('legs');
+  expect(recommendation?.mostRecoveredNow?.ready).toBe(false);
+  expect(recommendation?.mostRecoveredNow?.remainingHours).toBe(28);
+});
+
+test('recovery recommendation follows the most recovered split regardless of calendar weekday', () => {
+  const now = new Date('2026-10-22T18:00:00Z');
+  const chest = { name: 'Supino', focus: 'chest' as const, sets: 3, reps: '8–12', restSeconds: 90 };
+  const legs = { name: 'Leg press', focus: 'legs' as const, sets: 3, reps: '8–12', restSeconds: 90 };
+  const recommendation = nextRecoveryReadyWorkout([
+    { weekday: 0, title: 'Peito', focus: ['chest'], exercises: [chest] },
+    { weekday: 1, title: 'Pernas', focus: ['legs'], exercises: [legs] },
+  ], [{ id: 'prior-session', weekday: 3, title: 'Peito', exercises: [chest], startedAt: '2026-10-22T10:00:00Z', finishedAt: '2026-10-22T11:00:00Z', sets: [{ exerciseIndex: 0, setIndex: 0, value: 10, unit: 'reps', loadKg: 20, completedAt: '2026-10-22T11:00:00Z' }] }], now);
+  expect(recommendation?.day.title).toBe('Pernas');
+  expect(recommendation?.date).toEqual(now);
+});
+
+test('starts the six-week plan review window with the first session and marks the review due', () => {
+  const plan = createTrainingPlan({ goal: 'hypertrophy', frequency: 3, weekdays: [1, 3, 5], setup: 'full_gym', focus: [], experience: 'beginner' }, '2026-10-01T00:00:00Z');
+  plan.sessions = [{ id: 'cycle-start', weekday: 0, title: 'Treino A', exercises: [plan.days[0].exercises[0]], startedAt: '2026-10-02T12:00:00Z', finishedAt: '2026-10-02T13:00:00Z', sets: [{ exerciseIndex: 0, setIndex: 0, value: 10, unit: 'reps', loadKg: 20, completedAt: '2026-10-02T12:30:00Z' }] }];
+  expect(workoutPlanReview(plan, new Date('2026-11-12T11:59:00Z'))).toMatchObject({ due: false, daysRemaining: 2 });
+  expect(workoutPlanReview(plan, new Date('2026-11-13T12:00:00Z'))).toMatchObject({ due: true, daysRemaining: 0 });
+});
+
+test('shows the six-week review reminder on the workout overview', async ({ page }) => {
+  const plan = createTrainingPlan({ goal: 'hypertrophy', frequency: 3, weekdays: [1, 3, 5], setup: 'full_gym', focus: [], experience: 'beginner' }, '2026-08-01T00:00:00Z');
+  plan.sessions = [{ id: 'cycle-start-ui', weekday: 0, title: 'Treino A', exercises: [plan.days[0].exercises[0]], startedAt: '2026-08-02T12:00:00Z', finishedAt: '2026-08-02T13:00:00Z', sets: [{ exerciseIndex: 0, setIndex: 0, value: 10, unit: 'reps', loadKg: 20, completedAt: '2026-08-02T12:30:00Z' }] }];
+  await page.addInitScript(value => { sessionStorage.setItem('tuudo.demo', 'true'); localStorage.setItem('tuudo.demo.training-plan.v1', JSON.stringify(value)); }, plan);
+  await page.goto('/treinos');
+  await expect(page.getByText('Hora de revisar sua ficha')).toBeVisible();
+  await expect(page.locator('.wm-plan-review')).toContainText('seis semanas desde o primeiro treino');
 });
 
 test('weekly activity strip and monthly calendar mark completed workout days', async ({ page }) => {

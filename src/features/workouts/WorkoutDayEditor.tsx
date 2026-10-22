@@ -5,7 +5,7 @@ import { ExercisePicker } from './ExercisePicker';
 import { PlannedExerciseDetails } from './ExerciseLibrary';
 import { customExercisesAsLibrary, findLibraryExercise } from './exercise-library';
 import { prepareProgressPhoto } from './body-progress';
-import { focusLabel, weekdayLabel, workoutFocusAreas, type CustomExercise, type PlannedWorkoutDay, type TrainingPlan } from './workout-plan';
+import { focusLabel, trainingDayLabel, workoutFocusAreas, type CustomExercise, type PlannedWorkoutDay, type TrainingPlan } from './workout-plan';
 
 export function WorkoutDayEditor({ plan, weekday, onCancel, onSave, manualSetup = false }: { plan: TrainingPlan; weekday: number; onCancel: () => void; onSave: (plan: TrainingPlan) => Promise<void>; manualSetup?: boolean }) {
   const [day, setDay] = useState<PlannedWorkoutDay>(() => structuredClone(plan.days.find(item => item.weekday === weekday)!));
@@ -56,7 +56,7 @@ export function WorkoutDayEditor({ plan, weekday, onCancel, onSave, manualSetup 
     <header className="workout-editor-heading">
       <div>
         <span className="eyebrow">{manualSetup ? `FICHA MANUAL · TREINO ${dayIndex + 1} DE ${plan.days.length}` : 'EDIÇÃO DA FICHA'}</span>
-        <h3 id="day-editor-title">Monte o treino de {weekdayLabel(weekday)}</h3>
+        <h3 id="day-editor-title">Monte o {trainingDayLabel(dayIndex)}</h3>
         <p>{manualSetup ? 'Adicione os exercícios deste dia. Ao salvar, você segue para o próximo dia ainda vazio.' : 'Organize os exercícios e ajuste séries, repetições e descanso. Suas mudanças entram na ficha ao salvar.'}</p>
       </div>
       <span className="workout-editor-count" aria-live="polite">{day.exercises.length} de 12 exercícios</span>
@@ -65,7 +65,7 @@ export function WorkoutDayEditor({ plan, weekday, onCancel, onSave, manualSetup 
 
     <form onSubmit={submit}>
       <fieldset disabled={saving} className="workout-editor-form">
-        <legend className="sr-only">Exercícios do treino de {weekdayLabel(weekday)}</legend>
+        <legend className="sr-only">Exercícios do {trainingDayLabel(dayIndex)}</legend>
         <label className="workout-editor-day-title">Nome deste treino<input required maxLength={100} value={day.title} onChange={event => setDay(current => ({ ...current, title: event.target.value }))}/></label>
 
         <section className="workout-editor-add" aria-labelledby="workout-add-exercise-title">
