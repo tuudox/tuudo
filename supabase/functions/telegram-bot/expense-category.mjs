@@ -9,7 +9,7 @@ export function inferExpenseCategory(title, message = '') {
   const text = normalize(`${title} ${message}`);
 
   if (matches(text, /\b(gnv|gasolina|etanol|diesel|combustivel|abastecimento|posto de combustivel|uber|99pop|taxi|onibus|metro|pedagio|estacionamento|passagem)\b/)) return 'Transporte';
-  if (matches(text, /\b(restaurante|almoco|jantar|cafe|lanche|lanchonete|padaria|mercado|supermercado|ifood|delivery|comida|refeicao)\b/)) return 'Alimentação';
+  if (matches(text, /\b(restaurante|almoco|jantar|cafe|lanche|lanchonete|padaria|mercado|supermercad(?:o|os)|ifood|delivery|comida|refeicao)\b/)) return 'Alimentação';
   if (matches(text, /\b(farmacia|drogaria|medico|consulta|exame|hospital|clinica|dentista|remedio|medicamento|terapia)\b/)) return 'Saúde';
   if (matches(text, /\b(aluguel|condominio|energia|luz|eletricidade|agua|gas de cozinha|internet|telefone|iptu|manutencao da casa|material de construcao)\b/)) return 'Moradia';
   if (matches(text, /\b(racao|veterinario|pet shop|banho e tosa|vacina do cachorro|vacina do gato)\b/)) return 'Animais';

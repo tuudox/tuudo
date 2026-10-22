@@ -595,6 +595,34 @@ main {
   border-color: var(--mineral);
   color: #fff;
 }
+.task-history {
+  margin-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.task-history > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 46px;
+  color: var(--muted);
+  font-size: 14px;
+  cursor: pointer;
+  list-style-position: inside;
+}
+.task-history > summary span {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.task-history > p {
+  margin: 4px 0 0 35px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.task-history .task {
+  min-height: 44px;
+  font-size: 14px;
+}
 .icon-button {
   width: 44px;
   height: 44px;

@@ -26,19 +26,20 @@ export function ExercisePicker({onChoose,disabled=false,similarTo,customExercise
   const library=useMemo(()=>[...(catalog?.exerciseLibrary||[]),...personalLibrary],[catalog,personalLibrary]);
   const pool=useMemo(()=>!catalog?[]:similarTo?catalog.findSimilarExercises(similarTo,library):library.filter(catalog.isStrengthExercise),[catalog,similarTo,library]);
   const suggestionsMatchPrimary=!!similarTo&&pool.length>=3&&pool.every(item=>item.primary.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()===similarTo.primary.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase());
+  const searchPool=similarTo&&query.trim()?library.filter(item=>catalog?.isStrengthExercise(item)):pool;
   const muscles=useMemo(()=>{
     const available=new Set(pool.map(item=>item.primary));
     return [...available].sort((a,b)=>{const ai=priorityMuscles.indexOf(a),bi=priorityMuscles.indexOf(b);return (ai<0?999:ai)-(bi<0?999:bi)||a.localeCompare(b,'pt-BR');});
   },[pool]);
   const equipmentOptions=useMemo(()=>catalog?[...new Set(pool.map(item=>catalog.exerciseEquipmentGroup(item.equipment)))].sort((a,b)=>a.localeCompare(b,'pt-BR')):[],[catalog,pool]);
   const matches=useMemo(()=>{
-    const matching=catalog?catalog.filterExercises(query,'',library).filter(item=>pool.includes(item)&&(!muscle||item.primary===muscle)&&(!equipment||catalog.exerciseEquipmentGroup(item.equipment)===equipment)):[];
+    const matching=catalog?catalog.filterExercises(query,'',library).filter(item=>searchPool.includes(item)&&(!muscle||item.primary===muscle)&&(!equipment||catalog.exerciseEquipmentGroup(item.equipment)===equipment)):[];
     return matching;
-  },[catalog,query,muscle,equipment,pool,library]);
+  },[catalog,query,muscle,equipment,searchPool,library]);
   const visibleLimit=similarTo&&!query.trim()?4:12;
   return <div className="exercise-picker">
     {!catalog&&<p role="status">Carregando biblioteca de exercícios…</p>}
-    {similarTo&&<div className="exercise-picker-similar-note"><Dumbbell size={16}/><span>{suggestionsMatchPrimary?'Sugestões com o mesmo músculo principal:':'Há poucas alternativas para este músculo; estas opções são da mesma região. Confira o alvo indicado em cada exercício:'} <strong>{suggestionsMatchPrimary?similarTo.primary:focusLabel(similarTo.focus)}</strong>.</span></div>}
+    {similarTo&&<div className="exercise-picker-similar-note"><Dumbbell size={16}/><span>{query.trim()?'A busca considera todos os exercícios de força da biblioteca. Confira o músculo principal indicado em cada opção.':suggestionsMatchPrimary?'Sugestões com o mesmo músculo principal:':'Há poucas alternativas para este músculo; estas opções são da mesma região. Confira o alvo indicado em cada exercício:'} {!query.trim()&&<strong>{suggestionsMatchPrimary?similarTo.primary:focusLabel(similarTo.focus)}</strong>}{!query.trim()&&'.'}</span></div>}
     <label className="exercise-picker-search"><Search size={18}/><span className="sr-only">Buscar exercício</span><input autoFocus type="search" value={query} onChange={event=>setQuery(event.target.value)} placeholder={similarTo?`Buscar alternativa para ${similarTo.primary}…`:'Ex.: leg press, cadeira abdutora, pulley…'} disabled={disabled}/></label>
     {!similarTo&&<><div className="exercise-picker-filter-block"><span>Músculo</span><div className="exercise-picker-chips" role="group" aria-label="Filtrar por músculo"><button type="button" className={!muscle?'selected':''} aria-pressed={!muscle} onClick={()=>setMuscle('')}>Todos</button>{muscles.map(item=><button type="button" key={item} className={muscle===item?'selected':''} aria-pressed={muscle===item} onClick={()=>setMuscle(current=>current===item?'':item)}>{item}</button>)}</div></div>
     <div className="exercise-picker-filter-block"><span>Equipamento</span><div className="exercise-picker-chips" role="group" aria-label="Filtrar por equipamento"><button type="button" className={!equipment?'selected':''} aria-pressed={!equipment} onClick={()=>setEquipment('')}>Todos</button>{equipmentOptions.map(item=><button type="button" key={item} className={equipment===item?'selected':''} aria-pressed={equipment===item} onClick={()=>setEquipment(current=>current===item?'':item)}>{item}</button>)}</div></div></>}

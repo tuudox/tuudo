@@ -2,13 +2,14 @@ import { quickWorkout } from './workout-adaptation';
 import type { PlannedWorkoutDay, TrainingPlan } from './workout-plan';
 
 export type CompletedSet = { exerciseIndex:number; setIndex:number; value:number; unit:'reps'|'seconds'; loadKg:number; completedAt:string; kind?:'work'|'warmup'; effort?:number; rir?:number };
-export type WorkoutSession = { id:string; weekday:number; title:string; exercises:PlannedWorkoutDay['exercises']; startedAt:string; finishedAt?:string; sets:CompletedSet[]; pausedRestSeconds?:number; fatigue?:number; soreness?:number; restUntil?:number };
+export type WorkoutSession = { id:string; weekday:number; title:string; exercises:PlannedWorkoutDay['exercises']; startedAt:string; finishedAt?:string; sets:CompletedSet[]; pausedRestSeconds?:number; fatigue?:number; soreness?:number; restUntil?:number; activeExerciseIndex?:number };
 
 export function validateWorkoutSessions(value: unknown): asserts value is WorkoutSession[] {
   if (!Array.isArray(value) || value.length > 5000) throw new Error('Histórico de treinos inválido.');
   const ids = new Set<string>();
   for (const session of value as WorkoutSession[]) {
     if (!session || typeof session.id !== 'string' || !session.id || ids.has(session.id) || !Number.isInteger(session.weekday) || session.weekday < 0 || session.weekday > 6 || typeof session.title !== 'string' || session.title.length > 100 || !Number.isFinite(Date.parse(session.startedAt)) || (session.finishedAt !== undefined && (!Number.isFinite(Date.parse(session.finishedAt)) || Date.parse(session.finishedAt)<Date.parse(session.startedAt))) || (session.restUntil !== undefined && (!Number.isFinite(session.restUntil) || session.restUntil < 0)) || !Array.isArray(session.exercises) || !session.exercises.length || session.exercises.length > 24 || !Array.isArray(session.sets)) throw new Error('Histórico de treinos inválido.');
+    if(session.activeExerciseIndex!==undefined&&(!Number.isInteger(session.activeExerciseIndex)||session.activeExerciseIndex<0||session.activeExerciseIndex>=session.exercises.length))throw new Error('Exercício atual do treino inválido.');
     for(const score of [session.fatigue,session.soreness])if(score!==undefined&&(!Number.isInteger(score)||score<0||score>10))throw new Error('Avaliação do treino inválida.');
     if(session.pausedRestSeconds!==undefined&&(!Number.isInteger(session.pausedRestSeconds)||session.pausedRestSeconds<0||session.pausedRestSeconds>86400))throw new Error('Descanso pausado inválido.');
     ids.add(session.id);
@@ -66,7 +67,7 @@ export function replaceWorkoutExercise(session:WorkoutSession,exerciseIndex:numb
   }else{
     exercises[exerciseIndex]=nextExercise;
   }
-  return {session:{...session,exercises,sets,restUntil:undefined,pausedRestSeconds:undefined},selectedIndex};
+  return {session:{...session,exercises,sets,restUntil:undefined,pausedRestSeconds:undefined,activeExerciseIndex:selectedIndex},selectedIndex};
 }
 
 export const remainingRest = (until:number|undefined, now:number) => Math.max(0,Math.ceil(((until||0)-now)/1000));
@@ -74,8 +75,17 @@ export const remainingRest = (until:number|undefined, now:number) => Math.max(0,
 export function recordWorkoutSet(session:WorkoutSession,set:Omit<CompletedSet,'completedAt'>,now=Date.now()):WorkoutSession{
   if(session.finishedAt||session.pausedRestSeconds!==undefined)throw new Error('Retome um treino ativo antes de registrar uma série.');
   const restSeconds=session.exercises[set.exerciseIndex]?.restSeconds||0;
-  const next={...session,sets:[...session.sets,{...set,completedAt:new Date(now).toISOString()}],restUntil:restSeconds>0?now+restSeconds*1000:undefined};
+  const next={...session,sets:[...session.sets,{...set,completedAt:new Date(now).toISOString()}],activeExerciseIndex:set.exerciseIndex,restUntil:restSeconds>0?now+restSeconds*1000:undefined};
   validateWorkoutSessions([next]);return next;
+}
+
+export function updateWorkoutSet(session:WorkoutSession,set:Omit<CompletedSet,'completedAt'>,now=Date.now()):WorkoutSession{
+  if(session.finishedAt)throw new Error('Não é possível editar uma série de um treino finalizado.');
+  const exists=session.sets.some(item=>item.exerciseIndex===set.exerciseIndex&&item.setIndex===set.setIndex);
+  if(!exists)throw new Error('A série que você quer editar não foi encontrada.');
+  const next={...session,sets:session.sets.map(item=>item.exerciseIndex===set.exerciseIndex&&item.setIndex===set.setIndex?{...item,...set,completedAt:new Date(now).toISOString()}:item)};
+  validateWorkoutSessions([next]);
+  return next;
 }
 
 export function previousWorkoutSet(history:WorkoutSession[], current:WorkoutSession, name:string, setIndex:number):CompletedSet|undefined {

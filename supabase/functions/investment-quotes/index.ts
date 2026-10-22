@@ -27,7 +27,7 @@ function respond(body: Record<string, unknown>, status: number, origin: string) 
     headers: {
       "Content-Type": "application/json",
       "Cache-Control": "no-store",
-      "Access-Control-Allow-Origin": origin,
+      "Access-Control-Allow-Origin": origin || "*",
       "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
       "Access-Control-Allow-Methods": "POST, OPTIONS",
       "Vary": "Origin",
@@ -47,17 +47,25 @@ async function getJson(url: string, headers?: Headers) {
 
 Deno.serve(async (request: Request) => {
   const origin = request.headers.get("Origin") ?? "";
-  if (!allowedOrigin(origin)) return new Response("Forbidden", { status: 403 });
+  if (origin && !allowedOrigin(origin)) return new Response("Forbidden", { status: 403 });
   if (request.method === "OPTIONS") return respond({ ok: true }, 200, origin);
   if (request.method !== "POST") return respond({ error: "method_not_allowed" }, 405, origin);
 
   const authorization = request.headers.get("Authorization") ?? "";
   const jwt = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
   if (!jwt || !admin) return respond({ error: "unauthorized" }, 401, origin);
+  let scheduledCall = false;
+  if (!origin) {
+    const { data, error } = await admin.rpc("verify_push_cron_token", { candidate: jwt });
+    if (error || data !== true) return respond({ error: "unauthorized" }, 401, origin);
+    scheduledCall = true;
+  }
 
   try {
-    const { data: { user }, error: authError } = await admin.auth.getUser(jwt);
-    if (authError || !user) return respond({ error: "unauthorized" }, 401, origin);
+    if (!scheduledCall) {
+      const { data: { user }, error: authError } = await admin.auth.getUser(jwt);
+      if (authError || !user) return respond({ error: "unauthorized" }, 401, origin);
+    }
     const raw = await request.text();
     if (raw.length > 8_192) return respond({ error: "request_too_large" }, 413, origin);
     const body = JSON.parse(raw) as { symbols?: unknown };

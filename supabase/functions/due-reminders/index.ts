@@ -1,14 +1,8 @@
 import { createClient } from "@supabase/supabase-js";
 import webpush from "web-push";
+import { buildFinanceDueAlerts } from '../_shared/finance-due-alerts.mjs';
 
-type Account = { id: string; name: string; currency: string };
-type Movement = { id: string; accountId: string; type: string; status: string; date: string; cents: number };
-type Card = { id: string; name: string; dueDay: number; active?: boolean; defaultAccountId?: string };
-type Charge = { id: string; cardId: string; month: string; status: string; cents: number };
-type InvoiceLink = { cardId: string; month: string; accountId?: string; movementIds: string[]; adjustments?: { cents: number }[] };
-type FinanceState = { accounts: Account[]; movements: Movement[]; cards: Card[]; charges: Charge[]; invoiceLinks?: InvoiceLink[]; investments?: { accountId?: string }[]; investmentOperations?: { accountId?: string }[] };
 type Preferences = { days_ahead: number; excluded_account_ids: string[]; excluded_card_ids: string[] };
-type Reminder = { key: string; daysUntilDue: number };
 type PushSubscription = { id: string; endpoint: string; subscription: Record<string, unknown> };
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
@@ -20,25 +14,13 @@ const admin = supabaseUrl && serviceRoleKey
   ? createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } })
   : null;
 
-function validDate(value: unknown): value is string { return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(`${value}T12:00:00Z`)); }
 function daysBetween(today: string, dueDate: string) { return Math.round((Date.parse(`${dueDate}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000); }
 function dateInSaoPaulo() {
   const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
   const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
   return `${values.year}-${values.month}-${values.day}`;
 }
-function invoiceDueDate(month: string, dueDay: number) {
-  const [year, monthNumber] = month.split("-").map(Number);
-  const lastDay = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
-  return `${year}-${String(monthNumber).padStart(2, "0")}-${String(Math.min(dueDay, lastDay)).padStart(2, "0")}`;
-}
-function numeric(value: unknown) { return typeof value === "number" && Number.isFinite(value) ? Math.round(value) : 0; }
-function stateFrom(value: unknown): FinanceState | null {
-  if (!value || typeof value !== "object") return null;
-  const state = value as Record<string, unknown>;
-  if (!Array.isArray(state.accounts) || !Array.isArray(state.movements) || !Array.isArray(state.cards) || !Array.isArray(state.charges)) return null;
-  return state as unknown as FinanceState;
-}
+function stateFrom(value: unknown) { return value && typeof value === 'object' ? value as Record<string, unknown> : null; }
 function allowedPushEndpoint(value: unknown) {
   if (typeof value !== "string" || value.length > 2048) return false;
   try {
@@ -48,47 +30,6 @@ function allowedPushEndpoint(value: unknown) {
       || url.hostname.endsWith(".push.services.mozilla.com") || url.hostname.endsWith(".notify.windows.com"));
   } catch { return false; }
 }
-function buildReminders(state: FinanceState, preferences: Preferences, today: string) {
-  const excludedAccounts = new Set(preferences.excluded_account_ids || []);
-  const excludedCards = new Set(preferences.excluded_card_ids || []);
-  const investmentAccountIds = new Set([
-    ...(state.investments || []).map(item => item.accountId),
-    ...(state.investmentOperations || []).map(item => item.accountId),
-  ].filter((id): id is string => typeof id === "string"));
-  const isInvestmentAccount = (account: Account) => investmentAccountIds.has(account.id) || /nomad|rico/i.test(account.name);
-  const links = state.invoiceLinks || [];
-  const linkedMovementIds = new Set(links.flatMap(link => link.movementIds || []));
-  const reminders: Reminder[] = [];
-
-  for (const movement of state.movements) {
-    const account = state.accounts.find(item => item.id === movement.accountId);
-    if (movement.type !== "despesa" || movement.status !== "pendente" || numeric(movement.cents) <= 0
-      || linkedMovementIds.has(movement.id) || !account || isInvestmentAccount(account) || excludedAccounts.has(account.id)
-      || !validDate(movement.date)) continue;
-    const daysUntilDue = daysBetween(today, movement.date);
-    if (daysUntilDue <= preferences.days_ahead) reminders.push({ key: `movement:${movement.id}`, daysUntilDue });
-  }
-
-  for (const card of state.cards) {
-    if (excludedCards.has(card.id) || !Number.isInteger(card.dueDay) || card.dueDay < 1 || card.dueDay > 31) continue;
-    const months = new Set(state.charges.filter(charge => charge.cardId === card.id && charge.status === "aberta").map(charge => charge.month));
-    for (const month of months) {
-      if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) continue;
-      const cardCharges = state.charges.filter(charge => charge.cardId === card.id && charge.month === month && charge.status === "aberta");
-      const open = cardCharges.reduce((total, charge) => total + numeric(charge.cents), 0);
-      const link = links.find(item => item.cardId === card.id && item.month === month);
-      const linkedIds = new Set(link?.movementIds || []);
-      const paid = state.movements.filter(movement => linkedIds.has(movement.id) && movement.status === "pago").reduce((total, movement) => total + Math.max(0, numeric(movement.cents)), 0);
-      const reserved = state.movements.filter(movement => linkedIds.has(movement.id) && movement.status === "pendente").reduce((total, movement) => total + Math.max(0, numeric(movement.cents)), 0);
-      const adjustments = (link?.adjustments || []).reduce((total, adjustment) => total + numeric(adjustment.cents), 0);
-      if (Math.max(0, open + adjustments - paid - reserved) <= 0) continue;
-      const daysUntilDue = daysBetween(today, invoiceDueDate(month, card.dueDay));
-      if (daysUntilDue <= preferences.days_ahead) reminders.push({ key: `card:${card.id}:${month}`, daysUntilDue });
-    }
-  }
-  return reminders;
-}
-
 Deno.serve(async (request: Request) => {
   if (request.method !== "POST") return new Response("Method not allowed", { status: 405 });
   const token = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
@@ -122,7 +63,7 @@ Deno.serve(async (request: Request) => {
       const subscriptions = subscriptionsByUser.get(snapshotRow.user_id) || [];
       const state = stateFrom(snapshotRow.state);
       if (!state || subscriptions.length === 0) continue;
-      const reminders = buildReminders(state, preferences, today);
+      const reminders = buildFinanceDueAlerts(state, preferences, today);
       if (reminders.length === 0) continue;
 
       const { data: deliveries, error: deliveryError } = await admin.from("finance_notification_deliveries")

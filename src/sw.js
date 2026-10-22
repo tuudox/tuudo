@@ -20,7 +20,6 @@ self.addEventListener('push', event => {
     icon: '/icon-192.png',
     badge: '/icon-192.png',
     tag: (workout||agenda) && typeof payload.tag==='string' ? payload.tag : 'tuudo-due-reminder',
-    ...(workout ? {silent:true} : {}),
     data: { url: workout ? '/treinos' : agenda && typeof payload.url==='string' ? payload.url : '/financas' },
   }));
 });

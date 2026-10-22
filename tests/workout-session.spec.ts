@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { createTrainingPlan, validateTrainingPlan } from '../src/features/workouts/workout-plan';
-import { startQuickWorkout, startWorkout, saveWorkoutSession, remainingRest, validateWorkoutSessions, previousWorkoutSet, recordWorkoutSet, replaceWorkoutExercise } from '../src/features/workouts/workout-session';
+import { startQuickWorkout, startWorkout, saveWorkoutSession, remainingRest, validateWorkoutSessions, previousWorkoutSet, recordWorkoutSet, updateWorkoutSet, replaceWorkoutExercise } from '../src/features/workouts/workout-session';
 
 const makePlan=()=>createTrainingPlan({goal:'hypertrophy',frequency:3,weekdays:[1,3,5],setup:'full_gym',focus:[],experience:'beginner'});
 
@@ -38,7 +38,17 @@ test('records RIR on a set and preserves it in the session history',()=>{
   const session=startWorkout(makePlan(),1).sessions![0];
   const saved=recordWorkoutSet(session,{exerciseIndex:0,setIndex:0,value:10,unit:'reps',loadKg:20,kind:'work',rir:2},Date.parse('2026-10-19T12:00:00Z'));
   expect(saved.sets[0].rir).toBe(2);
+  expect(saved.activeExerciseIndex).toBe(0);
   expect(()=>validateWorkoutSessions([saved])).not.toThrow();
+});
+
+test('corrects a saved set without changing its slot or duplicating it',()=>{
+  const session=startWorkout(makePlan(),1).sessions![0];
+  const saved=recordWorkoutSet(session,{exerciseIndex:0,setIndex:0,value:10,unit:'reps',loadKg:20,kind:'work',rir:2},Date.parse('2026-10-19T12:00:00Z'));
+  const corrected=updateWorkoutSet(saved,{exerciseIndex:0,setIndex:0,value:12,unit:'reps',loadKg:25,kind:'warmup',rir:1},Date.parse('2026-10-19T12:01:00Z'));
+  expect(corrected.sets).toHaveLength(1);
+  expect(corrected.sets[0]).toMatchObject({exerciseIndex:0,setIndex:0,value:12,loadKg:25,kind:'warmup',rir:1,completedAt:'2026-10-19T12:01:00.000Z'});
+  expect(()=>updateWorkoutSet({...corrected,finishedAt:'2026-10-19T13:00:00Z'},corrected.sets[0])).toThrow('finalizado');
 });
 
 test('swapping a partially completed exercise preserves its sets and shifts later set references',()=>{

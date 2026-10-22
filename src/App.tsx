@@ -120,6 +120,8 @@ function AppContent() {
       setSigningOut(false);
     }
   }
+  const openTasks = tasks.filter((task) => !task.done);
+  const completedTasks = tasks.filter((task) => task.done);
   const taskList = (
     <div className="tasks" aria-busy={loading || busy}>
       {loading && (
@@ -135,24 +137,35 @@ function AppContent() {
           </button>
         </div>
       )}
-      {!loading && !error && tasks.length === 0 && (
+      {!loading && !error && openTasks.length === 0 && (
         <p className="empty-tasks">
-          Seu espaço está livre. Use a captura rápida para guardar sua primeira
-          ideia.
+          Tudo em dia. Use a captura rápida para adicionar uma nova tarefa.
         </p>
       )}
-      {tasks.map((t) => (
+      {openTasks.map((t) => (
         <button
-          className={"task " + (t.done ? "done" : "")}
+          className="task"
           key={t.id}
-          aria-pressed={t.done}
+          aria-pressed="false"
           disabled={busy || loading || Boolean(error)}
           onClick={() => void toggle(t)}
         >
-          <span>{t.done && <Check size={14} />}</span>
+          <span />
           {t.title}
         </button>
       ))}
+      {completedTasks.length > 0 && <details className="task-history">
+        <summary>Histórico de concluídas <span>{completedTasks.length}</span></summary>
+        <div className="tasks">
+          {completedTasks.map((t) => (
+            <button className="task done" key={t.id} aria-pressed="true" disabled={busy || loading || Boolean(error)} onClick={() => void toggle(t)}>
+              <span><Check size={14} /></span>
+              {t.title}
+            </button>
+          ))}
+        </div>
+        <p>Toque em uma tarefa concluída para reabri-la.</p>
+      </details>}
     </div>
   );
   return (

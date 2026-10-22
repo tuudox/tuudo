@@ -1,0 +1,60 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { dailyPositionMovement, investmentPositionsFromState, lastKnownInvestmentQuote } from '../supabase/functions/investment-daily-digest/portfolio.mjs';
+
+test('replays purchases and sales and groups holdings by ticker', () => {
+  const positions = investmentPositionsFromState({
+    investments: [{ id: 'old', ticker: 'PETR4', name: 'Petrobras', quantity: 10, currency: 'BRL', broker: 'Rico', currentValueBrl: 30000, costValueBrl: 25000, active: true }],
+    investmentOperations: [
+      { id: 'buy', kind: 'compra', date: '2026-10-20', ticker: 'PETR4', name: 'Petrobras', assetType: 'Ações', quantity: 2, amountCents: 7000, feeCents: 0, currency: 'BRL', fxRateToBrl: 1, broker: 'Rico' },
+      { id: 'sell', kind: 'venda', date: '2026-10-21', ticker: 'PETR4', quantity: 1, broker: 'Rico' },
+    ],
+  });
+  assert.equal(positions.length, 1);
+  assert.equal(positions[0].quantity, 11);
+});
+
+test('filters non-quoted positions and computes per-position movement in BRL', () => {
+  const positions = investmentPositionsFromState({ investments: [
+    { id: 'br', ticker: 'VALE3', quantity: 2, currency: 'BRL', broker: 'Rico', active: true },
+    { id: 'cash', ticker: 'USD', quantity: 3, currency: 'BRL', broker: 'Rico', active: true },
+    { id: 'us', ticker: 'MELI', quantity: 1, currency: 'USD', broker: 'Nomad', active: true },
+  ] });
+  assert.deepEqual(positions.map(item => item.ticker).sort(), ['MELI', 'VALE3']);
+  assert.deepEqual(dailyPositionMovement({ quantity: 2 }, { price: 12, currency: 'BRL' }, { price: 10, currency: 'BRL' }), {
+    valueCents: 2400, referenceCents: 2000, changeCents: 400, changePercent: 0.2,
+  });
+});
+
+test('includes USD/BRL exchange movement in portfolio currency', () => {
+  assert.equal(dailyPositionMovement(
+    { quantity: 3 }, { price: 100, currency: 'USD', fxRateToBrl: 5.2 }, { price: 100, currency: 'USD', fxRateToBrl: 5 },
+  ).changeCents, 6000);
+});
+
+test('uses the most recent saved quote when the provider did not return a fresh quote', () => {
+  const quote = lastKnownInvestmentQuote('MELI', [
+    { ticker: 'MELI', price: 100, currency: 'USD', fxRateToBrl: 5.1, fetchedAt: '2026-10-17T18:00:00.000Z' },
+  ], [
+    { ticker: 'MELI', price: 98, currency: 'USD', fx_rate_to_brl: 5.2, snapshot_date: '2026-10-19' },
+  ], '2026-10-21');
+  assert.equal(quote.price, 98);
+  assert.equal(quote.fxRateToBrl, 5.2);
+  assert.equal(quote.source, 'history');
+});
+
+test('does not use a saved quote from after the requested digest date', () => {
+  const quote = lastKnownInvestmentQuote('MELI', [
+    { ticker: 'MELI', price: 100, currency: 'USD', fxRateToBrl: 5.1, fetchedAt: '2026-10-22T12:00:00.000Z' },
+  ], [], '2026-10-21');
+  assert.equal(quote, null);
+});
+
+test('keeps the imported position value available as a fallback when no quote exists', () => {
+  const positions = investmentPositionsFromState({ investments: [
+    { id: 'm', ticker: 'MELI', name: 'Mercado Livre', quantity: 2, currency: 'USD', broker: 'Nomad', currentValueBrl: 125000, active: true },
+    { id: 'm2', ticker: 'MELI', name: 'Mercado Livre', quantity: 1, currency: 'USD', broker: 'Rico', currentValueBrl: 62500, active: true },
+  ] });
+  assert.equal(positions[0].quantity, 3);
+  assert.equal(positions[0].cachedValueBrlCents, 187500);
+});

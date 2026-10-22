@@ -180,6 +180,9 @@
 .workout-set-form input,.workout-set-form select { width:100%; min-width:0; min-height:46px; padding:10px; border:1px solid var(--line); border-radius:10px; background:var(--surface); color:var(--ink); font:inherit; }
 .workout-set-form button { grid-column:1/-1; min-height:46px; }
 .workout-completed-set { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:14px 0; color:var(--ink); }
+.workout-completed-set.editing { display:block; }
+.workout-completed-set-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.workout-completed-set-actions button { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:40px; }
 .workout-session button { min-height:44px; }
 .workout-history summary { cursor:pointer; min-height:44px; padding:12px 0; color:var(--ink); }
 @media(max-width:640px) { .workout-session,.workout-history { padding:17px; }.workout-set-form fieldset { grid-template-columns:repeat(2,minmax(0,1fr)); }.workout-rest { position:static; } }

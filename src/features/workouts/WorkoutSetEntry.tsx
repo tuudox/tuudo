@@ -4,7 +4,7 @@ import type { CompletedSet } from './workout-session';
 
 type Draft = { value:string; unit:string; load:string; kind:string; effort:string; rir:string };
 function readDraft(key:string, previous:CompletedSet|undefined, timed:boolean):Draft {
-  const fallback={value:previous?.value?String(previous.value):'',unit:previous?.unit||(timed?'seconds':'reps'),load:previous?.loadKg?String(previous.loadKg):'',kind:'work',effort:'',rir:previous?.rir===undefined?'':String(previous.rir)};
+  const fallback={value:previous?.value?String(previous.value):'',unit:previous?.unit||(timed?'seconds':'reps'),load:previous?.loadKg?String(previous.loadKg):'',kind:previous?.kind||'work',effort:previous?.effort===undefined?'':String(previous.effort),rir:previous?.rir===undefined?'':String(previous.rir)};
   try { const raw=JSON.parse(localStorage.getItem(key)||'null');const fields=['value','unit','load','kind','effort'];if(!raw||!fields.every(field=>typeof raw[field]==='string'&&raw[field].length<=30))return fallback;return {...fallback,value:raw.value,unit:raw.unit,load:raw.load==='0'?'':raw.load,kind:raw.kind,effort:raw.effort,rir:typeof raw.rir==='string'&&raw.rir.length<=30?raw.rir:fallback.rir}; } catch { return fallback; }
 }
 
@@ -32,6 +32,7 @@ export function WorkoutSetEntry({storageKey,previous,timed,index,disabled,onComp
     <label>Unidade<select name="unit" value={draft.unit} onChange={event=>change('unit',event.target.value)}><option value="reps">Repetições</option><option value="seconds">Segundos</option></select></label>
     <label>Tipo de série<select name="kind" value={draft.kind} onChange={event=>change('kind',event.target.value)}><option value="work">Trabalho</option><option value="warmup">Aquecimento</option></select></label>
     <label>Esforço (opcional, 1–10)<input name="effort" type="number" min={1} max={10} step={1} value={draft.effort} onChange={event=>change('effort',event.target.value)}/></label>
+    <label>RIR (opcional, 0–10)<input name="rir" type="number" min={0} max={10} step={1} value={draft.rir} onChange={event=>change('rir',event.target.value)}/></label>
     </div></details>
     <button className="primary" type="submit">Concluir série {index+1}</button>
     </>}</fieldset>{error&&<p role="alert" className="workout-error">{error}</p>}</form>;

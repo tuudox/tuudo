@@ -6,13 +6,36 @@ test('cardio dashboard suggests varied modalities and logs an independent activi
   await page.addInitScript(()=>sessionStorage.setItem('tuudo.demo','true'));
   await page.goto('/treinos?tab=cardio');
   const cardio=page.locator('section[aria-labelledby="cardio-title"]');
+  await expect(cardio.getByLabel('Data do cardio')).toBeFocused();
+  await expect(cardio.getByLabel('Data do cardio')).toBeInViewport();
   await expect(cardio.getByRole('heading',{name:'Sugestões para hoje'})).toBeVisible();
   for(const mode of ['Caminhada','Bicicleta','Esteira','Escada'])await expect(cardio.getByRole('button',{name:new RegExp(`^${mode} `)})).toBeVisible();
   await cardio.getByRole('button',{name:/Escada/}).click();
+  await expect(cardio.getByLabel('Data do cardio')).toBeFocused();
+  await expect(cardio.getByLabel('Data do cardio')).toBeInViewport();
   await expect(cardio.getByLabel('Modalidade')).toHaveValue('Escada');
   await expect(cardio.getByLabel('Duração (minutos)')).toHaveValue('15');
   await cardio.getByRole('button',{name:'Salvar cardio'}).click();
   await expect(cardio).toContainText('1 de 3 dias ativos · 15 de 90 minutos');
+});
+
+test('cardio timer expands and keeps its five-minute alert setting after reload',async({page})=>{
+  await page.addInitScript(()=>sessionStorage.setItem('tuudo.demo','true'));
+  await page.goto('/treinos?tab=cardio');
+  const timer=page.locator('section[aria-label="Cronômetro de cardio"]');
+  await timer.getByLabel('Aviso sonoro').selectOption('5');
+  await timer.getByRole('button',{name:'Iniciar cronômetro'}).click();
+  await expect(timer).toHaveClass(/cardio-timer-expanded/);
+  await expect(timer.getByRole('timer',{name:'Tempo de cardio'})).toBeVisible();
+  await timer.getByRole('button',{name:'Minimizar'}).click();
+  await expect(timer).not.toHaveClass(/cardio-timer-expanded/);
+  await timer.getByRole('button',{name:'Ampliar cronômetro'}).click();
+  await expect(timer).toHaveClass(/cardio-timer-expanded/);
+  await page.reload();
+  const restored=page.locator('section[aria-label="Cronômetro de cardio"]');
+  await expect(restored).toHaveClass(/cardio-timer-expanded/);
+  await expect(restored).toContainText('Bipe a cada 5 min');
+  await expect(restored.getByRole('button',{name:'Ativar som neste aparelho'})).toBeVisible();
 });
 
 test('one-off workout starts from library without replacing a weekly plan',async({page})=>{
@@ -85,9 +108,10 @@ test('mobile session saves sets, resumes after reload and displays history',asyn
   await expect(restored.getByLabel('Tipo de série')).toHaveValue('warmup');
   await expect(restored.getByLabel('Esforço')).toHaveValue('4');
   await form.getByRole('button',{name:'Concluir série 1',exact:true}).click();
-  await expect(page.getByRole('dialog',{name:'Descanso entre séries'})).toBeVisible();
+  await expect(page.locator('.workout-player-rest')).toBeVisible();
   await page.reload();
-  await expect(page.getByRole('dialog',{name:'Descanso entre séries'})).toBeVisible();
+  await expect(page.locator('.workout-player-rest')).toBeVisible();
+  await expect(page.locator('.workout-player-card-head h4').first()).toHaveText(plan.days[0].exercises[0].name);
   await page.getByRole('button',{name:'Iniciar série 2'}).click();
   await page.getByRole('button',{name:/Séries salvas/}).click();
   await expect(page.locator('.workout-completed-set').first()).toContainText('12,5 kg');
@@ -207,7 +231,7 @@ test('measurement entries and pause controls work on mobile',async({page})=>{
   await form.getByLabel('Quantidade').fill('10');
   await form.getByLabel('Carga (kg)').fill('10');
   await form.getByRole('button',{name:'Concluir série 1'}).click();
-  await expect(page.getByRole('dialog',{name:'Descanso entre séries'})).toBeVisible();
+  await expect(page.locator('.workout-player-rest')).toBeVisible();
   await page.getByRole('button',{name:'Pausar descanso',exact:true}).click();
   await expect(form.getByLabel('Quantidade')).toBeDisabled();
   await page.getByRole('button',{name:'Retomar descanso',exact:true}).click();
@@ -242,10 +266,24 @@ test('replacing a partially completed exercise keeps completed sets with the ori
   const alternative=dialog.locator('.exercise-picker-card').first();
   const alternativeName=(await alternative.locator('h4').innerText()).trim();
   await alternative.getByRole('button',{name:'Trocar por este'}).click();
-  await expect(page.locator('.workout-player-card-head h4').nth(0)).toHaveText(originalName);
-  await expect(page.locator('.workout-player-card-head h4').nth(1)).toHaveText(alternativeName);
-  await expect(page.locator('.workout-player-exercise-card').first().getByRole('button',{name:/Séries salvas \(1\//})).toBeVisible();
+  await expect(page.locator('.workout-player-card-head h4').first()).toHaveText(alternativeName);
+  await page.getByRole('button',{name:'Abrir lista de exercícios'}).click();
+  await expect(page.locator('.workout-player-exercise-row')).toContainText(originalName);
+  await expect(page.locator('.workout-player-exercise-row')).toContainText(alternativeName);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+});
+
+test('replacement search can find strength exercises outside the suggested muscle group',async({page})=>{
+  const plan=createTrainingPlan({goal:'hypertrophy',frequency:3,weekdays:[1,3,5],setup:'full_gym',focus:[],experience:'beginner'});
+  plan.days[0].exercises[0].name='Supino com halteres';
+  await page.addInitScript(value=>{sessionStorage.setItem('tuudo.demo','true');localStorage.setItem('tuudo.demo.training-plan.v1',JSON.stringify(value));},plan);
+  await page.goto('/treinos?view=legacy');
+  await page.getByRole('button',{name:'Iniciar treino de Segunda',exact:true}).click();
+  await page.getByRole('button',{name:'Trocar exercício Supino com halteres'}).click();
+  const dialog=page.getByRole('dialog',{name:'Trocar exercício'});
+  const picker=dialog.locator('.exercise-picker');
+  await picker.getByRole('searchbox',{name:'Buscar exercício'}).fill('mesa flexora');
+  await expect(picker.locator('.exercise-picker-card h4',{hasText:'Mesa flexora'})).toBeVisible();
 });
 
 test('mobile workout follows the set-card layout, keeps exercise images and controls',async({page})=>{
@@ -258,10 +296,10 @@ test('mobile workout follows the set-card layout, keeps exercise images and cont
   await expect(page.getByRole('button',{name:'Ativar avisos de treino'})).toBeVisible();
   await expect(page.locator('.workout-day').first()).toContainText('Treino A');
   await page.getByRole('button',{name:'Iniciar treino de Segunda',exact:true}).click();
-  const plannedSetCount=plan.days[0].exercises.reduce((sum,item)=>sum+item.sets,0);
+  const plannedSetCount=plan.days[0].exercises[0].sets;
   await expect(page.locator('.workout-set-form')).toHaveCount(plannedSetCount);
   await expect(page.locator('.workout-player-card-head h4').first()).toBeInViewport();
-  await expect(page.locator('.workout-player-exercise-card')).toHaveCount(plan.days[0].exercises.length);
+  await expect(page.locator('.workout-player-exercise-card')).toHaveCount(1);
   const quantity=page.locator('.workout-set-form').first().getByLabel('Quantidade');
   const weight=page.locator('.workout-set-form').first().getByLabel('Carga (kg)');
   const rir=page.locator('.workout-set-form').first().getByLabel(/RIR \(repetições em reserva\)/);
@@ -310,16 +348,27 @@ test('mobile workout follows the set-card layout, keeps exercise images and cont
   await page.screenshot({path:'docs/validation/workout-player-mobile.png'});
   await rir.fill('2');
   await firstCard.getByRole('button',{name:'Concluir série 1'}).click();
-  await expect(page.getByRole('dialog',{name:'Descanso entre séries'})).toBeVisible();
+  await expect(page.locator('.workout-player-rest')).toBeVisible();
+  await expect(page.getByRole('dialog',{name:'Descanso entre séries'})).toHaveCount(0);
+  await expect(page.locator('.workout-player-exercise-card')).toHaveCount(1);
+  await expect(page.getByRole('button',{name:'Iniciar série 2'})).toBeVisible();
   await page.getByRole('button',{name:'Iniciar série 2'}).click();
   await firstCard.getByRole('button',{name:/Séries salvas/}).click();
+  const savedSet=page.locator('.workout-completed-set').first();
+  await expect(savedSet).toContainText('11 repetições · 15 kg');
   await expect(page.locator('.workout-completed-set').first()).toContainText('RIR 2');
   await expect(page.locator('.workout-completed-set').first()).toContainText('Trabalho');
+  await page.getByRole('button',{name:'Editar'}).click();
+  const editForm=page.locator('.workout-set-form');
+  await editForm.getByLabel('Quantidade').fill('12');
+  await editForm.getByLabel('Carga (kg)').fill('25');
+  await editForm.getByRole('button',{name:'Concluir série 1'}).click();
+  await expect(savedSet).toContainText('12 repetições · 25 kg');
   await page.getByRole('button',{name:'Voltar ao exercício'}).click();
   await expect(page.getByRole('button',{name:'Avisos do treino'})).toHaveCount(0);
   await page.getByRole('button',{name:'Abrir lista de exercícios'}).click();
   await expect(page.getByRole('heading',{name:'Lista de exercícios'})).toBeVisible();
   await expect(page.locator('.workout-player-exercise-row')).toHaveCount(plan.days[0].exercises.length);
   await page.locator('.workout-player-exercise-row').nth(1).click();
-  await expect(page.locator('.workout-player-card-head h4').nth(1)).toHaveText(plan.days[0].exercises[1].name);
+  await expect(page.locator('.workout-player-card-head h4').first()).toHaveText(plan.days[0].exercises[1].name);
 });
