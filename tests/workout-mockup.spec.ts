@@ -233,6 +233,30 @@ test('overview suggests the next scheduled workout after a workout was completed
   await expect(suggestion).not.toContainText('Treino concluído hoje');
 });
 
+test('weekly activity strip and monthly calendar mark completed workout days', async ({ page }) => {
+  const plan = createTrainingPlan({ goal: 'hypertrophy', frequency: 3, weekdays: [1, 3, 5], setup: 'full_gym', focus: [], experience: 'beginner' });
+  const today = new Date();
+  const finishedAt = today.toISOString();
+  const day = plan.days[0];
+  plan.sessions = [{ id: 'calendar-completed-today', weekday: today.getDay(), title: day.title, exercises: day.exercises, startedAt: finishedAt, finishedAt, sets: [{ exerciseIndex: 0, setIndex: 0, value: 10, unit: 'reps', loadKg: 20, completedAt: finishedAt }] }];
+  await page.addInitScript(value => {
+    sessionStorage.setItem('tuudo.demo', 'true');
+    localStorage.setItem('tuudo.demo.training-plan.v1', JSON.stringify(value));
+  }, plan);
+  await page.goto('/treinos');
+  const week = page.getByRole('list', { name: 'Atividade desta semana' });
+  await expect(week.getByRole('listitem')).toHaveCount(7);
+  await expect(week.locator('li.today.active')).toHaveCount(1);
+  await page.getByRole('navigation', { name: 'Navegação interna de treinos' }).getByRole('button', { name: 'Evolução' }).click();
+  const calendar = page.getByRole('region', { name: 'Atividade no mês' });
+  await expect(calendar.locator('.wm-calendar-grid li.today.active')).toHaveCount(1);
+  await expect(calendar.getByRole('button', { name: 'Próximo mês' })).toBeDisabled();
+  await calendar.getByRole('button', { name: 'Mês anterior' }).click();
+  await expect(calendar.getByRole('button', { name: 'Próximo mês' })).toBeEnabled();
+  await calendar.getByRole('button', { name: 'Próximo mês' }).click();
+  await expect(calendar.locator('.wm-calendar-grid li.today.active')).toHaveCount(1);
+});
+
 test('incentives appear on overview and stay out of the evolution page', async ({ page }) => {
   const plan = createTrainingPlan({ goal: 'hypertrophy', frequency: 3, weekdays: [1, 3, 5], setup: 'full_gym', focus: [], experience: 'beginner' });
   await page.addInitScript(value => {
