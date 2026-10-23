@@ -1,5 +1,6 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { buildFinanceDueAlerts, formatDueDateStatus } from '../_shared/finance-due-alerts.mjs';
+import { formatOpenTasks } from './format-open-tasks.mjs';
 
 const url = Deno.env.get('SUPABASE_URL') || '';
 const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
@@ -114,16 +115,19 @@ Deno.serve(async request => {
   const date = requestedDate || localDate();
   const connections = await admin.from('telegram_connections').select('user_id,chat_id');
   if (connections.error) return new Response('Telegram connection read failed', { status: 500 });
-  const [tasksResult, eventsResult, googleResult, financeResult, financePreferencesResult] = await Promise.all([
-    admin.from('tasks').select('user_id,title').eq('done', false).order('created_at').limit(1000),
+  const [eventsResult, googleResult, financeResult, financePreferencesResult] = await Promise.all([
     admin.from('agenda_events').select('user_id,title,starts_at,notes').gte('starts_at', dayBounds(date).min).lt('starts_at', dayBounds(date).max).order('starts_at').limit(1000),
     admin.from('google_calendar_connections').select('user_id,encrypted_refresh_token,encrypted_access_token,access_expires_at'),
     admin.from('finance_snapshots').select('user_id,state'),
     admin.from('finance_notification_preferences').select('user_id,days_ahead,excluded_account_ids,excluded_card_ids'),
   ]);
-  if (tasksResult.error || eventsResult.error || googleResult.error || financeResult.error || financePreferencesResult.error) return new Response('Agenda or finance data read failed', { status: 500 });
-  const tasksByUser = new Map<string, { title: string }[]>();
-  for (const task of tasksResult.data || []) tasksByUser.set(task.user_id, [...(tasksByUser.get(task.user_id) || []), task]);
+  if (eventsResult.error || googleResult.error || financeResult.error || financePreferencesResult.error) return new Response('Agenda or finance data read failed', { status: 500 });
+  const taskResults = await Promise.all((connections.data || []).map(async connection => ({
+    userId: connection.user_id,
+    result: await admin!.from('tasks').select('title').eq('user_id', connection.user_id).eq('done', false).order('created_at').limit(1000),
+  })));
+  if (taskResults.some(({ result }) => result.error)) return new Response('Open task data read failed', { status: 500 });
+  const tasksByUser = new Map(taskResults.map(({ userId, result }) => [userId, result.data || []]));
   const eventsByUser = new Map<string, { title: string; starts_at: string; notes: string }[]>();
   for (const event of eventsResult.data || []) eventsByUser.set(event.user_id, [...(eventsByUser.get(event.user_id) || []), event]);
   const googleByUser = new Map((googleResult.data || []).map(row => [row.user_id, row as GoogleConnection]));
@@ -147,15 +151,11 @@ Deno.serve(async request => {
     try {
       const dayLabel = new Intl.DateTimeFormat('pt-BR', { timeZone: zone, weekday: 'long', day: '2-digit', month: 'long' }).format(new Date(`${date}T12:00:00-03:00`));
       const lines = [`<b>☀️ Seu dia · ${escapeHtml(dayLabel)}</b>`];
+      if (tasks.length) lines.push('', ...formatOpenTasks(tasks));
       if (personalEvents.length || remoteEvents.length) {
         lines.push('', '<b>Agenda</b>');
         for (const event of personalEvents) lines.push(`• ${new Intl.DateTimeFormat('pt-BR', { timeZone: zone, hour: '2-digit', minute: '2-digit' }).format(new Date(event.starts_at))} · ${escapeHtml(event.title)}${event.notes ? ` — ${escapeHtml(event.notes)}` : ''} <i>(TUUDO)</i>`);
         for (const event of remoteEvents) lines.push(`• ${eventTime(event)} · ${escapeHtml(event.summary || 'Compromisso sem título')} <i>(${escapeHtml(event.calendarName || 'Google Agenda')})</i>${event.location ? ` — ${escapeHtml(event.location)}` : ''}`);
-      }
-      if (tasks.length) {
-        lines.push('', `<b>Tarefas em aberto (${tasks.length})</b>`);
-        for (const task of tasks.slice(0, 30)) lines.push(`• ${escapeHtml(task.title)}`);
-        if (tasks.length > 30) lines.push(`<i>Mais ${tasks.length - 30} tarefa(s) em aberto no TUUDO.</i>`);
       }
       if (financeAlerts.length) {
         lines.push('', `<b>Contas e faturas (${financeAlerts.length})</b>`);

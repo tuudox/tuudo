@@ -259,6 +259,28 @@ test('measurement entries and pause controls work on mobile',async({page})=>{
   await page.getByRole('button',{name:'Iniciar série 2'}).click();
 });
 
+test('between-set timer stands out and load guidance appears after repeated rep targets',async({page})=>{
+  const plan=createTrainingPlan({goal:'hypertrophy',frequency:3,weekdays:[1,3,5],setup:'full_gym',focus:[],experience:'beginner'});
+  const target=plan.days[0].exercises[0];
+  plan.sessions=[1,2].map(offset=>{
+    const startedAt=new Date(Date.UTC(2026,9,10+offset)).toISOString();
+    return {id:`progress-history-${offset}`,weekday:plan.days[0].weekday,title:plan.days[0].title,exercises:[target],startedAt,finishedAt:new Date(Date.parse(startedAt)+45*60_000).toISOString(),fatigue:5,soreness:0,sets:Array.from({length:target.sets},(_,setIndex)=>({exerciseIndex:0,setIndex,value:12,unit:'reps' as const,loadKg:20,kind:'work' as const,completedAt:new Date(Date.parse(startedAt)+setIndex*4*60_000).toISOString()}))};
+  });
+  await page.addInitScript(value=>{sessionStorage.setItem('tuudo.demo','true');localStorage.setItem('tuudo.demo.training-plan.v1',JSON.stringify(value));},plan);
+  await page.goto('/treinos?view=legacy');
+  await page.getByRole('button',{name:'Iniciar treino de Segunda',exact:true}).click();
+  await expect(page.locator('.workout-progression-session-note')).toContainText('topo das repetições em dois treinos');
+  const form=page.locator('.workout-set-form').first();
+  await form.getByLabel('Quantidade').fill('10');
+  await form.getByLabel('Carga (kg)').fill('20');
+  await form.getByRole('button',{name:'Concluir série 1'}).click();
+  const timer=page.locator('.workout-player-rest');
+  await expect(timer).toBeVisible();
+  await expect(timer.locator('.workout-player-rest-title')).toHaveCSS('color','rgb(255, 155, 54)');
+  expect(Number.parseFloat(await timer.locator('[role="timer"]').evaluate(element=>getComputedStyle(element).fontSize))).toBeGreaterThan(28);
+  expect(await timer.locator('button').evaluateAll(buttons=>buttons.every(button=>button.getBoundingClientRect().height>=38))).toBe(true);
+});
+
 test('main goals page links to measurable training goals',async({page})=>{
   const plan=createTrainingPlan({goal:'strength',frequency:2,weekdays:[1,4],setup:'full_gym',focus:[],experience:'beginner'});
   await page.addInitScript(value=>{sessionStorage.setItem('tuudo.demo','true');localStorage.setItem('tuudo.demo.training-plan.v1',JSON.stringify(value));},plan);

@@ -369,8 +369,11 @@
 .cardio-timer-expanded .cardio-timer-active>[role=timer] { color:var(--signal,#f2ce63); font-size:clamp(6rem,26vw,13rem); letter-spacing:-.055em; text-shadow:0 0 42px color-mix(in srgb,var(--signal,#f2ce63) 25%,transparent); }
 .cardio-timer-phase { font-size:clamp(1.15rem,4vw,1.8rem); font-weight:700; }
 .cardio-timer-reminder { color:var(--muted,#bdcbd2); font-size:1rem; }
-.cardio-timer-expanded .workout-editor-actions { width:100%; }
-.cardio-timer-expanded .workout-editor-actions button { min-height:52px; }
+.cardio-timer-expanded .cardio-timer-controls { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-areas:"finish finish" "pause reset"; gap:10px; width:min(100%,540px); margin:clamp(6px,2.5vh,22px) auto 0; }
+.cardio-timer-expanded .cardio-timer-controls button { box-sizing:border-box; width:100%; min-width:0; min-height:58px; margin:0; padding:11px 14px; border-radius:14px; font-size:clamp(.9rem,3.5vw,1rem); line-height:1.25; white-space:normal; }
+.cardio-timer-expanded .cardio-timer-pause { grid-area:pause; }
+.cardio-timer-expanded .cardio-timer-finish { grid-area:finish; min-height:64px!important; font-weight:750; }
+.cardio-timer-expanded .cardio-timer-reset { grid-area:reset; }
 .cardio-timer-expanded .cardio-timer-active>p:last-child { max-width:520px; font-size:.9rem; }
 @media(max-width:600px) { .wm-activity-shortcuts { grid-template-columns:1fr; }.cardio-dashboard { padding:15px; }.cardio-dashboard-heading h2 { font-size:20px; }.cardio-suggestion-list { grid-template-columns:1fr; }.cardio-weekly-goal-heading { align-items:flex-start; flex-direction:column; }.cardio-goal-form { grid-template-columns:1fr; } }
 

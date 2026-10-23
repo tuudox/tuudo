@@ -9,7 +9,7 @@ import type { CustomExercise, PlannedExercise } from './workout-plan';
 import {focusLabel} from './workout-plan';
 import {recordWorkoutSet,previousWorkoutSet,remainingRest,replaceWorkoutExercise,updateWorkoutSet,type WorkoutSession} from './workout-session';
 
-export function WorkoutSessionPanel({session,history,storageScope,onSave,onFinished,onEditPlan,customExercises=[]}:{session:WorkoutSession;history:WorkoutSession[];storageScope:string;onSave:(session:WorkoutSession)=>Promise<void>;onFinished?:()=>void;onEditPlan?:()=>void;customExercises?:CustomExercise[]}){
+export function WorkoutSessionPanel({session,history,storageScope,onSave,onFinished,onEditPlan,customExercises=[],progressionReadyExercises=[]}:{session:WorkoutSession;history:WorkoutSession[];storageScope:string;onSave:(session:WorkoutSession)=>Promise<void>;onFinished?:()=>void;onEditPlan?:()=>void;customExercises?:CustomExercise[];progressionReadyExercises?:string[]}){
   const [now,setNow]=useState(()=>Date.now());
   const [saving,setSaving]=useState(false),[error,setError]=useState('');
   const [enlargedImage,setEnlargedImage]=useState<{src:string;name:string}|null>(null);
@@ -86,6 +86,7 @@ export function WorkoutSessionPanel({session,history,storageScope,onSave,onFinis
         const itemSets=session.sets.filter(set=>set.exerciseIndex===targetIndex);
         return <article className={`workout-player-exercise-card${targetIndex===exerciseIndex?' active':''}`} key={`${item.name}-${targetIndex}`}>
           <header className="workout-player-card-head"><ExerciseVisual key={item.name} name={item.name} focus={item.focus} customExercises={customExercises} customExerciseId={item.customExerciseId} compact onExpand={(src,name)=>setEnlargedImage({src,name})}/><span className="workout-player-card-number">{targetIndex+1}</span><div><h4>{item.name}</h4><small>{item.sets} séries · {item.reps} reps · {item.restSeconds} s de descanso</small></div>{itemSets.length<item.sets&&<button type="button" className="workout-player-replace-trigger" aria-label={`Trocar exercício ${item.name}`} title="Trocar por exercício semelhante" disabled={saving||session.exercises.length>=24&&itemSets.length>0} onClick={()=>{setSelected(targetIndex);setReplacementTarget(targetIndex);setSheet('replace');}}><Repeat2 size={17}/></button>}</header>
+          {progressionReadyExercises.includes(item.name)&&<p className="workout-progression-session-note" role="status">Você alcançou o topo das repetições em dois treinos. Se a execução estiver confortável, considere aumentar a carga gradualmente na próxima sessão.</p>}
           <div className="workout-player-set-table"><div className="workout-player-set-labels"><span>Série</span><span>Anterior</span><span>Reps / kg / RIR</span><span>Status</span></div>
             {Array.from({length:item.sets},(_,targetSetIndex)=>{
               const saved=session.sets.find(set=>set.exerciseIndex===targetIndex&&set.setIndex===targetSetIndex);
