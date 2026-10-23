@@ -40,3 +40,22 @@ test('refreshes the account plan when returning to the app after an external Sup
   await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
   await expect(page.getByRole('heading',{name:'Ficha atualizada no Supabase'})).toBeVisible();
 });
+
+test('main workout screen exposes a Supabase plan update when the local copy has pending changes',async({page})=>{
+  const localPlan=createTrainingPlan({goal:'strength',frequency:2,weekdays:[1,4],setup:'full_gym',focus:[],experience:'beginner'});
+  const remotePlan={...localPlan,days:localPlan.days.map((day,index)=>index===0?{...day,title:'Nova ficha da conta'}:day)};
+  const userId='33333333-3333-4333-8333-333333333333';
+  await page.addInitScript(({id,plan})=>{
+    const user={id,aud:'authenticated',role:'authenticated',email:'test@example.invalid',app_metadata:{provider:'email'},user_metadata:{},created_at:'2026-10-01T00:00:00Z'};
+    localStorage.setItem('tuudo.auth.v1',JSON.stringify({access_token:'test.fake.signature',refresh_token:'test-refresh',token_type:'bearer',expires_in:86400,expires_at:Math.floor(Date.now()/1000)+86400,user}));
+    localStorage.setItem(`tuudo.training.offline.v1.${id}`,JSON.stringify({state:plan,base:'2026-10-19T00:00:00.000Z',dirty:true}));
+  },{id:userId,plan:localPlan});
+  await page.route('https://iqsuankjqwpklwvlnfgy.supabase.co/**',route=>route.fulfill({json:[]}));
+  await page.route('**/rest/v1/training_plans*',route=>route.fulfill({json:{state:remotePlan,updated_at:'2026-10-23T09:37:07.368Z'}}));
+  await page.goto('/treinos?tab=plan');
+  await expect(page.getByRole('heading',{name:'A ficha da sua conta foi atualizada'})).toBeVisible();
+  await page.getByRole('button',{name:'Usar versão da conta'}).click();
+  await expect(page.getByRole('heading',{name:'Nova ficha da conta'})).toBeVisible();
+  await expect(page.getByRole('status')).toContainText('Versão da conta carregada.');
+  expect(await page.evaluate(id=>JSON.parse(localStorage.getItem(`tuudo.training.offline.v1.${id}`)!).dirty,userId)).toBe(false);
+});

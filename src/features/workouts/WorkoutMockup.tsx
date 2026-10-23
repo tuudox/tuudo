@@ -15,6 +15,7 @@ import { BodyProgressPanel } from './BodyProgressPanel';
 import { BodyPhotosPage } from './BodyPhotosPage';
 import { startWorkout } from './workout-session';
 import { WorkoutHistoryEditor } from './WorkoutHistoryEditor';
+import { WorkoutExport } from './WorkoutExport';
 import { completedWorkoutSessions } from './workout-gamification';
 import { CardioPanel } from './CardioPanel';
 import { createCardioOnlyPlan } from './workout-plan';
@@ -74,7 +75,7 @@ export function WorkoutMockup() {
   const navigate = useNavigate();
   const [searchParams,setSearchParams] = useSearchParams();
   const auth = useAuth();
-  const { plan, loading, error, persist } = useTrainingPlan(auth.session?.user.id);
+  const { plan, loading, error, status, persist, conflict, resolve, retrySync } = useTrainingPlan(auth.session?.user.id);
   const [cardioOnlyPlan]=useState(()=>createCardioOnlyPlan());
   const cardioPlan=plan||cardioOnlyPlan;
   const tab=readTab(searchParams.get('tab'));
@@ -156,6 +157,19 @@ export function WorkoutMockup() {
     {!['body','measurements','photos'].includes(tab) && <nav className="wm-nav" aria-label="Navegação interna de treinos">{(Object.keys(labels) as Exclude<Tab,'body'|'measurements'|'photos'>[]).map(key => <button key={key} aria-current={tab === key ? 'page' : undefined} className={tab === key ? 'active' : ''} onClick={() => selectTab(key)}>{labels[key]}</button>)}</nav>}
     <div className="wm-scroll" key={tab}>
       {(error || launchError) && <p className="wm-message" role="status">{launchError || error}</p>}
+      {conflict && <section className="wm-card wm-sync-conflict" role="alert" aria-labelledby="wm-sync-conflict-title">
+        <div><span className="eyebrow">SINCRONIZAÇÃO PENDENTE</span><h2 id="wm-sync-conflict-title">A ficha da sua conta foi atualizada</h2></div>
+        <p>Este aparelho também tem alterações salvas. Exporte a versão local se quiser guardá-la e escolha qual ficha manter.</p>
+        {plan && <WorkoutExport plan={plan}/>}
+        <div className="wm-sync-actions">
+          <button type="button" className="wm-primary-label" onClick={() => void resolve(false)}>Usar versão da conta</button>
+          <button type="button" className="wm-text-action" onClick={() => void resolve(true)}>Manter versão deste aparelho</button>
+        </div>
+      </section>}
+      {!conflict && auth.session?.user.id && <div className="wm-sync-status">
+        {status && <span role="status">{status}</span>}
+        <button type="button" onClick={() => void retrySync()}>Atualizar ficha da conta</button>
+      </div>}
       {tab === 'home' && <div className="wm-page wm-stack">
         <header className="wm-user"><div className="wm-avatar">{initial}</div><div><small>Olá,</small><strong>{name}</strong></div><span className="wm-user-tag">{goalLabel || 'Seu espaço de treinos'}</span></header>
         {planReview && <aside className={`wm-card wm-plan-review${planReview.due ? ' due' : ''}`} role="status"><b>{planReview.due ? 'Hora de revisar sua ficha' : 'Ciclo da ficha'}</b><p>{planReview.due ? `Já se passaram seis semanas desde o primeiro treino (${planReview.startDate.toLocaleDateString('pt-BR')}). Revise com seu profissional se faz sentido trocar a ficha.` : `A revisão está prevista para ${planReview.dueDate.toLocaleDateString('pt-BR')} · ${planReview.daysRemaining} ${planReview.daysRemaining === 1 ? 'dia' : 'dias'}.`}</p></aside>}
