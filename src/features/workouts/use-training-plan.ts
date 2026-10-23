@@ -37,7 +37,23 @@ export function useTrainingPlan(userId:string|undefined){
     }finally{readingRef.current=false;}
   }
   const refresh=useEffectEvent(()=>{void load();});
-  useEffect(()=>{refresh();const reconnect=()=>refresh();const offline=()=>setStatus('Sem internet. Os registros salvos serão sincronizados quando a conexão voltar.');window.addEventListener('online',reconnect);window.addEventListener('offline',offline);return()=>{window.removeEventListener('online',reconnect);window.removeEventListener('offline',offline);};},[userId]);
+  useEffect(()=>{
+    refresh();
+    const reconnect=()=>refresh();
+    const onVisible=()=>{if(document.visibilityState==='visible')refresh();};
+    const onFocus=()=>refresh();
+    const offline=()=>setStatus('Sem internet. Os registros salvos serão sincronizados quando a conexão voltar.');
+    window.addEventListener('online',reconnect);
+    window.addEventListener('focus',onFocus);
+    window.addEventListener('offline',offline);
+    document.addEventListener('visibilitychange',onVisible);
+    return()=>{
+      window.removeEventListener('online',reconnect);
+      window.removeEventListener('focus',onFocus);
+      window.removeEventListener('offline',offline);
+      document.removeEventListener('visibilitychange',onVisible);
+    };
+  },[userId]);
   async function write(next:TrainingPlan,base:string|null,conditional=false){
     if(!userId||!supabase)throw new Error('Conta indisponível.');
     const stamp=new Date().toISOString();

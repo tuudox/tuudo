@@ -26,3 +26,17 @@ for(const conflict of [false,true])test(`account queues offline changes and reco
   await expect(page.locator('.workout-status')).toContainText('sincronizado');
   expect(state.sessions).toHaveLength(1);
 });
+
+test('refreshes the account plan when returning to the app after an external Supabase edit',async({page})=>{
+  const plan=createTrainingPlan({goal:'strength',frequency:2,weekdays:[1,4],setup:'full_gym',focus:[],experience:'beginner'});
+  const userId='22222222-2222-4222-8222-222222222222';
+  await page.addInitScript(id=>{const user={id,aud:'authenticated',role:'authenticated',email:'test@example.invalid',app_metadata:{provider:'email'},user_metadata:{},created_at:'2026-10-01T00:00:00Z'};localStorage.setItem('tuudo.auth.v1',JSON.stringify({access_token:'test.fake.signature',refresh_token:'test-refresh',token_type:'bearer',expires_in:86400,expires_at:Math.floor(Date.now()/1000)+86400,user}));},userId);
+  await page.route('https://iqsuankjqwpklwvlnfgy.supabase.co/**',route=>route.fulfill({json:[]}));
+  let state=plan;
+  await page.route('**/rest/v1/training_plans*',route=>route.fulfill({json:{state,updated_at:'2026-10-23T09:00:00.000Z'}}));
+  await page.goto('/treinos?view=legacy');
+  await expect(page.getByRole('button',{name:'Iniciar treino de Segunda',exact:true})).toBeVisible();
+  state={...plan,days:plan.days.map((day,index)=>index===0?{...day,title:'Ficha atualizada no Supabase'}:day)};
+  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  await expect(page.getByRole('heading',{name:'Ficha atualizada no Supabase'})).toBeVisible();
+});
