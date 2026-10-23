@@ -57,6 +57,14 @@ test('persists user-created exercises with photo and description in the plan',()
   expect(()=>validateTrainingPlan({...plan,customExercises:[{...custom,imageDataUrl:'https://example.com/image.jpg'}]})).toThrow('foto do exercício');
 });
 
+test('loads legacy custom exercise IDs and metadata saved in older app versions',()=>{
+  const plan=createTrainingPlan({...profile,focus:[...profile.focus]},'2026-10-18T00:00:00.000Z');
+  const legacy={id:'custom-tuudo-20261022-3',name:'Puxada frontal',focus:'back' as const,equipment:'Polia alta',primary:'Costas',secondary:'',instructions:['Puxe a barra em direção ao peito.'],imageDataUrl:'data:image/jpeg;base64,AA==',source:'user' as const,category:'strength' as const,level:'beginner' as const,hasImages:true};
+  plan.customExercises=[legacy];
+  plan.days[0].exercises.push({name:legacy.name,focus:'back',sets:3,reps:'8–12',restSeconds:90,customExerciseId:legacy.id});
+  expect(validateTrainingPlan(JSON.parse(JSON.stringify(plan))).customExercises?.[0]).toEqual(legacy);
+});
+
 test('supports a seven-workout target while keeping sequence slots separate from weekdays', () => {
   const plan = createTrainingPlan({ ...profile, frequency: 7, weekdays: [0, 1, 2, 3, 4, 5, 6] });
   expect(plan.days).toHaveLength(7);

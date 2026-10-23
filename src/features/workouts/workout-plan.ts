@@ -30,7 +30,7 @@ export type TrainingProfile = {
   excludedExercises?:string[];
   minutes?:number;
 };
-export type CustomExercise = { id:string; name:string; focus:WorkoutFocus; equipment:string; primary:string; secondary:string; instructions:string[]; imageDataUrl?:string; source:'user'; category:'strength'; level:'intermediate'; hasImages:false };
+export type CustomExercise = { id:string; name:string; focus:WorkoutFocus; equipment:string; primary:string; secondary:string; instructions:string[]; imageDataUrl?:string; source:'user'; category:'strength'; level:'beginner'|'intermediate'|'advanced'; hasImages:boolean };
 export type PlannedExercise = { name: string; focus: WorkoutFocus; sets: number; reps: string; restSeconds: number; loadKg?: number; customExerciseId?:string };
 export type PlannedWorkoutDay = { weekday: number; title: string; focus: WorkoutFocus[]; exercises: PlannedExercise[] };
 export type CardioSettings = { weeklyDaysTarget: number; weeklyMinutesTarget: number };
@@ -130,7 +130,7 @@ export function validateTrainingPlan(value: unknown): TrainingPlan {
   if(plan.customExercises!==undefined&&!Array.isArray(plan.customExercises)||customExercises.length>200)throw new Error('A biblioteca pessoal de exercícios está inválida.');
   const customExerciseIds=new Set<string>();let customExercisePhotos=0;
   for(const exercise of customExercises){
-    if(!exercise||typeof exercise.id!=='string'||!/^custom-[\da-f-]{36}$/i.test(exercise.id)||customExerciseIds.has(exercise.id)||typeof exercise.name!=='string'||!exercise.name.trim()||exercise.name.length>100||!workoutFocusAreas.some(area=>area.value===exercise.focus)||typeof exercise.equipment!=='string'||exercise.equipment.length>100||typeof exercise.primary!=='string'||!exercise.primary.trim()||exercise.primary.length>100||typeof exercise.secondary!=='string'||exercise.secondary.length>100||!Array.isArray(exercise.instructions)||exercise.instructions.length>5||exercise.instructions.some(line=>typeof line!=='string'||line.length>1200)||exercise.source!=='user'||exercise.category!=='strength'||exercise.level!=='intermediate'||exercise.hasImages!==false)throw new Error('Confira os dados dos exercícios personalizados.');
+    if(!exercise||typeof exercise.id!=='string'||!(/^(?:custom-[\da-f-]{36}|custom-tuudo-\d{8}-\d+)$/i.test(exercise.id))||customExerciseIds.has(exercise.id)||typeof exercise.name!=='string'||!exercise.name.trim()||exercise.name.length>100||!workoutFocusAreas.some(area=>area.value===exercise.focus)||typeof exercise.equipment!=='string'||exercise.equipment.length>100||typeof exercise.primary!=='string'||!exercise.primary.trim()||exercise.primary.length>100||typeof exercise.secondary!=='string'||exercise.secondary.length>100||!Array.isArray(exercise.instructions)||exercise.instructions.length>5||exercise.instructions.some(line=>typeof line!=='string'||line.length>1200)||exercise.source!=='user'||exercise.category!=='strength'||!['intermediate','beginner','advanced'].includes(exercise.level)||exercise.hasImages!==false&&exercise.hasImages!==true)throw new Error('Confira os dados dos exercícios personalizados.');
     if(exercise.imageDataUrl!==undefined){customExercisePhotos++;if(typeof exercise.imageDataUrl!=='string'||!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(exercise.imageDataUrl)||exercise.imageDataUrl.length>120000)throw new Error('A foto do exercício é inválida ou muito grande.');}
     customExerciseIds.add(exercise.id);
   }
