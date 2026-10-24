@@ -12,10 +12,45 @@ export function useTrainingPlan(userId:string|undefined){
   const [initialCache]=useState(()=>read(userId));
   const baseRef=useRef<string|null>(initialCache?.base||null);
   const readingRef=useRef(false);
+  const syncingRef=useRef(false);
   const [plan,setPlan]=useState<TrainingPlan|null>(initialCache?.state||null);
   const [loading,setLoading]=useState(Boolean(userId));
   const [error,setError]=useState(''),[status,setStatus]=useState('');
   const [conflict,setConflict]=useState<{remote:TrainingPlan|null;stamp:string|null}|null>(null);
+  async function syncPending(){
+    if(!userId||!supabase||syncingRef.current||readingRef.current||conflict||!navigator.onLine)return;
+    syncingRef.current=true;
+    try{
+      while(navigator.onLine){
+        const cached=read(userId);
+        if(!cached?.dirty)return;
+        const next=validateTrainingPlan(cached.state);
+        const stamp=new Date().toISOString();
+        const row={user_id:userId,schema_version:1,state:next as unknown as Database['public']['Tables']['training_plans']['Insert']['state'],updated_at:stamp};
+        const controller=new AbortController();
+        const timeout=window.setTimeout(()=>controller.abort(),8000);
+        const request=cached.base
+          ?supabase.from('training_plans').update({schema_version:row.schema_version,state:row.state,updated_at:stamp}).eq('user_id',userId).eq('updated_at',cached.base).select('updated_at').abortSignal(controller.signal)
+          :supabase.from('training_plans').insert(row).select('updated_at').abortSignal(controller.signal);
+        let result;
+        try{result=await request;}finally{window.clearTimeout(timeout);}
+        if(result.error){setStatus('Treino salvo neste aparelho. A sincronização será retomada quando a conexão estabilizar.');return;}
+        if(!result.data?.length){
+          setStatus('Treino salvo neste aparelho. A conta mudou; sincronize novamente para comparar as versões.');
+          return;
+        }
+        const savedBase=result.data[0].updated_at;
+        baseRef.current=savedBase;
+        const latest=read(userId);
+        if(!latest) return;
+        const same=JSON.stringify(latest.state)===JSON.stringify(next);
+        try{localStorage.setItem(key(userId),JSON.stringify({state:latest.state,base:savedBase,dirty:!same}));}catch{}
+        if(same){setStatus('Treino sincronizado na conta TUUDO.');return;}
+      }
+    }catch{
+      setStatus('Treino salvo neste aparelho. A sincronização será retomada quando a conexão estabilizar.');
+    }finally{syncingRef.current=false;}
+  }
   async function load(){
     if(readingRef.current)return;
     readingRef.current=true;setError('');
@@ -29,8 +64,14 @@ export function useTrainingPlan(userId:string|undefined){
       const remote=data?.state?validateTrainingPlan(data.state):null;
       if(cached?.dirty){
         setPlan(cached.state);
-        if(cached.base!==(data?.updated_at||null)){setConflict({remote,stamp:data?.updated_at||null});setStatus('Existem alterações na conta e neste aparelho. Escolha qual versão manter.');}
-        else await write(cached.state,data?.updated_at||null,true);
+        if(cached.base!==(data?.updated_at||null)){
+          if(remote&&JSON.stringify(remote)===JSON.stringify(cached.state)){
+            baseRef.current=data?.updated_at||null;
+            localStorage.setItem(key(userId),JSON.stringify({state:cached.state,base:baseRef.current,dirty:false}));
+            setStatus('Treino sincronizado na conta TUUDO.');
+          }else{setConflict({remote,stamp:data?.updated_at||null});setStatus('Existem alterações na conta e neste aparelho. Escolha qual versão manter.');}
+        }
+        else {baseRef.current=data?.updated_at||null;setStatus('Treino salvo neste aparelho; sincronizando…');window.setTimeout(()=>void syncPending(),0);}
       }else{baseRef.current=data?.updated_at||null;setPlan(remote);if(remote){try{localStorage.setItem(key(userId),JSON.stringify({state:remote,base:data!.updated_at,dirty:false}));}catch{setStatus('Conta carregada. Falta espaço para guardar uma cópia offline neste aparelho.');}}}
     }catch(reason){setError(reason instanceof Error?reason.message:'Planejamento inválido.');}
     setLoading(false);
@@ -70,9 +111,10 @@ export function useTrainingPlan(userId:string|undefined){
     const next=validateTrainingPlan(value);
     if(!userId){localStorage.setItem(demoKey,JSON.stringify(next));setPlan(next);setStatus('Salvo neste dispositivo.');return;}
     const cached=read(userId);
-    if(conflict||!navigator.onLine){localStorage.setItem(key(userId),JSON.stringify({state:next,base:cached?.base||baseRef.current,dirty:true}));setPlan(next);setStatus('Salvo neste aparelho; aguardando sincronização.');return;}
-    const base=cached?.base||baseRef.current;
-    await write(next,base,Boolean(base));
+    localStorage.setItem(key(userId),JSON.stringify({state:next,base:cached?.base||baseRef.current,dirty:true}));
+    setPlan(next);
+    setStatus(navigator.onLine?'Treino salvo neste aparelho; sincronizando…':'Sem conexão. Treino salvo neste aparelho e será sincronizado ao reconectar.');
+    if(navigator.onLine&&!conflict)void syncPending();
   }
   async function resolve(useLocal:boolean){
     try{if(!conflict||!userId)return;if(useLocal&&plan)await write(plan,conflict.stamp,Boolean(conflict.stamp));else{if(conflict.remote)localStorage.setItem(key(userId),JSON.stringify({state:conflict.remote,base:conflict.stamp,dirty:false}));else localStorage.removeItem(key(userId));setPlan(conflict.remote);setConflict(null);setStatus('Versão da conta carregada.');}}catch(reason){setError(reason instanceof Error?reason.message:'Não foi possível resolver a sincronização.');}
