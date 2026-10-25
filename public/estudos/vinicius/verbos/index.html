@@ -138,42 +138,30 @@ const vp=StudyLeaderboard.profile();
 if(!vp){location.replace('/estudos/vinicius/')}
 else{
   enterPlayer(vp.nickname);
-  ensureRankId=function(){game.rankId=vp.id;return vp.id};
-  function currentVerbScore(){return game.session?game.session.questions.filter(q=>q.choice===q.a).length:0}
-  async function getRank(){
-    const r=await fetch('https://iqsuankjqwpklwvlnfgy.supabase.co/rest/v1/verb_study_leaderboard?subject=eq.verbos&select=nickname,points&order=points.desc,nickname.asc&limit=20',{headers:{apikey:'sb_publishable_Mh-UmBxolwTHXueJ404v_A_V3DXvTHI'}});
-    if(!r.ok)throw Error();return r.json()
-  }
-  async function submitVerbScore(){
-    await StudyLeaderboard.send(vp,'verbos',currentVerbScore())
+  const priorBeginMission=beginMission;
+  beginMission=function(){priorBeginMission();if(game.session){game.session.attemptId=game.session.attemptId||StudyLeaderboard.newAttemptId();persist()}};
+  function renderVerbRanking(list,rows){
+    list.replaceChildren();
+    rows.forEach((row,i)=>{const li=document.createElement('li');li.textContent=(i+1)+'. '+row.nickname+' — '+Number(row.points).toLocaleString('pt-BR',{maximumFractionDigits:1})+' pontos · '+row.phases+' fase(s) · média geral '+Number(row.accuracy).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%';list.append(li)})
   }
   const priorDrawResult=drawResult;
   drawResult=function(){
     priorDrawResult();
-    const old=document.getElementById('verbRank');
-    if(old)old.remove();
-    const card=document.createElement('section');
-    card.id='verbRank';card.className='panel';
+    if(!game.session.attemptId){game.session.attemptId=StudyLeaderboard.newAttemptId();persist()}
+    const old=document.getElementById('verbRank');if(old)old.remove();
+    const session=game.session,phase=game.phase,total=session.questions.length,score=session.questions.filter(q=>q.choice===q.a).length,attemptId=session.attemptId;
+    const card=document.createElement('section');card.id='verbRank';card.className='panel';
     const opted=Boolean(vp.rankOptIn&&vp.rankOptIn.verbos);
-    card.innerHTML='<h2>🏆 Ranking de Verbos</h2><p>Este placar é só de Verbos. Vale sua melhor pontuação em uma fase, de 0 a 18.</p><p>O ranking mostra seu apelido. Evite usar o nome completo.</p><button id="verbJoin" class="secondary">'+(opted?'✓ Participando — atualizar pontuação':'Participar do ranking')+'</button> <button id="verbView" class="secondary">Ver ranking</button><p id="verbRankStatus" role="status" aria-live="polite"></p><ol id="verbRankList"></ol>';
+    card.innerHTML='<h2>🏆 Ranking de Verbos</h2><p>Nesta tentativa: <strong>'+score+' de '+total+' ('+Math.round(score*100/total)+'%)</strong>.</p><p>A média da fase considera os acertos e erros de todas as tentativas. O total soma a média das fases praticadas; cada fase vale até 100 pontos. Refazer não apaga as tentativas anteriores.</p><p>O ranking mostra seu apelido; evite usar o nome completo.</p><button id="verbJoin" class="secondary">'+(opted?'✓ Participando — registrar esta fase':'Participar e registrar esta fase')+'</button> <button id="verbView" class="secondary">Ver ranking parcial</button><p id="verbRankStatus" role="status" aria-live="polite"></p><ol id="verbRankList"></ol>';
     document.getElementById('stage').append(card);
-    const status=document.getElementById('verbRankStatus');
-    document.getElementById('verbJoin').onclick=async()=>{
-      vp.rankOptIn=vp.rankOptIn||{};vp.rankOptIn.verbos=true;
-      localStorage.setItem('vini-study-profile-v1',JSON.stringify(vp));
-      status.textContent='Enviando pontuação…';
-      try{await submitVerbScore();status.textContent='Sua pontuação foi salva no ranking de Verbos.'}
-      catch(e){status.textContent='Não foi possível enviar agora. Verifique a conexão e tente novamente.'}
-    };
-    document.getElementById('verbView').onclick=async()=>{
-      status.textContent='Carregando ranking…';
-      try{
-        const rows=await getRank(),list=document.getElementById('verbRankList');list.replaceChildren();
-        rows.forEach((x,i)=>{const li=document.createElement('li');li.textContent=(i+1)+'. '+x.nickname+' — '+x.points+' pontos';list.append(li)});
-        status.textContent=rows.length?'Ranking atualizado.':'Ainda não há participantes em Verbos.'
-      }catch(e){status.textContent='Não foi possível carregar o ranking agora.'}
-    };
-    if(opted){status.textContent='Atualizando sua pontuação…';submitVerbScore().then(()=>status.textContent='Pontuação atualizada no ranking de Verbos.').catch(()=>status.textContent='Não foi possível atualizar agora.')}
-  }
+    const status=document.getElementById('verbRankStatus'),join=document.getElementById('verbJoin'),list=document.getElementById('verbRankList');
+    let sent=false;
+    async function refresh(){status.textContent='Carregando ranking…';try{const rows=await StudyLeaderboard.ranking('verbos');renderVerbRanking(list,rows);status.textContent=rows.length?'Ranking atualizado.':'Ainda não há participantes em Verbos.'}catch(e){status.textContent='Não foi possível carregar o ranking agora.'}}
+    async function record(){if(sent)return;sent=true;join.disabled=true;status.textContent='Registrando a fase e atualizando a média…';try{await StudyLeaderboard.submit(vp,'verbos',phase,score,total,attemptId);await refresh()}catch(e){sent=false;join.disabled=false;status.textContent='Não foi possível registrar agora. Toque para tentar novamente.'}}
+    join.onclick=()=>{vp.rankOptIn=vp.rankOptIn||{};vp.rankOptIn.verbos=true;localStorage.setItem('vini-study-profile-v1',JSON.stringify(vp));join.textContent='✓ Participando — registrar esta fase';record()};
+    document.getElementById('verbView').onclick=refresh;
+    if(opted)record();
+  };
+  if(game.stage==='result')drawResult();
 }
 </script></html>
