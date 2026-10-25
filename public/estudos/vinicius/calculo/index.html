@@ -15,12 +15,12 @@ function calcQuestion(topic){
   if(op===0){a=rand(900)+100;b=rand(800)+100;ans=a+b;q=a+' + '+b;why='Somamos as parcelas: '+a+' + '+b+' = '+ans+'.'}
   else if(op===1){a=rand(800)+200;b=rand(a);ans=a-b;q=a+' − '+b;why='Subtraímos '+b+' de '+a+': o resultado é '+ans+'.'}
   else if(op===2){a=rand(11)+2;b=rand(9)+2;ans=a*b;q=a+' × '+b;why=a+' grupos de '+b+' formam '+ans+'.'}
-  else{b=rand(9)+2;ans=rand(12)+2;a=b*ans;q=a+' ÷ '+b;why+'Repartindo '+a+' em '+b+' grupos iguais, ficam '+ans+' em cada grupo.'}
+  else{b=rand(9)+2;ans=rand(12)+2;a=b*ans;q=a+' ÷ '+b;why='Repartindo '+a+' em '+b+' grupos iguais, ficam '+ans+' em cada grupo.'}
   return qObj(q,ans,why,[ans+1,ans-1,ans+10,Math.max(0,ans-10)]);
  }
  if(topic==='Divisão por dois algarismos'){
   b=rand(10)+10;let quotient=rand(15)+2,rem=rand(b);a=b*quotient+rem;
-  ans=quotient+(rem?' (resto '+rem+')':'');
+  ans=quotient+' (resto '+rem+')';
   const choices=[quotient+' (resto '+rem+')',(quotient+1)+' (resto '+rem+')',Math.max(0,quotient-1)+' (resto '+rem+')',quotient+' (resto '+(rem?rem-1:b-1)+')'];
   why='O divisor é '+b+', o quociente é '+quotient+' e o resto é '+rem+'. Prova real: '+b+' × '+quotient+' + '+rem+' = '+a+'.';
   return qObj(a+' ÷ '+b+' = ?',ans,why,choices);
