@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Activity, ArrowLeft, ArrowRight, CalendarDays, Check, ChevronLeft, ChevronRight, Clock3, Dumbbell, Images, Pencil, Ruler, Trash2, UserRound, HeartPulse } from 'lucide-react';
 import { useAuth } from '../auth/auth-state';
@@ -84,20 +84,8 @@ export function WorkoutMockup() {
   const [historyTouchStart, setHistoryTouchStart] = useState<{ id: string; x: number } | null>(null);
   const [editingHistoryId, setEditingHistoryId] = useState<string | null>(null);
   const sessions = plan?.sessions || emptySessions;
-  const [now, setNow] = useState(() => Date.now());
-  const today = new Date(now).getDay();
-  useEffect(() => {
-    const refreshClock = () => setNow(Date.now());
-    const refreshWhenVisible = () => { if (document.visibilityState === 'visible') refreshClock(); };
-    const interval = window.setInterval(refreshClock, 60_000);
-    window.addEventListener('focus', refreshClock);
-    document.addEventListener('visibilitychange', refreshWhenVisible);
-    return () => {
-      window.clearInterval(interval);
-      window.removeEventListener('focus', refreshClock);
-      document.removeEventListener('visibilitychange', refreshWhenVisible);
-    };
-  }, []);
+  const [now] = useState(() => Date.now());
+  const [today] = useState(() => new Date().getDay());
   const completedSessions = completedWorkoutSessions(sessions);
   const activityDates = new Set([...completedSessions.map(session => localDateKey(session.finishedAt!)), ...(plan?.cardio || []).map(entry => entry.date)]);
   const recoveryRecommendation = plan ? nextRecoveryReadyWorkout(plan.days, sessions, new Date(now)) : undefined;
