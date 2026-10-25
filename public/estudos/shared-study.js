@@ -1,1 +1,42 @@
-window.StudyLeaderboard=(function(){const key='vini-study-profile-v1',url='https://iqsuankjqwpklwvlnfgy.supabase.co',apiKey='sb_publishable_Mh-UmBxolwTHXueJ404v_A_V3DXvTHI';function profile(){try{return JSON.parse(localStorage.getItem(key)||'null')}catch(e){return null}}async function send(p,subject,points){const r=await fetch(url+'/rest/v1/rpc/submit_study_score',{method:'POST',headers:{apikey:apiKey,'Content-Type':'application/json'},body:JSON.stringify({p_player_id:p.id,p_nickname:p.nickname,p_subject:subject,p_points:points})});if(!r.ok)throw Error('submit failed')}function attach(subject,label){const p=profile();if(!p||!p.id||!p.nickname){location.replace('/estudos/vinicius/');return}const greet=document.createElement('p');greet.className='muted';greet.textContent='Estudando como '+p.nickname;document.querySelector('main').insertBefore(greet,document.getElementById('app'));const old=show;show=function(){old();if(index>=questions.length)mount(subject,label,p,correct)}}function mount(subject,label,p,score){if(document.getElementById('subjectRank'))return;const card=document.createElement('section');card.id='subjectRank';card.className='panel';card.innerHTML='<h2>🏆 Ranking de '+label+'</h2><p>Veja os 20 melhores nesta matéria. Vale a melhor pontuação de uma rodada.</p><button class="primary" id="joinRank">Participar do ranking</button> <button class="primary" id="viewRank">Ver ranking</button><p id="rankStatus" role="status" aria-live="polite"></p><ol id="rankList"></ol>';app.append(card);const status=document.getElementById('rankStatus'),join=document.getElementById('joinRank'),consent=()=>Boolean(p.rankOptIn&&p.rankOptIn[subject]);if(consent())join.textContent='✓ Participando — atualizar pontuação';join.onclick=async()=>{p.rankOptIn=p.rankOptIn||{};p.rankOptIn[subject]=true;localStorage.setItem(key,JSON.stringify(p));join.textContent='✓ Participando — atualizar pontuação';status.textContent='Enviando pontuação…';try{await send(p,subject,score);status.textContent='Sua pontuação foi salva no ranking de '+label+'.'}catch(e){status.textContent='Não foi possível enviar agora. Verifique a conexão e tente novamente.'}};document.getElementById('viewRank').onclick=async()=>{status.textContent='Carregando ranking…';try{const r=await fetch(url+'/rest/v1/verb_study_leaderboard?subject=eq.'+subject+'&select=nickname,points&order=points.desc,nickname.asc&limit=20',{headers:{apikey:apiKey}});if(!r.ok)throw Error();const rows=await r.json(),list=document.getElementById('rankList');list.replaceChildren();rows.forEach((x,i)=>{const li=document.createElement('li');li.textContent=(i+1)+'. '+x.nickname+' — '+x.points+' pontos';list.append(li)});status.textContent=rows.length?'Ranking atualizado.':'Ainda não há participantes nesta matéria.'}catch(e){status.textContent='Não foi possível carregar o ranking agora.'}};if(consent()){status.textContent='Atualizando sua pontuação…';send(p,subject,score).then(()=>status.textContent='Pontuação atualizada no ranking.').catch(()=>status.textContent='Não foi possível atualizar agora; use o botão para tentar novamente.')}}return{attach,profile:profile,send:send}})();
+window.StudyLeaderboard=(function(){
+const key='vini-study-profile-v1',url='https://iqsuankjqwpklwvlnfgy.supabase.co',apiKey='sb_publishable_Mh-UmBxolwTHXueJ404v_A_V3DXvTHI';
+function profile(){try{return JSON.parse(localStorage.getItem(key)||'null')}catch(e){return null}}
+function newAttemptId(){return crypto.randomUUID?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==='x'?r:(r&3|8)).toString(16)})}
+async function requestRpc(name,payload){const r=await fetch(url+'/rest/v1/rpc/'+name,{method:'POST',headers:{apikey:apiKey,'Content-Type':'application/json'},body:JSON.stringify(payload)});if(!r.ok)throw Error(name+' failed');return r.json().catch(()=>null)}
+async function submit(p,subject,phase,correct,total,attemptId){return requestRpc('submit_study_phase_attempt',{p_player_id:p.id,p_nickname:p.nickname,p_subject:subject,p_phase:phase,p_correct:correct,p_question_count:total,p_attempt_id:attemptId})}
+async function ranking(subject){return requestRpc('get_study_leaderboard',{p_subject:subject})}
+function displayPoints(value){return Number(value||0).toLocaleString('pt-BR',{minimumFractionDigits:0,maximumFractionDigits:1})}
+function renderRows(list,rows){list.replaceChildren();rows.forEach((row,i)=>{const li=document.createElement('li');li.textContent=(i+1)+'. '+row.nickname+' — '+displayPoints(row.points)+' pontos · '+row.phases+' fase(s) · média geral '+displayPoints(row.accuracy)+'%';list.append(li)})}
+function attach(subject,label){
+ const p=profile();if(!p||!p.id||!p.nickname){location.replace('/estudos/vinicius/');return}
+ const greet=document.createElement('p');greet.className='muted';greet.textContent='Estudando como '+p.nickname;document.querySelector('main').insertBefore(greet,document.getElementById('app'));
+ const old=show;
+ show=function(){
+  old();
+  if(index>=questions.length&&!document.getElementById('subjectRank')){
+   mount(subject,label,p,Math.max(0,CFG.topics.indexOf(selected)),correct,questions.length,newAttemptId())
+  }
+ }
+}
+function mount(subject,label,p,phase,correct,total,attemptId){
+ const card=document.createElement('section');card.id='subjectRank';card.className='panel';
+ const pct=Math.round(correct*100/total);
+ card.innerHTML='<h2>🏆 Ranking de '+label+'</h2><p>Nesta tentativa: <strong>'+correct+' de '+total+' ('+pct+'%)</strong>. A média da fase considera os acertos e erros de todas as tentativas enviadas; repetir não apaga os resultados anteriores.</p><p>O total soma a média de cada fase. Cada fase vale até 100 pontos. O placar fica separado por matéria.</p><button class="primary" id="joinRank">'+(p.rankOptIn&&p.rankOptIn[subject]?'✓ Participando — registrar esta fase':'Participar e registrar esta fase')+'</button> <button class="primary" id="viewRank">Ver ranking parcial</button><p id="rankStatus" role="status" aria-live="polite"></p><ol id="rankList"></ol>';
+ app.append(card);
+ const status=document.getElementById('rankStatus'),join=document.getElementById('joinRank'),list=document.getElementById('rankList');
+ async function refresh(){status.textContent='Carregando ranking…';try{const rows=await ranking(subject);renderRows(list,rows);status.textContent=rows.length?'Ranking atualizado.':'Ainda não há participantes nesta matéria.'}catch(e){status.textContent='Não foi possível carregar o ranking agora.'}}
+ let sent=false;
+ async function record(){
+  if(sent)return;sent=true;join.disabled=true;status.textContent='Registrando sua fase e atualizando a média…';
+  try{await submit(p,subject,phase,correct,total,attemptId);await refresh()}
+  catch(e){sent=false;join.disabled=false;status.textContent='Não foi possível registrar agora. Toque para tentar novamente.'}
+ }
+ join.onclick=()=>{
+  p.rankOptIn=p.rankOptIn||{};p.rankOptIn[subject]=true;localStorage.setItem(key,JSON.stringify(p));
+  join.textContent='✓ Participando — registrar esta fase';record()
+ };
+ document.getElementById('viewRank').onclick=refresh;
+ if(p.rankOptIn&&p.rankOptIn[subject])record();
+}
+return{attach,profile,submit,ranking,newAttemptId}
+})();
