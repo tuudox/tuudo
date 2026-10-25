@@ -7,7 +7,7 @@ let selected=CFG.topics[0],questions=[],index=0,correct=0,locked=false;
 function rand(n){return Math.floor(Math.random()*n)}
 function shuffle(a){return a.sort(()=>Math.random()-.5)}
 function esc(x){return String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function qObj(q,ans,why,opts){const set=new Set([String(ans)]);for(const x of opts||[])set.add(String(x));while(set.size<4){const delta=rand(9)-4||1;set.add(String(Math.max(0,Number(ans)+delta)))}return{q,ans:String(ans),why,choices:shuffle([...set]).slice(0,4)}}
+function qObj(q,ans,why,opts){const answer=String(ans),wrong=[...new Set((opts||[]).map(String))].filter(x=>x!==answer);while(wrong.length<3){const delta=rand(9)-4||1,candidate=String(Math.max(0,Number(ans)+delta));if(candidate!==answer&&!wrong.includes(candidate))wrong.push(candidate);else wrong.push('Outra resposta '+(wrong.length+1))}return{q,ans:answer,why,choices:shuffle([answer,...wrong.slice(0,3)])}}
 function calcQuestion(topic){
  let a,b,ans,q,why;
  if(topic==='Quatro operações'){
@@ -26,10 +26,11 @@ function calcQuestion(topic){
   return qObj(a+' ÷ '+b+' = ?',ans,why,choices);
  }
  if(topic==='Valor do termo desconhecido'){
-  const op=rand(4);if(op===0){a=rand(80)+10;b=rand(90)+10;ans=a+b;q='□ + '+a+' = '+ans}
-  else if(op===1){a=rand(80)+10;b=rand(a);ans=a-b;q=a+' − □ = '+ans}
-  else if(op===2){a=rand(12)+2;b=rand(12)+2;ans=a*b;q='□ × '+a+' = '+ans}
-  else{a=rand(10)+2;ans=rand(10)+2;b=a*ans;q=b+' ÷ □ = '+ans}
+  const op=rand(4);let result;
+  if(op===0){a=rand(80)+10;b=rand(90)+10;ans=a;q='□ + '+b+' = '+(a+b);result=a+b}
+  else if(op===1){a=rand(80)+10;b=rand(a);ans=b;q=a+' − □ = '+(a-b);result=a-b}
+  else if(op===2){a=rand(12)+2;b=rand(12)+2;ans=b;q='□ × '+a+' = '+(a*b);result=a*b}
+  else{a=rand(10)+2;const quotient=rand(10)+2;ans=a;q=(a*quotient)+' ÷ □ = '+quotient;result=quotient}
   why='Use a operação inversa para conferir: o número que falta é '+ans+'.';
   return qObj(q,ans,why,[Number(ans)+1,Number(ans)-1,Number(ans)+2,Number(ans)-2]);
  }
