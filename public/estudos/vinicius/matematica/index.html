@@ -69,4 +69,4 @@ function show(){if(index>=questions.length){app.innerHTML='<section class="panel
 function answer(i){if(locked)return;locked=true;const x=questions[index],buttons=[...document.querySelectorAll('.answers button')];buttons.forEach((b,j)=>{b.disabled=true;if(x.choices[j]===x.ans)b.classList.add('good');if(j===i&&x.choices[j]!==x.ans)b.classList.add('bad')});const ok=x.choices[i]===x.ans;if(ok)correct++;document.getElementById('feedback').innerHTML='<div class="feedback"><b>'+(ok?'✅ Acertou!':'↻ Vamos conferir juntos.')+'</b><p>'+esc(x.why)+'</p><button class="primary" onclick="next()">'+(index===9?'Ver resultado':'Próxima pergunta')+'</button></div>'}
 function next(){index++;locked=false;show()}
 home();
-</script></body></html>
+</script><script src="/estudos/shared-study.js"></script><script>StudyLeaderboard.attach('matematica','Matemática');</script></body></html>
