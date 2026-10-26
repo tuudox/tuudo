@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {parseFinanceBackup, invoiceTotals} from '../src/features/finance/finance-data';
+import {parseFinanceBackup, invoiceTotals, cardInvoiceStatus} from '../src/features/finance/finance-data';
 
 const backup = {metadata:{gerado_em:'2026-10-17T12:00:00Z'},dados:{accounts:[],categories:[],transactions:[],credit_cards:[{id:'c',nome:'Cartão teste',banco:'Banco teste',limite:5000,fechamento_dia:15,vencimento_dia:25,ativo:true}],card_transactions:[
   {id:'p1',card_id:'c',descricao:'Compra parcelada',data_compra:'2026-09-01',fatura_referencia:'2026-10',parcela_atual:2,parcelas:3,valor_parcela:100.25,valor_total:300.75,status:'aberta'},
@@ -10,6 +10,11 @@ test('invoice uses installment amount and reference month; rejects broken card l
   const parsed=parseFinanceBackup(JSON.stringify(backup));
   expect(invoiceTotals(parsed.charges.filter(c=>c.month==='2026-10'))).toEqual({total:15025,open:10025,paid:5000});
   expect(invoiceTotals(parsed.charges.filter(c=>c.month==='2026-11'))).toEqual({total:10025,open:10025,paid:0});
+  expect(cardInvoiceStatus([],false)).toBe('Sem lançamentos no mês');
+  expect(cardInvoiceStatus([{status:'aberta'}],false)).toBe('Compras em aberto');
+  expect(cardInvoiceStatus([{status:'aberta'},{status:'paga'}],false)).toBe('Compras com status misto');
+  expect(cardInvoiceStatus([{status:'paga'}],false)).toBe('Compras pagas');
+  expect(cardInvoiceStatus([{status:'aberta'}],true)).toBe('Fatura quitada');
   const invalid=structuredClone(backup);invalid.dados.card_transactions[0].card_id='missing';
   expect(()=>parseFinanceBackup(JSON.stringify(invalid))).toThrow('cartões ausentes');
   invalid.dados.card_transactions[0].card_id='c';invalid.dados.card_transactions[0].parcela_atual=4;
@@ -22,7 +27,7 @@ test('local card backup supports invoices, payment statuses, future navigation a
   await page.getByLabel('Selecionar backup financeiro').setInputFiles({name:'cartoes-teste.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(backup))});
   await page.getByRole('button',{name:'Faturas',exact:true}).click();
   await expect(page.locator('.cards-invoice-summary>div>strong')).toHaveText(/150,25/);
-  await expect(page.getByText('Registros mistos',{exact:true})).toBeVisible();
+  await expect(page.getByText('Compras com status misto',{exact:true})).toBeVisible();
   await expect(page.getByText('Parcela 2 de 3',{exact:true})).toBeVisible();
   await page.getByLabel('Situação da compra').selectOption('paga');
   await expect(page.locator('.finance-movement')).toHaveCount(1);

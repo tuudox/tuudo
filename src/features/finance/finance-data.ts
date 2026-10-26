@@ -127,3 +127,12 @@ export function invoiceOutstanding(data:FinanceData,cardId:string,month:string){
 export function invoiceTotals(charges: CardCharge[]) {
   return charges.reduce((t, c) => ({ total: t.total + c.cents, open: t.open + (c.status === 'aberta' ? c.cents : 0), paid: t.paid + (c.status === 'paga' ? c.cents : 0) }), { total: 0, open: 0, paid: 0 });
 }
+export function cardInvoiceStatus(charges: Pick<CardCharge, 'status'>[], settled: boolean) {
+  if (!charges.length) return 'Sem lançamentos no mês';
+  if (settled) return 'Fatura quitada';
+  const hasOpen = charges.some(charge => charge.status === 'aberta');
+  const hasPaid = charges.some(charge => charge.status === 'paga');
+  if (hasOpen && hasPaid) return 'Compras com status misto';
+  if (hasOpen) return 'Compras em aberto';
+  return 'Compras pagas';
+}
