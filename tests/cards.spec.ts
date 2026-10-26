@@ -10,11 +10,11 @@ test('invoice uses installment amount and reference month; rejects broken card l
   const parsed=parseFinanceBackup(JSON.stringify(backup));
   expect(invoiceTotals(parsed.charges.filter(c=>c.month==='2026-10'))).toEqual({total:15025,open:10025,paid:5000});
   expect(invoiceTotals(parsed.charges.filter(c=>c.month==='2026-11'))).toEqual({total:10025,open:10025,paid:0});
-  expect(cardInvoiceStatus([],false)).toBe('Sem lançamentos no mês');
-  expect(cardInvoiceStatus([{status:'aberta'}],false)).toBe('Compras em aberto');
-  expect(cardInvoiceStatus([{status:'aberta'},{status:'paga'}],false)).toBe('Compras com status misto');
-  expect(cardInvoiceStatus([{status:'paga'}],false)).toBe('Compras pagas');
-  expect(cardInvoiceStatus([{status:'aberta'}],true)).toBe('Fatura quitada');
+  expect(cardInvoiceStatus([],0)).toBe('Sem lançamentos no mês');
+  expect(cardInvoiceStatus([{status:'aberta',cents:10000}],10000)).toBe('Fatura em aberto');
+  expect(cardInvoiceStatus([{status:'aberta',cents:10000},{status:'paga',cents:5000}],10000)).toBe('Pagamento parcial');
+  expect(cardInvoiceStatus([{status:'paga',cents:10000}],0)).toBe('Fatura paga');
+  expect(cardInvoiceStatus([{status:'aberta',cents:10000}],0)).toBe('Fatura paga');
   const invalid=structuredClone(backup);invalid.dados.card_transactions[0].card_id='missing';
   expect(()=>parseFinanceBackup(JSON.stringify(invalid))).toThrow('cartões ausentes');
   invalid.dados.card_transactions[0].card_id='c';invalid.dados.card_transactions[0].parcela_atual=4;
