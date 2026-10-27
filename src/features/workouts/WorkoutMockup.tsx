@@ -20,6 +20,7 @@ import { completedWorkoutSessions } from './workout-gamification';
 import { CardioPanel } from './CardioPanel';
 import { createCardioOnlyPlan } from './workout-plan';
 import { nextRecoveryReadyWorkout, workoutPlanReview } from './workout-recovery';
+import { useWorkoutClock } from './use-workout-clock';
 import type { WorkoutSession } from './workout-session';
 import './workouts.css';
 import './workout-mockup.css';
@@ -84,8 +85,8 @@ export function WorkoutMockup() {
   const [historyTouchStart, setHistoryTouchStart] = useState<{ id: string; x: number } | null>(null);
   const [editingHistoryId, setEditingHistoryId] = useState<string | null>(null);
   const sessions = plan?.sessions || emptySessions;
-  const [now] = useState(() => Date.now());
-  const [today] = useState(() => new Date().getDay());
+  const now = useWorkoutClock();
+  const today = new Date(now).getDay();
   const completedSessions = completedWorkoutSessions(sessions);
   const activityDates = new Set([...completedSessions.map(session => localDateKey(session.finishedAt!)), ...(plan?.cardio || []).map(entry => entry.date)]);
   const recoveryRecommendation = plan ? nextRecoveryReadyWorkout(plan.days, sessions, new Date(now)) : undefined;

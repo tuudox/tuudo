@@ -235,6 +235,39 @@ test('overview suggests the next scheduled workout after a workout was completed
   await expect(suggestion).not.toContainText('Treino concluído hoje');
 });
 
+test('Today and the workout overview recommend the same recovery-based split', async ({ page }) => {
+  const now = new Date();
+  const today = now.getDay();
+  const nextDay = (today + 1) % 7;
+  const plan = createTrainingPlan({ goal: 'hypertrophy', frequency: 2, weekdays: [today, nextDay], setup: 'full_gym', focus: [], experience: 'beginner' }, now.toISOString());
+  plan.profile = { ...plan.profile, frequency: 2, weekdays: [today, nextDay] };
+  const chestExercise = { ...plan.days[0].exercises[0], name: 'Supino reto', focus: 'chest' as const };
+  const legExercise = { ...plan.days[1].exercises[0], name: 'Leg press', focus: 'legs' as const };
+  plan.days = [
+    { ...plan.days[0], weekday: today, title: 'Treino A · Peito', focus: ['chest'], exercises: [chestExercise] },
+    { ...plan.days[1], weekday: nextDay, title: 'Treino B · Pernas', focus: ['legs'], exercises: [legExercise] },
+  ];
+  const completedAt = new Date(now.getTime() - 3 * 60 * 60 * 1000).toISOString();
+  plan.sessions = [{
+    id: 'today-chest-session', weekday: today, title: plan.days[0].title, exercises: [chestExercise],
+    startedAt: new Date(now.getTime() - 4 * 60 * 60 * 1000).toISOString(), finishedAt: completedAt,
+    sets: [{ exerciseIndex: 0, setIndex: 0, value: 10, unit: 'reps', loadKg: 20, completedAt }],
+  }];
+  await page.addInitScript(value => {
+    sessionStorage.setItem('tuudo.demo', 'true');
+    localStorage.setItem('tuudo.demo.training-plan.v1', JSON.stringify(value));
+  }, plan);
+  await page.goto('/');
+  const todayMovement = page.locator('.today-movement');
+  await expect(todayMovement).toContainText('Próximo treino recomendado');
+  await expect(todayMovement.locator('h3')).toHaveText('Treino B · Pernas');
+  await expect(todayMovement).toContainText('Você já concluiu um treino hoje; esta é a próxima recomendação.');
+  await todayMovement.getByRole('link', { name: 'Ver próximo treino' }).click();
+  const workoutSuggestion = page.locator('.wm-today');
+  await expect(workoutSuggestion).toContainText('Próximo treino');
+  await expect(workoutSuggestion).toContainText('Treino B · Pernas');
+});
+
 test('recovery logic surfaces the most rested split when every trained focus is still within 48 hours', () => {
   const now = new Date(2026, 9, 22, 18);
   const chestDay = now.getDay();

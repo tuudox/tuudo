@@ -9,6 +9,7 @@ import { useAuth } from '../features/auth/auth-state';
 import { useTrainingPlan } from '../features/workouts/use-training-plan';
 import { completedWorkoutSessions, workoutGamification } from '../features/workouts/workout-gamification';
 import { focusLabel } from '../features/workouts/workout-plan';
+import { nextRecoveryReadyWorkout } from '../features/workouts/workout-recovery';
 import { money } from '../features/finance/finance-data';
 import type { Task } from '../features/tasks/useTasks';
 
@@ -26,9 +27,10 @@ export function TodayDashboard({ tasks, loading, error, taskList, calendar, demo
   const agenda = useAgendaEvents(auth.session?.user.id);
   const { plan } = useTrainingPlan(auth.session?.user.id);
   const now = new Date(calendar.now);
-  const todayPlan = plan?.days.find(day => day.weekday === now.getDay() && day.exercises.length > 0);
   const sessions = plan?.sessions || [];
   const activeSession = sessions.find(session => !session.finishedAt);
+  const recoveryRecommendation = plan ? nextRecoveryReadyWorkout(plan.days, sessions, now) : undefined;
+  const nextWorkout = recoveryRecommendation?.day;
   const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   const cardioToday = (plan?.cardio || []).filter(entry => entry.date === todayKey);
   const cardioTodayMinutes = cardioToday.reduce((total, entry) => total + entry.minutes, 0);
@@ -57,9 +59,9 @@ export function TodayDashboard({ tasks, loading, error, taskList, calendar, demo
           <div className="today-movement-plan">
             <span className="today-tile-icon"><Dumbbell size={23} /></span>
             <div>
-              <span className="today-movement-status">{activeSession ? 'Treino em andamento' : completedToday ? 'Treino concluído hoje' : cardioTodayMinutes ? 'Cardio registrado hoje' : todayPlan ? 'Previsto para hoje' : 'Movimento da semana'}</span>
-              <h3>{activeSession?.title || (completedToday ? `Bom trabalho. ${todayPlan?.title || 'Treino feito.'}` : cardioTodayMinutes ? `${cardioTodayMinutes} min de cardio` : todayPlan?.title || (plan ? 'Hoje também pode ser dia de descanso.' : 'Comece no seu ritmo.'))}</h3>
-              <p>{activeSession ? 'Você pode continuar de onde parou.' : completedToday ? 'Você concluiu uma atividade e avançou na sua meta semanal.' : cardioTodayMinutes ? cardioTodayModes : todayPlan ? `${todayPlan.exercises.length} exercícios · ${todayPlan.focus.map(focusLabel).join(' · ')}` : plan ? 'Confira seu progresso e escolha quando voltar a treinar.' : 'Crie sua ficha ou registre um cardio na área de Treinos.'}</p>
+              <span className="today-movement-status">{activeSession ? 'Treino em andamento' : nextWorkout ? 'Próximo treino recomendado' : completedToday ? 'Treino concluído hoje' : cardioTodayMinutes ? 'Cardio registrado hoje' : 'Movimento da semana'}</span>
+              <h3>{activeSession?.title || nextWorkout?.title || (completedToday ? 'Bom trabalho. Treino concluído!' : cardioTodayMinutes ? `${cardioTodayMinutes} min de cardio` : plan ? 'Hoje também pode ser dia de descanso.' : 'Comece no seu ritmo.')}</h3>
+              <p>{activeSession ? 'Você pode continuar de onde parou.' : nextWorkout ? `${nextWorkout.exercises.length} exercícios · ${nextWorkout.focus.map(focusLabel).join(' · ')}${completedToday ? ' · Você já concluiu um treino hoje; esta é a próxima recomendação.' : ''}${recoveryRecommendation?.deferredBy?.length ? ` · Mais descanso recomendado: ${recoveryRecommendation.deferredBy.map(item => `${focusLabel(item.focus)} (${item.remainingHours}h)`).join(' · ')}.` : ''}` : completedToday ? 'Você concluiu uma atividade e avançou na sua meta semanal.' : cardioTodayMinutes ? cardioTodayModes : plan ? 'Confira seu progresso e escolha quando voltar a treinar.' : 'Crie sua ficha ou registre um cardio na área de Treinos.'}</p>
             </div>
           </div>
           {doneThisWeek && <div className="today-movement-progress">
@@ -68,7 +70,7 @@ export function TodayDashboard({ tasks, loading, error, taskList, calendar, demo
             <p>{doneThisWeek.weeklyWorkouts >= doneThisWeek.weeklyTarget ? 'Meta semanal alcançada. Continue no seu ritmo!' : `Falta${doneThisWeek.weeklyTarget - doneThisWeek.weeklyWorkouts === 1 ? '' : 'm'} ${doneThisWeek.weeklyTarget - doneThisWeek.weeklyWorkouts} treino${doneThisWeek.weeklyTarget - doneThisWeek.weeklyWorkouts === 1 ? '' : 's'} para alcançar sua meta.`}</p>
           </div>}
         </div>
-        <NavLink to="/treinos" className="today-movement-link">{activeSession ? 'Retomar treino' : todayPlan && !completedToday ? 'Abrir treino de hoje' : 'Abrir Treinos'} <ChevronRight size={18} /></NavLink>
+        <NavLink to="/treinos" className="today-movement-link">{activeSession ? 'Retomar treino' : nextWorkout ? 'Ver próximo treino' : 'Abrir Treinos'} <ChevronRight size={18} /></NavLink>
       </section>
     </div>
     <NavLink className="today-assistant" to="/assistente"><span className="today-tile-icon"><Sparkles size={20} /></span><span>Um próximo passo, de cada vez.</span><b>Organizar minhas ideias</b><ArrowUpRight size={18} /></NavLink>
