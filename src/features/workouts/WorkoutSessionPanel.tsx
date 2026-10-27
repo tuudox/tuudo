@@ -21,10 +21,13 @@ export function WorkoutSessionPanel({session,history,storageScope,onSave,onFinis
   const content=useRef<HTMLDivElement>(null);
   const dialog=useRef<HTMLDialogElement>(null);
   const imageDialog=useRef<HTMLDialogElement>(null);
+  const restAudio=useRef<AudioContext|null>(null);
+  const alarmedRest=useRef<string|null>(null);
   useEffect(()=>{if(sheet&&dialog.current&&!dialog.current.open)dialog.current.showModal();},[sheet]);
   useEffect(()=>{if(enlargedImage&&imageDialog.current&&!imageDialog.current.open)imageDialog.current.showModal();},[enlargedImage]);
   useEffect(()=>{const timer=window.setInterval(()=>setNow(Date.now()),500);const overflow=document.body.style.overflow;const rootOverscroll=document.documentElement.style.overscrollBehaviorY;document.body.style.overflow='hidden';document.documentElement.style.overscrollBehaviorY='none';panel.current?.focus({preventScroll:true});content.current?.scrollTo(0,0);return()=>{window.clearInterval(timer);document.body.style.overflow=overflow;document.documentElement.style.overscrollBehaviorY=rootOverscroll;};},[]);
   useEffect(()=>{if(session.restUntil||!('serviceWorker' in navigator))return;void navigator.serviceWorker.getRegistration().then(async registration=>{if(!registration)return;const notifications=await registration.getNotifications({tag:`tuudo-workout-${session.id}`});notifications.forEach(notification=>notification.close());}).catch(()=>{});},[session.id,session.restUntil]);
+  useEffect(()=>()=>{void restAudio.current?.close();restAudio.current=null;},[]);
   const exerciseIndex=Math.min(selected,session.exercises.length-1),exercise=session.exercises[exerciseIndex];
   const rest=remainingRest(session.restUntil,now),paused=session.pausedRestSeconds!==undefined;
   const displayedRest=paused?session.pausedRestSeconds!:rest;
@@ -39,6 +42,19 @@ export function WorkoutSessionPanel({session,history,storageScope,onSave,onFinis
   useEffect(()=>{content.current?.scrollTo(0,0);},[exerciseIndex]);
   const elapsed=Math.max(0,Math.floor((now-Date.parse(session.startedAt))/1000));
   const elapsedLabel=`${String(Math.floor(elapsed/60)).padStart(2,'0')}:${String(elapsed%60).padStart(2,'0')}`;
+  function prepareRestAlarm(){try{if(typeof window.AudioContext!=='function')return;const context=restAudio.current||(restAudio.current=new AudioContext());if(context.state==='suspended')void context.resume();}catch{/* O alarme do sistema continua disponível se o áudio não puder ser ativado. */}}
+  function playRestAlarm(){
+    try{
+      const context=restAudio.current;
+      if(context&&context.state==='running'){
+        const oscillator=context.createOscillator(),gain=context.createGain(),start=context.currentTime;
+        oscillator.type='sine';oscillator.frequency.value=880;gain.gain.setValueAtTime(0.0001,start);gain.gain.exponentialRampToValueAtTime(0.2,start+0.025);gain.gain.setValueAtTime(0.2,start+0.16);gain.gain.exponentialRampToValueAtTime(0.0001,start+0.22);gain.gain.setValueAtTime(0.0001,start+0.3);gain.gain.exponentialRampToValueAtTime(0.2,start+0.325);gain.gain.setValueAtTime(0.2,start+0.46);gain.gain.exponentialRampToValueAtTime(0.0001,start+0.53);oscillator.connect(gain);gain.connect(context.destination);oscillator.start(start);oscillator.stop(start+0.55);
+      }
+    }catch{/* Vibração e notificação servem de alternativa ao som. */}
+    try{navigator.vibrate?.([180,100,180]);}catch{/* Vibração não é suportada em todos os aparelhos. */}
+    if(typeof Notification!=='undefined'&&Notification.permission==='granted'&&'serviceWorker' in navigator)void navigator.serviceWorker.ready.then(registration=>registration.showNotification('Seu descanso terminou',{body:'Quando estiver pronto, retome a próxima série no TUUDO.',tag:`tuudo-workout-${session.id}`,icon:'/icon-192.png',badge:'/icon-192.png'})).catch(()=>{});
+  }
+  useEffect(()=>{if(!session.restUntil||paused||rest>0)return;const key=`${session.id}:${session.restUntil}`;if(alarmedRest.current===key)return;alarmedRest.current=key;playRestAlarm();},[session.id,session.restUntil,paused,rest]);
   async function save(next:WorkoutSession){setSaving(true);setError('');try{await onSave(next);return true;}catch(reason){setError(reason instanceof Error?reason.message:'Não foi possível salvar a série.');return false;}finally{setSaving(false);}}
   async function finish(next:WorkoutSession){if(await save(next))onFinished?.();}
   async function replaceExercise(targetIndex:number,replacement:LibraryExercise){
@@ -60,6 +76,7 @@ export function WorkoutSessionPanel({session,history,storageScope,onSave,onFinis
   }
   async function handleCompleteFor(targetExerciseIndex:number,targetSetIndex:number,event:FormEvent<HTMLFormElement>){
     event.preventDefault();setSelected(targetExerciseIndex);
+    prepareRestAlarm();
     const data=new FormData(event.currentTarget);
     const target=session.exercises[targetExerciseIndex];
     try{return await save(recordWorkoutSet(session,{exerciseIndex:targetExerciseIndex,setIndex:targetSetIndex,value:Number(data.get('value')),unit:data.get('unit')==='seconds'||/\bs\b|segundo/i.test(target.reps)?'seconds':'reps',loadKg:Number(String(data.get('load')||'0').replace(',','.')),kind:data.get('kind')==='warmup'?'warmup':'work',effort:data.get('effort')?Number(data.get('effort')):undefined,rir:data.get('rir')!==null&&data.get('rir')!==''?Number(data.get('rir')):undefined}));}catch(reason){setError(reason instanceof Error?reason.message:'Não foi possível registrar a série.');return false;}

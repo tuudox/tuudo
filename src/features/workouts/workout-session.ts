@@ -89,9 +89,9 @@ export function updateWorkoutSet(session:WorkoutSession,set:Omit<CompletedSet,'c
 }
 
 export function previousWorkoutSet(history:WorkoutSession[], current:WorkoutSession, name:string, setIndex:number):CompletedSet|undefined {
-  const sessions=history.filter(session=>session.id!==current.id&&session.finishedAt&&Date.parse(session.startedAt)<=Date.parse(current.startedAt)).slice().sort((a,b)=>Date.parse(b.startedAt)-Date.parse(a.startedAt));
-  for (const session of sessions) {
-    const match=session.sets.find(set=>session.exercises[set.exerciseIndex]?.name===name&&set.setIndex===setIndex&&set.kind!=='warmup');
-    if(match)return match;
-  }
+  const normalize=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim().toLocaleLowerCase('pt-BR');
+  const target=normalize(name);
+  const sessions=history.filter(session=>session.id!==current.id&&session.finishedAt&&Date.parse(session.startedAt)<=Date.parse(current.startedAt)&&session.exercises.some(exercise=>normalize(exercise.name)===target)&&session.sets.some(set=>session.exercises[set.exerciseIndex]&&normalize(session.exercises[set.exerciseIndex].name)===target&&set.kind!=='warmup')).slice().sort((a,b)=>Date.parse(b.startedAt)-Date.parse(a.startedAt));
+  const latest=sessions[0];
+  return latest?.sets.find(set=>latest.exercises[set.exerciseIndex]&&normalize(latest.exercises[set.exerciseIndex].name)===target&&set.setIndex===setIndex&&set.kind!=='warmup');
 }
