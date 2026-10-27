@@ -116,6 +116,11 @@ html[data-theme="dark"] .budget-edit button{color:#112b38}
 html[data-theme="dark"] .finance-direction.receita{background:#203f39;color:#a5dfc5}
 html[data-theme="dark"] .finance-direction.despesa{background:#47342f;color:#f0b49d}
 html[data-theme="dark"] .reports-insights-icon{background:#3c422e;color:#edce79}
+html[data-theme="dark"] .reports-insights{background:#172a34;border-color:#344b56}
+html[data-theme="dark"] .reports-insights .eyebrow{color:#a9bec7}
+html[data-theme="dark"] .reports-insights h3{color:#f1f6f8}
+html[data-theme="dark"] .reports-insights ul{color:#c4d2d8}
+html[data-theme="dark"] .reports-insights li::marker{color:#8ac9bd}
 @media(max-width:1100px){
  .finance-navigation{align-items:flex-start}.finance-navigation .finance-views{gap:7px 16px}.finance-navigation .finance-views button{padding-block:9px;font-size:12px}
  .reports-screen .reports-grid{grid-template-columns:1fr}
