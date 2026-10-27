@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
-import {ArrowRightLeft,Check, Pencil, Plus, Search, Trash2} from 'lucide-react';
+import {ArrowLeft,ArrowRightLeft,Check, Pencil, Plus, Search, Trash2} from 'lucide-react';
 import {money,type FinanceData} from './finance-data';
 import {suggestInvoiceMonth} from './card-actions';
 import {readAmount,saveEntry,saveCardPurchase,removeEntry,maskAmount,type EntryInput,type CardPurchaseInput} from './entry-actions';
@@ -46,21 +46,25 @@ function EntryForm({data,entry,onClose,onSave,onSaveCard}:{data:FinanceData;entr
     <div className="modal-actions"><button type="button" className="capture" onClick={onClose}>Cancelar</button><button type="submit" className="primary">Salvar lançamento</button></div>
   </form></dialog>;
 }
-export function EntriesScreen({data,month,onMonthChange,onChange,onOpenCards}:{data:FinanceData;month:string;onMonthChange:(m:string)=>void;onChange:(d:FinanceData)=>void;onOpenCards:()=>void}) {
+export function EntriesScreen({data,month,currency,pendingType,onBackToSummary,onMonthChange,onChange,onOpenCards}:{data:FinanceData;month:string;currency:string;pendingType:'despesa'|'receita'|null;onBackToSummary:()=>void;onMonthChange:(m:string)=>void;onChange:(d:FinanceData)=>void;onOpenCards:()=>void}) {
   const [editing,setEditing]=useState<EntryInput|null|undefined>(undefined);
   const [query,setQuery]=useState(''),[filter,setFilter]=useState('todos'),[status,setStatus]=useState('todos');
+  const [pendingFilter,setPendingFilter]=useState<'despesa'|'receita'>(pendingType||'despesa');
   const [feedback,setFeedback]=useState('');
+  useEffect(()=>{if(pendingType){setPendingFilter(pendingType);setQuery('');}},[pendingType]);
+  const pendingOnly=pendingType!==null;
   const entries:EntryInput[]=[...data.movements.map(m=>({...m,toId:''})),...data.transfers.map(t=>({id:t.id,type:'transferencia' as const,title:t.title,date:t.date,cents:t.cents,accountId:t.fromId,toId:t.toId,category:'Transferência',status:t.status}))];
-  const filtered=entries.filter(e=>e.date.startsWith(month)&&(filter==='todos'||e.type===filter)&&(status==='todos'||e.status===status)&&`${e.title} ${e.category}`.toLocaleLowerCase('pt-BR').includes(query.toLocaleLowerCase('pt-BR'))).sort((a,b)=>b.date.localeCompare(a.date)||a.id.localeCompare(b.id));
+  const filtered=entries.filter(e=>(pendingOnly?e.status==='pendente'&&e.type===pendingFilter&&data.accounts.find(account=>account.id===e.accountId)?.currency===currency:e.date.startsWith(month)&&(filter==='todos'||e.type===filter)&&(status==='todos'||e.status===status))&&`${e.title} ${e.category}`.toLocaleLowerCase('pt-BR').includes(query.toLocaleLowerCase('pt-BR'))).sort((a,b)=>pendingOnly?a.date.localeCompare(b.date)||a.id.localeCompare(b.id):b.date.localeCompare(a.date)||a.id.localeCompare(b.id));
   function save(value:EntryInput){const next=saveEntry(data,value);onChange(next);setEditing(undefined);setFeedback('Lançamento atualizado.');}
   function remove(entry:EntryInput){
     if(!window.confirm(`Excluir “${entry.title}”? O lançamento e seu efeito no saldo serão removidos.`)) return;
     try { onChange(removeEntry(data,entry.id)); setFeedback('Lançamento excluído.'); }
     catch(err){ setFeedback(err instanceof Error ? err.message : 'Não foi possível excluir.'); }
   }
-  return <div className="entries-screen"><div className="finance-section-title"><div><h2>Lançamentos</h2><p className="finance-scope">Receitas, despesas, transferências e compras no cartão.</p></div><button className="primary" disabled={!data.accounts.length&&!data.cards.some(c=>c.active)&&!data.cards.some(c=>c.active)} onClick={()=>setEditing(null)}><Plus size={18}/>Novo lançamento</button></div>
+  return <div className={'entries-screen'+(pendingOnly?' pending-entries':'')}><div className="finance-section-title"><div>{pendingOnly&&<button type="button" className="capture pending-back" onClick={onBackToSummary}><ArrowLeft size={16}/>Voltar ao resumo</button>}<h2>{pendingOnly?pendingFilter==='despesa'?'Contas a pagar':'Contas a receber':'Lançamentos'}</h2><p className="finance-scope">{pendingOnly?'Pendências de todas as contas em '+currency+'. Marque como pago ou recebido para atualizar os saldos.':'Receitas, despesas, transferências e compras no cartão.'}</p></div>{!pendingOnly&&<button className="primary" disabled={!data.accounts.length&&!data.cards.some(c=>c.active)&&!data.cards.some(c=>c.active)} onClick={()=>setEditing(null)}><Plus size={18}/>Novo lançamento</button>}</div>
+    {pendingOnly&&<div className="pending-entry-switch" role="group" aria-label="Tipo de pendência"><button type="button" aria-pressed={pendingFilter==='despesa'} onClick={()=>setPendingFilter('despesa')}>A pagar</button><button type="button" aria-pressed={pendingFilter==='receita'} onClick={()=>setPendingFilter('receita')}>A receber</button></div>}
     {!data.accounts.length&&!data.cards.some(c=>c.active)&&<p className="finance-empty">Cadastre uma conta ou cartão para começar seus lançamentos.</p>}
-    <div className="entries-filters"><label>Mês<input type="month" aria-label="Mês dos lançamentos" value={month} onChange={e=>{if(e.target.value)onMonthChange(e.target.value);}}/></label><label>Tipo<select aria-label="Tipo de lançamento" value={filter} onChange={e=>setFilter(e.target.value)}><option value="todos">Todos</option><option value="despesa">Despesas</option><option value="receita">Receitas</option><option value="transferencia">Transferências</option></select></label><label>Situação<select aria-label="Situação dos lançamentos" value={status} onChange={e=>setStatus(e.target.value)}><option value="todos">Todas</option><option value="pendente">Pendentes</option><option value="pago">Realizados</option></select></label><label className="finance-search"><Search size={17}/><input aria-label="Buscar lançamentos" placeholder="Buscar descrição ou categoria" value={query} onChange={e=>setQuery(e.target.value)}/></label></div>
+    <div className="entries-filters">{!pendingOnly&&<><label>Mês<input type="month" aria-label="Mês dos lançamentos" value={month} onChange={e=>{if(e.target.value)onMonthChange(e.target.value);}}/></label><label>Tipo<select aria-label="Tipo de lançamento" value={filter} onChange={e=>setFilter(e.target.value)}><option value="todos">Todos</option><option value="despesa">Despesas</option><option value="receita">Receitas</option><option value="transferencia">Transferências</option></select></label><label>Situação<select aria-label="Situação dos lançamentos" value={status} onChange={e=>setStatus(e.target.value)}><option value="todos">Todas</option><option value="pendente">Pendentes</option><option value="pago">Realizados</option></select></label></>}<label className="finance-search"><Search size={17}/><input aria-label="Buscar lançamentos" placeholder="Buscar descrição ou categoria" value={query} onChange={e=>setQuery(e.target.value)}/></label></div>
     <p role="status" className="entry-feedback">{feedback}</p>
     <section className="panel finance-ledger" aria-label="Lista de lançamentos"><div className="finance-section-title"><h2>Seu registro do mês</h2><span>{filtered.length} lançamentos</span></div>{filtered.slice(0,100).map(e=>{
       const account=data.accounts.find(a=>a.id===e.accountId),target=data.accounts.find(a=>a.id===e.toId);
