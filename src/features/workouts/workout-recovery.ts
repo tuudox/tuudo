@@ -33,8 +33,59 @@ export type RecoveryRecommendation = {
   mostRecoveredNow?: MostRecoveredWorkout;
 };
 
+export type MuscleRecoveryStatus = {
+  focus: WorkoutFocus;
+  state: 'recovering' | 'ready' | 'untrained';
+  hoursSinceLastWork?: number;
+  remainingHours: number;
+  inNextWorkout: boolean;
+};
+
 function workoutFocusGroups(exercises: PlannedWorkoutDay['exercises']): WorkoutFocus[] {
   return [...new Set(exercises.flatMap(exercise => [exercise.focus, ...secondaryExerciseRegions(exercise.name)]))];
+}
+
+/** Summarizes recovery for the muscle groups represented in the current plan. */
+export function muscleRecoverySnapshot(
+  days: PlannedWorkoutDay[],
+  sessions: WorkoutSession[],
+  now = new Date(),
+  nextWorkout?: PlannedWorkoutDay,
+): MuscleRecoveryStatus[] {
+  const lastWorkByFocus = new Map<WorkoutFocus, number>();
+  for (const session of sessions) {
+    for (const set of session.sets) {
+      if (set.kind === 'warmup') continue;
+      const exercise = session.exercises[set.exerciseIndex];
+      const completedAt = Date.parse(set.completedAt);
+      if (!exercise || !Number.isFinite(completedAt)) continue;
+      for (const focus of [exercise.focus, ...secondaryExerciseRegions(exercise.name)]) {
+        lastWorkByFocus.set(focus, Math.max(lastWorkByFocus.get(focus) || 0, completedAt));
+      }
+    }
+  }
+
+  const nextWorkoutGroups = new Set(nextWorkout ? workoutFocusGroups(nextWorkout.exercises) : []);
+  const groups = [...new Set(days.flatMap(day => workoutFocusGroups(day.exercises)))];
+  const minimumHours = MINIMUM_MUSCLE_RECOVERY_HOURS;
+  return groups.map((focus): MuscleRecoveryStatus => {
+    const lastWorkedAt = lastWorkByFocus.get(focus);
+    if (lastWorkedAt === undefined) {
+      return { focus, state: 'untrained', remainingHours: 0, inNextWorkout: nextWorkoutGroups.has(focus) };
+    }
+    const hoursSinceLastWork = Math.max(0, (now.getTime() - lastWorkedAt) / (60 * 60 * 1000));
+    const remainingHours = Math.max(0, Math.ceil(minimumHours - hoursSinceLastWork));
+    return {
+      focus,
+      state: remainingHours > 0 ? 'recovering' : 'ready',
+      hoursSinceLastWork: Math.floor(hoursSinceLastWork),
+      remainingHours,
+      inNextWorkout: nextWorkoutGroups.has(focus),
+    };
+  }).sort((a, b) => {
+    const order = { recovering: 0, ready: 1, untrained: 2 };
+    return order[a.state] - order[b.state] || b.remainingHours - a.remainingHours;
+  });
 }
 
 /**

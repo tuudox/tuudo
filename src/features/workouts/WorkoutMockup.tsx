@@ -19,7 +19,7 @@ import { WorkoutExport } from './WorkoutExport';
 import { completedWorkoutSessions } from './workout-gamification';
 import { CardioPanel } from './CardioPanel';
 import { createCardioOnlyPlan } from './workout-plan';
-import { nextRecoveryReadyWorkout, workoutPlanReview } from './workout-recovery';
+import { muscleRecoverySnapshot, nextRecoveryReadyWorkout, workoutPlanReview, type MuscleRecoveryStatus } from './workout-recovery';
 import { useWorkoutClock } from './use-workout-clock';
 import type { WorkoutSession } from './workout-session';
 import './workouts.css';
@@ -72,6 +72,34 @@ function completedDuration(session: WorkoutSession) {
   return Math.max(0, Math.round((Date.parse(session.finishedAt) - Date.parse(session.startedAt)) / 1000));
 }
 
+function MuscleRecoveryBoard({ statuses }: { statuses: MuscleRecoveryStatus[] }) {
+  const recovering = statuses.filter(item => item.state === 'recovering').length;
+  const ready = statuses.filter(item => item.state === 'ready').length;
+  const untrained = statuses.filter(item => item.state === 'untrained').length;
+  const hasHistory = recovering + ready > 0;
+  const groupsByState = {
+    ready: statuses.filter(item => item.state === 'ready'),
+    recovering: statuses.filter(item => item.state === 'recovering'),
+    untrained: statuses.filter(item => item.state === 'untrained'),
+  };
+  return <section className="wm-recovery-board" aria-labelledby="wm-recovery-title">
+    <div className="wm-recovery-heading"><div><span className="eyebrow">RECUPERAÇÃO</span><h2 id="wm-recovery-title">Seus músculos</h2></div><span className="wm-recovery-count">{hasHistory ? `${ready} prontos` : 'Sem histórico'}</span></div>
+    <div className="wm-recovery-totals" aria-label={`${ready} grupos prontos, ${recovering} em recuperação e ${untrained} sem registro`}>
+      <span className="ready"><i/> {ready} prontos</span><span className="recovering"><i/> {recovering} descansando</span>{untrained > 0 && <span className="untrained"><i/> {untrained} sem dados</span>}
+    </div>
+    <details className="wm-recovery-details">
+      <summary>Ver grupos e tempo de descanso</summary>
+      <div className="wm-recovery-groups">
+        {(['recovering', 'ready', 'untrained'] as const).map(state => groupsByState[state].length > 0 && <div className={`wm-recovery-group ${state}`} key={state}>
+          <strong>{state === 'recovering' ? 'Descansando' : state === 'ready' ? 'Prontos' : 'Sem registro'}</strong>
+          <div>{groupsByState[state].map(item => <span className="wm-recovery-chip" key={item.focus}>{focusLabel(item.focus)}{state === 'recovering' ? ` · ${item.remainingHours}h` : ''}{item.inNextWorkout ? ' · próximo' : ''}</span>)}</div>
+        </div>)}
+        <p className="wm-recovery-footnote">Referência de 48h desde a última série registrada. É uma orientação de planejamento, não uma medição da fadiga.</p>
+      </div>
+    </details>
+  </section>;
+}
+
 export function WorkoutMockup() {
   const navigate = useNavigate();
   const [searchParams,setSearchParams] = useSearchParams();
@@ -91,6 +119,7 @@ export function WorkoutMockup() {
   const activityDates = new Set([...completedSessions.map(session => localDateKey(session.finishedAt!)), ...(plan?.cardio || []).map(entry => entry.date)]);
   const recoveryRecommendation = plan ? nextRecoveryReadyWorkout(plan.days, sessions, new Date(now)) : undefined;
   const scheduledPlan = recoveryRecommendation?.day;
+  const recoveryGroups = plan ? muscleRecoverySnapshot(plan.days, sessions, new Date(now), scheduledPlan) : [];
   const planReview = plan ? workoutPlanReview(plan, new Date(now)) : undefined;
   const activeSession = sessions.find(session => !session.finishedAt);
   const recentSessions = sessions.filter(session => now - Date.parse(session.startedAt) <= weekMs);
@@ -174,7 +203,8 @@ export function WorkoutMockup() {
       {tab === 'home' && <div className="wm-page wm-stack">
         <header className="wm-user"><div className="wm-avatar">{initial}</div><div><small>Olá,</small><strong>{name}</strong></div><span className="wm-user-tag">{goalLabel || 'Seu espaço de treinos'}</span></header>
         {planReview && <aside className={`wm-card wm-plan-review${planReview.due ? ' due' : ''}`} role="status"><b>{planReview.due ? 'Hora de revisar sua ficha' : 'Ciclo da ficha'}</b><p>{planReview.due ? `Já se passaram seis semanas desde o primeiro treino (${planReview.startDate.toLocaleDateString('pt-BR')}). Revise com seu profissional se faz sentido trocar a ficha.` : `A revisão está prevista para ${planReview.dueDate.toLocaleDateString('pt-BR')} · ${planReview.daysRemaining} ${planReview.daysRemaining === 1 ? 'dia' : 'dias'}.`}</p></aside>}
-        {activeSession ? <button className="wm-today" onClick={() => void openTraining()}><div className="wm-today-main"><span className="wm-bolt"><Activity size={22}/></span><div><small>Treino em andamento</small><strong>{activeSession.title}</strong></div><ChevronRight size={18}/></div><span className="wm-primary-label">Retomar treino <ArrowRight size={16}/></span></button> : scheduledPlan && recoveryRecommendation ? <button className="wm-today" onClick={() => void openTraining(scheduledPlan.weekday)}><div className="wm-today-main"><span className="wm-bolt"><Dumbbell size={22}/></span><div><small>Próximo treino · {trainingDayLabel(plan?.days.findIndex(day => day.weekday === scheduledPlan.weekday) ?? 0)}</small><strong>{scheduledPlan.title}</strong></div><ChevronRight size={18}/></div><div className="wm-today-meta"><span>{scheduledPlan.exercises.length} exercícios</span><span>{scheduledPlan.focus.map(focusLabel).join(' · ')}</span></div>{recoveryRecommendation.deferredBy?.length ? <span className="wm-recovery-note">Mais descanso recomendado: {recoveryRecommendation.deferredBy.map(item => `${focusLabel(item.focus)} (${item.remainingHours}h)`).join(' · ')}.</span> : null}{recoveryRecommendation.mostRecoveredNow && !recoveryRecommendation.mostRecoveredNow.ready ? <span className="wm-recovery-note">Nenhuma divisão atingiu o intervalo de referência agora. A opção mais descansada é {recoveryRecommendation.mostRecoveredNow.day.title} · {focusLabel(recoveryRecommendation.mostRecoveredNow.focus)}; faltam cerca de {recoveryRecommendation.mostRecoveredNow.remainingHours}h.</span> : null}<span className="wm-recovery-note">A recomendação usa 48h como intervalo mínimo de referência desde as últimas séries registradas; a recuperação varia conforme a pessoa e o treino.</span><span className="wm-primary-label">Ver ficha e iniciar <ArrowRight size={16}/></span></button> : <section className="wm-empty"><span className="wm-bolt"><Dumbbell size={22}/></span><h2>Seu próximo treino começa com uma ficha.</h2><p>Monte a ficha manualmente do zero ou peça uma sugestão editável.</p><button className="wm-primary-label" onClick={() => navigate('/treinos?view=legacy&create=manual')}>Criar ficha em branco <ArrowRight size={16}/></button><button className="wm-text-action" onClick={() => navigate('/treinos?view=legacy')}>Montar sugestão do TUUDO</button></section>}
+        {activeSession ? <button className="wm-today" onClick={() => void openTraining()}><div className="wm-today-main"><span className="wm-bolt"><Activity size={22}/></span><div><small>Treino em andamento</small><strong>{activeSession.title}</strong></div><ChevronRight size={18}/></div><span className="wm-primary-label">Retomar treino <ArrowRight size={16}/></span></button> : scheduledPlan && recoveryRecommendation ? <button className="wm-today" onClick={() => void openTraining(scheduledPlan.weekday)}><div className="wm-today-main"><span className="wm-bolt"><Dumbbell size={22}/></span><div><small>Próximo treino · {trainingDayLabel(plan?.days.findIndex(day => day.weekday === scheduledPlan.weekday) ?? 0)}</small><strong>{scheduledPlan.title}</strong></div><ChevronRight size={18}/></div><div className="wm-today-meta"><span>{scheduledPlan.exercises.length} exercícios</span><span>{scheduledPlan.focus.map(focusLabel).join(' · ')}</span></div>{recoveryRecommendation.mostRecoveredNow && !recoveryRecommendation.mostRecoveredNow.ready ? <span className="wm-recovery-note">Nenhum grupo atingiu 48h. Este é o treino do grupo há mais tempo sem séries registradas.</span> : null}<span className="wm-primary-label">Ver ficha e iniciar <ArrowRight size={16}/></span></button> : <section className="wm-empty"><span className="wm-bolt"><Dumbbell size={22}/></span><h2>Seu próximo treino começa com uma ficha.</h2><p>Monte a ficha manualmente do zero ou peça uma sugestão editável.</p><button className="wm-primary-label" onClick={() => navigate('/treinos?view=legacy&create=manual')}>Criar ficha em branco <ArrowRight size={16}/></button><button className="wm-text-action" onClick={() => navigate('/treinos?view=legacy')}>Montar sugestão do TUUDO</button></section>}
+        {!activeSession && scheduledPlan && recoveryRecommendation && recoveryGroups.length > 0 && <MuscleRecoveryBoard statuses={recoveryGroups}/>}
         <section className="wm-activity-shortcuts" aria-label="Atalhos de atividade"><button onClick={()=>selectTab('cardio')}><HeartPulse size={20}/><span><strong>Registrar cardio</strong><small>Meta semanal e histórico</small></span><ChevronRight size={17}/></button><button onClick={()=>navigate('/treinos?view=legacy&create=quick')}><Dumbbell size={20}/><span><strong>Treino avulso</strong><small>Escolha exercícios para hoje</small></span><ChevronRight size={17}/></button></section>
         <section className="wm-week-summary"><div className="wm-section-heading"><h2>Esta semana</h2><button onClick={() => selectTab('progress')}>Ver evolução</button></div><WeeklyActivityStrip now={now} activityDates={activityDates}/><div className="wm-quick-stats"><article><span className="wm-icon wm-accent-icon"><Dumbbell size={20}/></span><div><small>Treinos realizados</small><b>{workoutsThisWeek.length}</b></div></article><article><span className="wm-icon wm-accent"><Clock3 size={20}/></span><div><small>Tempo registrado</small><b>{minutesThisWeek ? formatDuration(minutesThisWeek) : 'Sem registros'}</b></div></article></div></section>
         {plan && <WorkoutGamification plan={plan}/>}
