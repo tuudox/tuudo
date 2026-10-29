@@ -8,6 +8,12 @@ export function CardOperationDialog({data,charge,operation,onSave,onClose}:{data
   const [scope,setScope]=useState<CardScope>('one');
   const [error,setError]=useState('');
   const remaining=charge.cents+data.charges.filter(c=>c.refundOf===charge.id).reduce((n,c)=>n+c.cents,0);
+  const normalizeCategory=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR').trim();
+  const matchingCharge=data.charges.find(item=>item.id!==charge.id&&(charge.purchaseId?item.purchaseId===charge.purchaseId:normalizeCategory(item.title)===normalizeCategory(charge.title))&&item.category.trim()&&normalizeCategory(item.category)!=='sem categoria');
+  const initialCategory=charge.category.trim()&&normalizeCategory(charge.category)!=='sem categoria'?charge.category:matchingCharge?.category||charge.category||'';
+  const [category,setCategory]=useState(initialCategory);
+  const [customCategory,setCustomCategory]=useState(false);
+  const categoryOptions=[...new Set([...data.movements.map(item=>item.category),...data.charges.map(item=>item.category),'Alimentação','Moradia','Trabalho','Saúde','Transporte','Lazer','Outros'].map(item=>item.trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
   const [amount,setAmount]=useState(maskAmount(String(operation==='refund'?Math.max(0,remaining):Math.abs(charge.cents))));
   const [today]=useState(()=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()));
   useEffect(()=>{const d=ref.current;d?.showModal();return()=>d?.close();},[]);
@@ -15,7 +21,7 @@ export function CardOperationDialog({data,charge,operation,onSave,onClose}:{data
   return <dialog ref={ref} className="modal entry-modal" aria-labelledby="card-operation-title" onCancel={onClose}><form onSubmit={e=>{
     e.preventDefault();setError('');const form=new FormData(e.currentTarget);
     try{
-      const next=operation==='delete'?deleteCardCharge(data,charge.id,scope):operation==='refund'?refundCardCharge(data,charge.id,readAmount(amount),String(form.get('month')),String(form.get('date')),crypto.randomUUID()):editCardCharge(data,charge.id,scope,{title:String(form.get('title')),category:String(form.get('category')||''),cents:readAmount(amount),date:String(form.get('date')||charge.date),month:String(form.get('month')||charge.month)});
+      const next=operation==='delete'?deleteCardCharge(data,charge.id,scope):operation==='refund'?refundCardCharge(data,charge.id,readAmount(amount),String(form.get('month')),String(form.get('date')),crypto.randomUUID()):editCardCharge(data,charge.id,scope,{title:String(form.get('title')),category:category.trim(),cents:readAmount(amount),date:String(form.get('date')||charge.date),month:String(form.get('month')||charge.month)});
       onSave(next);onClose();
     }catch(err){setError(err instanceof Error?err.message:'Não foi possível concluir. Confira os campos.');}
   }}><h2 id="card-operation-title">{operation==='edit'?'Editar compra ou parcela':operation==='delete'?'Excluir lançamento do cartão':'Registrar estorno'}</h2><p className="entry-notice">{charge.title} · {charge.month} · {money(charge.cents)}</p><p className="entry-notice">A alteração atualiza o registro no TUUDO. A compra original no banco ou na loja não é modificada.</p>
@@ -24,7 +30,7 @@ export function CardOperationDialog({data,charge,operation,onSave,onClose}:{data
       {operation==='edit'&&<label>Descrição<input name="title" required maxLength={160} defaultValue={charge.title}/></label>}
       <label>{operation==='refund'?'Valor do estorno':'Valor por lançamento'}<input aria-label={operation==='refund'?'Valor do estorno':'Valor por lançamento'} inputMode="numeric" required value={amount} onChange={e=>{try{setAmount(maskAmount(e.target.value));setError('');}catch{setError('O valor excede o limite permitido.');}}}/></label>
       {operation==='refund'&&<p className="finance-scope">Até {money(Math.max(0,remaining))} ainda pode ser estornado deste lançamento. Para compra parcelada, esta ação corresponde apenas à parcela escolhida.</p>}
-      {operation==='edit'&&<><label>Categoria<input name="category" maxLength={100} defaultValue={charge.category}/></label><p className="finance-scope">O valor é o de cada lançamento selecionado, não o total da compra. {targets.length} registro(s) serão alterados. O número de parcelas será preservado.</p></>}
+      {operation==='edit'&&<><label>Categoria<select aria-label="Categoria da compra" value={customCategory?'__custom__':category} onChange={e=>{const value=e.target.value;if(value==='__custom__'){setCustomCategory(true);setCategory('');}else{setCustomCategory(false);setCategory(value);}}}><option value="">Escolha uma categoria</option>{categoryOptions.map(item=><option key={item} value={item}>{item}</option>)}<option value="__custom__">Outra categoria…</option></select>{customCategory&&<input autoFocus aria-label="Nome da outra categoria" name="category" maxLength={100} value={category} onChange={e=>setCategory(e.target.value)} placeholder="Digite o nome da categoria"/>}{!customCategory&&<input type="hidden" name="category" value={category}/>}</label><p className="finance-scope">A categoria salva nesta compra já vem selecionada. Escolha uma categoria na lista ou use “Outra categoria” para digitar. O valor é de cada lançamento selecionado, não o total da compra. {targets.length} registro(s) serão alterados. O número de parcelas será preservado.</p></>}
       <div className="entry-form-grid"><label>{operation==='refund'?'Data do estorno':'Data da compra'}<input type="date" name="date" required defaultValue={operation==='refund'?today:charge.date} disabled={scope!=='one'}/></label><label>{operation==='refund'?'Fatura do crédito':'Fatura do lançamento'}<input type="month" name="month" required defaultValue={operation==='refund'?suggestInvoiceMonth(data,charge.cardId,today):charge.month} disabled={scope!=='one'}/></label></div>
       {operation==='refund'&&<p className="finance-scope">Será criado um crédito separado nesta fatura. A compra original será mantida; não há reembolso bancário automático.</p>}
     </>}
