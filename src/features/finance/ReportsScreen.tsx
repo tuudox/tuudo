@@ -3,6 +3,7 @@ import { ArrowDownLeft, ArrowLeft, ArrowRight, ArrowUpRight, BarChart3, Calendar
 import { money, projectBalance, type FinanceData } from './finance-data';
 import { analyzeMonth, dailyExpenses, monthLabel, shiftReportMonth } from './reports-data';
 import { supabase } from '../../lib/supabase';
+import { areValuesHidden } from '../../preferences/ui-preferences';
 
 type Props = { data: FinanceData; month: string; currency: string; userId?: string };
 
@@ -96,7 +97,7 @@ export function ReportsScreen({ data, month: initialMonth, currency: initialCurr
           const level = cents <= 0 || maxDailySpending <= 0 ? 0 : Math.max(1, Math.ceil(cents / maxDailySpending * 4));
           const compact = new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 1 }).format(Math.abs(cents) / 100);
           const label = `${day} de ${monthLabel(month)}: ${money(cents, currency)} em gastos${spending?.entries.length ? `, ${spending.entries.length} lançamento(s)` : ', sem lançamentos'}`;
-          return <button type="button" key={date} className={`expense-heatmap-day level-${level}${selectedHeatmapDate === date ? ' is-selected' : ''}`} aria-label={label} aria-pressed={selectedHeatmapDate === date} title={label} onClick={() => setSelectedDate(date)}><span>{day}</span>{cents !== 0 && <b>{cents < 0 ? '−' : ''}{compact}</b>}</button>;
+          return <button type="button" key={date} className={`expense-heatmap-day level-${level}${selectedHeatmapDate === date ? ' is-selected' : ''}`} aria-label={label} aria-pressed={selectedHeatmapDate === date} title={label} onClick={() => setSelectedDate(date)}><span>{day}</span>{cents !== 0 && <b>{areValuesHidden() ? '•••' : `${cents < 0 ? '−' : ''}${compact}`}</b>}</button>;
         })}
       </div>
       <div className="expense-heatmap-footer"><div className="expense-heatmap-legend" aria-label="Intensidade dos gastos"><span>Menos</span>{[0, 1, 2, 3, 4].map(level => <i key={level} className={`level-${level}`} aria-hidden="true"/>)}<span>Mais</span></div><p>Inclui despesas pagas e pendentes em contas e compras no cartão pela data da compra. Pagamentos de faturas não são contados novamente.</p></div>

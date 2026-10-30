@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ArrowUpRight, CalendarDays, Check, ChevronRight, Dumbbell, Plus, Sparkles, Wallet } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
 import { DayOverview } from './DayOverview';
@@ -10,20 +10,58 @@ import { useTrainingPlan } from '../features/workouts/use-training-plan';
 import { completedWorkoutSessions, workoutGamification } from '../features/workouts/workout-gamification';
 import { focusLabel } from '../features/workouts/workout-plan';
 import { nextRecoveryReadyWorkout } from '../features/workouts/workout-recovery';
-import { money } from '../features/finance/finance-data';
+import { money, type FinanceData } from '../features/finance/finance-data';
+import { dailyExpenses, type DailyExpense } from '../features/finance/reports-data';
+import { validateFinanceSnapshot } from '../features/data/backup';
+import { supabase } from '../lib/supabase';
+import { areValuesHidden } from '../preferences/ui-preferences';
 import type { Task } from '../features/tasks/useTasks';
 
 type Props = {
   tasks: Task[]; loading: boolean; error: string; taskList: ReactNode;
   calendar: GoogleCalendarState; demo: boolean;
-  financeBalance: number | null; financeBalanceLoading: boolean;
   onCapture: () => void; onEnter: () => void;
 };
 
-export function TodayDashboard({ tasks, loading, error, taskList, calendar, demo, financeBalance, financeBalanceLoading, onCapture, onEnter }: Props) {
+export function TodayDashboard({ tasks, loading, error, taskList, calendar, demo, onCapture, onEnter }: Props) {
   const completed = tasks.filter(task => task.done).length;
   const available = !loading && !error;
   const auth = useAuth();
+  const [financeData, setFinanceData] = useState<FinanceData | null>(null);
+  const [financeBalance, setFinanceBalance] = useState<number | null>(null);
+  const [financeBalanceLoading, setFinanceBalanceLoading] = useState(false);
+  useEffect(() => {
+    const userId = auth.session?.user.id;
+    const client = supabase;
+    if (!userId || !client) {
+      setFinanceData(null);
+      setFinanceBalance(null);
+      setFinanceBalanceLoading(false);
+      return;
+    }
+    let active = true;
+    setFinanceBalanceLoading(true);
+    void Promise.resolve(client.from('finance_snapshots').select('state').eq('user_id', userId).maybeSingle())
+      .then(async ({ data, error }) => {
+        if (!active) return;
+        if (error || !data?.state) {
+          setFinanceData(null);
+          setFinanceBalance(null);
+          return;
+        }
+        try {
+          const snapshot = validateFinanceSnapshot(data.state);
+          if (!active) return;
+          setFinanceData(snapshot);
+          setFinanceBalance(snapshot.accounts.reduce((sum, account) => sum + (account.currency === 'BRL' ? account.balance : 0), 0));
+        } catch {
+          if (active) { setFinanceData(null); setFinanceBalance(null); }
+        }
+      })
+      .catch(() => { if (active) { setFinanceData(null); setFinanceBalance(null); } })
+      .finally(() => { if (active) setFinanceBalanceLoading(false); });
+    return () => { active = false; };
+  }, [auth.session?.user.id]);
   const agenda = useAgendaEvents(auth.session?.user.id);
   const { plan } = useTrainingPlan(auth.session?.user.id);
   const now = new Date(calendar.now);
@@ -31,7 +69,29 @@ export function TodayDashboard({ tasks, loading, error, taskList, calendar, demo
   const activeSession = sessions.find(session => !session.finishedAt);
   const recoveryRecommendation = plan ? nextRecoveryReadyWorkout(plan.days, sessions, now) : undefined;
   const nextWorkout = recoveryRecommendation?.day;
-  const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const todayParts = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now);
+  const todayKey = `${todayParts.find(part => part.type === 'year')?.value}-${todayParts.find(part => part.type === 'month')?.value}-${todayParts.find(part => part.type === 'day')?.value}`;
+  const lastSevenDates = useMemo(() => Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(`${todayKey}T12:00:00Z`);
+    date.setUTCDate(date.getUTCDate() - (6 - index));
+    return date.toISOString().slice(0, 10);
+  }), [todayKey]);
+  const lastSevenExpenses = useMemo(() => {
+    const byDate = new Map<string, DailyExpense>();
+    if (financeData) {
+      for (const month of new Set(lastSevenDates.map(date => date.slice(0, 7)))) {
+        for (const day of dailyExpenses(financeData, month, 'BRL')) byDate.set(day.date, day);
+      }
+    }
+    return lastSevenDates.map(date => byDate.get(date) || { date, cents: 0, entries: [] });
+  }, [financeData, lastSevenDates]);
+  const [selectedExpenseDate, setSelectedExpenseDate] = useState('');
+  useEffect(() => setSelectedExpenseDate(''), [todayKey]);
+  const selectedExpenseDay = lastSevenExpenses.find(day => day.date === selectedExpenseDate);
+  const weeklySpendTotal = lastSevenExpenses.reduce((sum, day) => sum + day.cents, 0);
+  const maxDailySpend = Math.max(0, ...lastSevenExpenses.map(day => day.cents));
+  const abbreviateMoney = (cents: number) => areValuesHidden() ? '•••' : new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 1 }).format(Math.abs(cents) / 100);
+  const weekdayShort = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
   const cardioToday = (plan?.cardio || []).filter(entry => entry.date === todayKey);
   const cardioTodayMinutes = cardioToday.reduce((total, entry) => total + entry.minutes, 0);
   const cardioTodayModes = [...new Set(cardioToday.map(entry => entry.mode))].join(' · ');
@@ -47,6 +107,22 @@ export function TodayDashboard({ tasks, loading, error, taskList, calendar, demo
         <div className="panel-heading"><h2 id="today-money-title">Seu dinheiro</h2><NavLink to="/financas">Ver finanças <ArrowUpRight size={16} /></NavLink></div>
         <div className="today-balance-body"><span className="today-tile-icon"><Wallet size={24} /></span><p>Saldo cadastrado em reais</p>{financeBalanceLoading ? <p className="amount-unavailable" role="status">Consultando suas finanças…</p> : financeBalance === null ? <div className="today-empty-balance"><h3>Suas contas, em um lugar.</h3><p>Nenhum saldo registrado em Finanças.</p></div> : <strong className="amount">{money(financeBalance)}</strong>}</div>
         <details className="today-balance-note"><summary>Sobre este saldo</summary><p>Soma dos saldos cadastrados nas contas em reais. Consulte Finanças para distinguir contas do dia a dia e caixa de investimentos. Pode diferir do saldo atualizado pela instituição.</p></details>
+        <section className="today-weekly-spending" aria-labelledby="today-spending-title">
+          <div className="today-weekly-spending-heading"><div><h3 id="today-spending-title">Gastos · últimos 7 dias</h3><small>Total {money(weeklySpendTotal)}</small></div><NavLink to="/financas?view=reports">Mapa completo <ChevronRight size={15}/></NavLink></div>
+          {financeBalanceLoading ? <p className="today-weekly-spending-empty">Carregando seus gastos…</p> : !financeData ? <p className="today-weekly-spending-empty">Cadastre lançamentos em Finanças para acompanhar seus gastos.</p> : <>
+            <div className="today-weekly-spending-days" role="group" aria-label="Gastos dos últimos sete dias">
+              {lastSevenExpenses.map(day => {
+                const amount = Math.max(0, day.cents);
+                const level = amount === 0 || maxDailySpend === 0 ? 0 : Math.max(1, Math.ceil(amount / maxDailySpend * 4));
+                const dayNumber = Number(day.date.slice(8));
+                const weekDay = weekdayShort[new Date(`${day.date}T12:00:00Z`).getUTCDay()];
+                const label = `${weekDay}, ${dayNumber}: ${money(day.cents)} em despesas${day.entries.length ? `, ${day.entries.length} lançamento(s)` : ', sem lançamentos'}`;
+                return <button type="button" key={day.date} className={`today-spending-day level-${level}${selectedExpenseDate === day.date ? ' is-selected' : ''}`} aria-label={label} aria-pressed={selectedExpenseDate === day.date} title={label} onClick={() => setSelectedExpenseDate(day.date)}><span>{weekDay}</span><b>{dayNumber}</b><small>{day.cents ? `${day.cents < 0 ? '−' : ''}${abbreviateMoney(day.cents)}` : '—'}</small></button>;
+              })}
+            </div>
+            {selectedExpenseDay && <div className="today-spending-detail" aria-live="polite"><strong>{new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'America/Sao_Paulo' }).format(new Date(`${selectedExpenseDay.date}T12:00:00Z`))} · {money(selectedExpenseDay.cents)}</strong>{selectedExpenseDay.entries.length ? <ul>{selectedExpenseDay.entries.map(entry => <li key={entry.id}><span>{entry.title}<small>{entry.category} · {entry.source}</small></span><b>{entry.cents < 0 ? '− ' : ''}{money(Math.abs(entry.cents))}</b></li>)}</ul> : <p>Nenhum gasto registrado neste dia.</p>}</div>}
+          </>}
+        </section>
       </section>
       <section className="panel today-tasks" id="today-tasks" tabIndex={-1} aria-labelledby="today-tasks-title">
         <div className="panel-heading"><h2 id="today-tasks-title">Foco de hoje</h2><span className="today-count" aria-label={`${completed} de ${tasks.length} tarefas concluídas`}>{available ? `${completed}/${tasks.length}` : '—'}</span></div>{taskList}

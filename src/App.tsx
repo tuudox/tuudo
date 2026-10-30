@@ -67,8 +67,6 @@ function AppContent() {
   const [capture, setCapture] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [accountError, setAccountError] = useState("");
-  const [financeBalance, setFinanceBalance] = useState<number | null>(null);
-  const [financeBalanceLoading, setFinanceBalanceLoading] = useState(false);
   const [pullDistance, setPullDistance] = useState(0);
   const pullRef = useRef(0);
   useEffect(() => {
@@ -80,29 +78,6 @@ function AppContent() {
     window.addEventListener('touchstart', onStart, { passive: true }); window.addEventListener('touchmove', onMove, { passive: false }); window.addEventListener('touchend', onEnd, { passive: true });
     return () => { window.removeEventListener('touchstart', onStart); window.removeEventListener('touchmove', onMove); window.removeEventListener('touchend', onEnd); };
   }, []);
-  useEffect(() => {
-    const userId = auth.session?.user.id;
-    if (!userId || !supabase) {
-      setFinanceBalance(null);
-      setFinanceBalanceLoading(false);
-      return;
-    }
-    let active = true;
-    setFinanceBalanceLoading(true);
-    void Promise.resolve(supabase.from("finance_snapshots").select("state").eq("user_id", userId).maybeSingle())
-      .then(({ data, error }) => {
-        if (!active) return;
-        const snapshot = data?.state as { accounts?: Array<{ currency?: string; balance?: number }> } | null;
-        if (error || !snapshot || !Array.isArray(snapshot.accounts)) {
-          setFinanceBalance(null);
-          return;
-        }
-        setFinanceBalance(snapshot.accounts.reduce((sum, account) => sum + (account.currency === "BRL" && typeof account.balance === "number" && Number.isFinite(account.balance) ? account.balance : 0), 0));
-      })
-      .catch(() => { if (active) setFinanceBalance(null); })
-      .finally(() => { if (active) setFinanceBalanceLoading(false); });
-    return () => { active = false; };
-  }, [auth.session?.user.id]);
   async function leave() {
     if (!auth.session) {
       auth.setDemo(false);
@@ -280,7 +255,7 @@ function AppContent() {
             <Route
               path="/"
               element={
-                <TodayDashboard tasks={tasks} loading={loading} error={error} taskList={taskList} calendar={calendar} demo={!auth.session} financeBalance={financeBalance} financeBalanceLoading={financeBalanceLoading} onCapture={() => setCapture(true)} onEnter={() => auth.setDemo(false)} />
+                <TodayDashboard tasks={tasks} loading={loading} error={error} taskList={taskList} calendar={calendar} demo={!auth.session} onCapture={() => setCapture(true)} onEnter={() => auth.setDemo(false)} />
               }
             />
             <Route

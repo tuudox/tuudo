@@ -70,6 +70,36 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,su
 .today-balance-note{border-top:1px solid var(--line);padding-top:7px;color:var(--muted);font-size:12px;line-height:1.5}
 .today-balance-note summary{cursor:pointer;min-height:32px;display:list-item;align-content:center}
 .today-balance-note p{padding-top:8px}
+.today-weekly-spending{display:grid;gap:10px;padding-top:14px;border-top:1px solid var(--line)}
+.today-weekly-spending-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.today-weekly-spending-heading>div{display:grid;gap:3px;min-width:0}
+.today-weekly-spending-heading h3{margin:0;color:var(--ink);font:500 13px/1.4 Sora,sans-serif}
+.today-weekly-spending-heading small{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+.today-weekly-spending-heading>a{display:flex;align-items:center;gap:2px;min-height:32px;color:var(--mineral);font-size:11px;font-weight:700;white-space:nowrap}
+.today-weekly-spending-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.today-spending-day{display:grid;justify-items:center;gap:3px;min-width:0;min-height:64px;padding:7px 3px;border:1px solid var(--line);border-radius:10px;color:var(--ink);background:var(--surface-soft);cursor:pointer}
+.today-spending-day>span{color:var(--muted);font-size:10px}
+.today-spending-day>b{font-size:12px;line-height:1.1}
+.today-spending-day>small{max-width:100%;overflow:hidden;color:inherit;font-size:10px;font-variant-numeric:tabular-nums;text-overflow:ellipsis;white-space:nowrap}
+.today-spending-day.level-1{background:#f8eab1;color:#142f3d;border-color:#f8eab1}
+.today-spending-day.level-2{background:#f2ce63;color:#142f3d;border-color:#f2ce63}
+.today-spending-day.level-3{background:#d99a28;color:#142f3d;border-color:#d99a28}
+.today-spending-day.level-4{background:#a66b0c;color:#fff;border-color:#a66b0c}
+.today-spending-day.is-selected{outline:2px solid var(--mineral);outline-offset:2px}
+.today-spending-day:focus-visible{outline:3px solid var(--mineral);outline-offset:2px}
+.today-weekly-spending-empty{margin:0;color:var(--muted);font-size:12px;line-height:1.5}
+.today-spending-detail{display:grid;gap:6px;padding-top:9px;border-top:1px solid var(--line)}
+.today-spending-detail>strong{color:var(--ink);font-size:11px;font-weight:600;text-transform:capitalize}
+.today-spending-detail>p{margin:0;color:var(--muted);font-size:11px}
+.today-spending-detail ul{display:grid;max-height:130px;overflow:auto;margin:0;padding:0;list-style:none}
+.today-spending-detail li{display:flex;justify-content:space-between;gap:9px;padding:6px 0;border-top:1px solid var(--line);font-size:11px}
+.today-spending-detail li>span{display:grid;min-width:0;gap:2px;overflow-wrap:anywhere;color:var(--ink)}
+.today-spending-detail li small{color:var(--muted);font-size:10px}
+.today-spending-detail li>b{flex:0 0 auto;color:var(--ink);font-variant-numeric:tabular-nums}
+html[data-theme="dark"] .today-spending-day.level-1{background:#34443f;color:#e8f0f4;border-color:#34443f}
+html[data-theme="dark"] .today-spending-day.level-2{background:#705d32;color:#fff;border-color:#705d32}
+html[data-theme="dark"] .today-spending-day.level-3{background:#bd8420;color:#0c1c27;border-color:#bd8420}
+html[data-theme="dark"] .today-spending-day.level-4{background:#edce79;color:#0c1c27;border-color:#edce79}
 .today-count{border:1px solid var(--line);border-radius:20px;padding:4px 9px;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
 .today-screen .today-tasks .tasks{flex:1}
 .today-screen .task{font-size:14px;border-bottom:1px solid var(--line);min-height:53px;line-height:1.5;overflow-wrap:anywhere;gap:12px}
