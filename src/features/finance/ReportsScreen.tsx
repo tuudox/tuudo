@@ -1,17 +1,29 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowDownLeft, ArrowLeft, ArrowRight, ArrowUpRight, BarChart3, Lightbulb, PieChart, TrendingDown, TrendingUp, WalletCards } from 'lucide-react';
+import { ArrowDownLeft, ArrowLeft, ArrowRight, ArrowUpRight, BarChart3, CalendarDays, Lightbulb, PieChart, TrendingDown, TrendingUp, WalletCards } from 'lucide-react';
 import { money, projectBalance, type FinanceData } from './finance-data';
-import { analyzeMonth, monthLabel, shiftReportMonth } from './reports-data';
+import { analyzeMonth, dailyExpenses, monthLabel, shiftReportMonth } from './reports-data';
 import { supabase } from '../../lib/supabase';
 
 type Props = { data: FinanceData; month: string; currency: string; userId?: string };
 
 export function ReportsScreen({ data, month: initialMonth, currency: initialCurrency, userId }: Props) {
   const [month, setMonth] = useState(initialMonth);
+  const [selectedDate, setSelectedDate] = useState('');
   const [budgetState, setBudgetState] = useState<{ key: string; rows: Record<string, number> }>({ key: '', rows: {} });
   const currencies = [...new Set(data.accounts.map(account => account.currency))];
   const [currency, setCurrency] = useState(currencies.includes(initialCurrency) ? initialCurrency : currencies[0] || 'BRL');
   const current = useMemo(() => analyzeMonth(data, month, currency), [data, month, currency]);
+  const dailySpending = useMemo(() => dailyExpenses(data, month, currency), [data, month, currency]);
+  const dailySpendingByDate = useMemo(() => new Map(dailySpending.map(day => [day.date, day])), [dailySpending]);
+  const maxDailySpending = Math.max(0, ...dailySpending.map(day => day.cents));
+  const todayParts = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
+  const todayInSaoPaulo = `${todayParts.find(part => part.type === 'year')?.value}-${todayParts.find(part => part.type === 'month')?.value}-${todayParts.find(part => part.type === 'day')?.value}`;
+  const selectedHeatmapDate = selectedDate.startsWith(`${month}-`) ? selectedDate : month === todayInSaoPaulo.slice(0, 7) ? todayInSaoPaulo : dailySpending.reduce((largest, day) => day.cents > (dailySpendingByDate.get(largest)?.cents ?? -1) ? day.date : largest, `${month}-01`);
+  const selectedHeatmapDay = dailySpendingByDate.get(selectedHeatmapDate);
+  const [yearNumber, monthNumber] = month.split('-').map(Number);
+  const daysInMonth = new Date(yearNumber, monthNumber, 0).getDate();
+  const firstDayOffset = new Date(yearNumber, monthNumber - 1, 1).getDay();
+  const heatmapCells = Array.from({ length: Math.ceil((firstDayOffset + daysInMonth) / 7) * 7 }, (_, index) => index < firstDayOffset || index >= firstDayOffset + daysInMonth ? null : index - firstDayOffset + 1);
   const reportAccountIds = useMemo(() => new Set(data.accounts.filter(account => account.currency === currency).map(account => account.id)), [data.accounts, currency]);
   const projection = useMemo(() => projectBalance(data, month, reportAccountIds), [data, month, reportAccountIds]);
   const previousMonth = shiftReportMonth(month, -1);
@@ -71,6 +83,25 @@ export function ReportsScreen({ data, month: initialMonth, currency: initialCurr
     </div>
 
     <section className="reports-projection" aria-label="Saldo projetado no fim do mês"><div><span className="eyebrow">PROJEÇÃO DE CAIXA</span><h3>Saldo estimado no fim de {monthLabel(month)}</h3><p>Saldo atual das contas selecionadas, com entradas, despesas e faturas previstas até o fim do mês.</p></div>{projection ? <div className="reports-projection-value"><strong>{money(projection.projected, currency)}</strong>{projection.unassignedInvoices > 0 && <small>{projection.unassignedInvoices} fatura(s) sem conta de pagamento; projeção incompleta.</small>}</div> : <div className="reports-projection-value"><strong>—</strong><small>Registre uma data-base dos saldos em Resumo e contas para calcular.</small></div>}</section>
+
+    <section className="panel report-panel expense-heatmap-panel" aria-labelledby="expense-heatmap-title">
+      <div className="finance-section-title"><div><h3 id="expense-heatmap-title"><CalendarDays size={18}/> Mapa de gastos</h3><p>Cada dia mostra o total de despesas em {monthLabel(month)} · {currency}.</p></div><span>{dailySpending.length} dias com lançamentos</span></div>
+      <div className="expense-heatmap-weekdays" aria-hidden="true">{['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].map(day => <span key={day}>{day}</span>)}</div>
+      <div className="expense-heatmap-grid" role="group" aria-label={`Gastos diários de ${monthLabel(month)}`}>
+        {heatmapCells.map((day, index) => {
+          if (day === null) return <span className="expense-heatmap-empty" key={`empty-${index}`} aria-hidden="true"/>;
+          const date = `${month}-${String(day).padStart(2, '0')}`;
+          const spending = dailySpendingByDate.get(date);
+          const cents = spending?.cents ?? 0;
+          const level = cents <= 0 || maxDailySpending <= 0 ? 0 : Math.max(1, Math.ceil(cents / maxDailySpending * 4));
+          const compact = new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 1 }).format(Math.abs(cents) / 100);
+          const label = `${day} de ${monthLabel(month)}: ${money(cents, currency)} em gastos${spending?.entries.length ? `, ${spending.entries.length} lançamento(s)` : ', sem lançamentos'}`;
+          return <button type="button" key={date} className={`expense-heatmap-day level-${level}${selectedHeatmapDate === date ? ' is-selected' : ''}`} aria-label={label} aria-pressed={selectedHeatmapDate === date} title={label} onClick={() => setSelectedDate(date)}><span>{day}</span>{cents !== 0 && <b>{cents < 0 ? '−' : ''}{compact}</b>}</button>;
+        })}
+      </div>
+      <div className="expense-heatmap-footer"><div className="expense-heatmap-legend" aria-label="Intensidade dos gastos"><span>Menos</span>{[0, 1, 2, 3, 4].map(level => <i key={level} className={`level-${level}`} aria-hidden="true"/>)}<span>Mais</span></div><p>Inclui despesas pagas e pendentes em contas e compras no cartão pela data da compra. Pagamentos de faturas não são contados novamente.</p></div>
+      <div className="expense-heatmap-detail" aria-live="polite"><div><h4>{new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(`${selectedHeatmapDate}T12:00:00`))}</h4><strong>{money(selectedHeatmapDay?.cents ?? 0, currency)}</strong></div>{selectedHeatmapDay?.entries.length ? <ul>{selectedHeatmapDay.entries.map(entry => <li key={entry.id}><span><b>{entry.title}</b><small>{entry.category} · {entry.source}</small></span><strong className={entry.cents < 0 ? 'is-credit' : ''}>{entry.cents < 0 ? '− ' : ''}{money(Math.abs(entry.cents), currency)}</strong></li>)}</ul> : <p>Sem despesas registradas neste dia.</p>}</div>
+    </section>
 
     <div className="reports-grid">
       <section className="panel report-panel report-trend-panel" aria-labelledby="report-trend-title">

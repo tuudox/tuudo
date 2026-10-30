@@ -18,6 +18,33 @@ export type ReportMonth = {
   byCategory: [string, number][];
 };
 
+export type DailyExpenseEntry = { id: string; title: string; category: string; date: string; cents: number; source: 'Conta' | 'Cartão' };
+export type DailyExpense = { date: string; cents: number; entries: DailyExpenseEntry[] };
+
+export function dailyExpenses(data: FinanceData, month: string, currency: string): DailyExpense[] {
+  const accountIds = new Set(data.accounts.filter(account => account.currency === currency).map(account => account.id));
+  const linkedInvoicePayments = new Set((data.invoiceLinks || []).flatMap(link => link.movementIds));
+  const days = new Map<string, DailyExpense>();
+  const add = (entry: DailyExpenseEntry) => {
+    if (!entry.date.startsWith(month)) return;
+    const day = days.get(entry.date) || { date: entry.date, cents: 0, entries: [] };
+    day.cents += entry.cents;
+    day.entries.push(entry);
+    days.set(entry.date, day);
+  };
+
+  for (const movement of data.movements) {
+    if (movement.type !== 'despesa' || !accountIds.has(movement.accountId) || linkedInvoicePayments.has(movement.id)) continue;
+    add({ id: `movement:${movement.id}`, title: movement.title, category: movement.category, date: movement.date, cents: movement.cents, source: 'Conta' });
+  }
+  if (currency === 'BRL') {
+    for (const charge of data.charges) {
+      add({ id: `charge:${charge.id}`, title: charge.title, category: charge.category, date: charge.date, cents: charge.cents, source: 'Cartão' });
+    }
+  }
+  return [...days.values()].map(day => ({ ...day, entries: day.entries.sort((a, b) => Math.abs(b.cents) - Math.abs(a.cents)) }));
+}
+
 export function budgetSpendingByCategory(data: FinanceData, month: string, currency: string) {
   const linkedInvoicePayments = new Set((data.invoiceLinks || []).flatMap(link => link.movementIds));
   const accountIds = new Set(data.accounts.filter(account => account.currency === currency).map(account => account.id));
