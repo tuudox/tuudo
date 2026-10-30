@@ -19,6 +19,8 @@ self.addEventListener('push', event => {
     body,
     icon: '/icon-192.png',
     badge: '/icon-192.png',
+    silent: false,
+    renotify: workout,
     tag: (workout||agenda) && typeof payload.tag==='string' ? payload.tag : 'tuudo-due-reminder',
     data: { url: workout ? '/treinos' : agenda && typeof payload.url==='string' ? payload.url : '/financas' },
   }));

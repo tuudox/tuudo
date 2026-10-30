@@ -9,7 +9,7 @@ import type { CustomExercise, PlannedExercise } from './workout-plan';
 import {focusLabel} from './workout-plan';
 import {recordWorkoutSet,previousWorkoutSet,remainingRest,replaceWorkoutExercise,updateWorkoutSet,type WorkoutSession} from './workout-session';
 
-export function WorkoutSessionPanel({session,history,storageScope,onSave,onFinished,onEditPlan,customExercises=[],progressionReadyExercises=[]}:{session:WorkoutSession;history:WorkoutSession[];storageScope:string;onSave:(session:WorkoutSession)=>Promise<void>;onFinished?:()=>void;onEditPlan?:()=>void;customExercises?:CustomExercise[];progressionReadyExercises?:string[]}){
+export function WorkoutSessionPanel({session,history,storageScope,onSave,onSaveReplacement,onFinished,onEditPlan,customExercises=[],progressionReadyExercises=[]}:{session:WorkoutSession;history:WorkoutSession[];storageScope:string;onSave:(session:WorkoutSession)=>Promise<void>;onSaveReplacement?:(session:WorkoutSession,targetIndex:number,previous:PlannedExercise)=>Promise<void>;onFinished?:()=>void;onEditPlan?:()=>void;customExercises?:CustomExercise[];progressionReadyExercises?:string[]}){
   const [now,setNow]=useState(()=>Date.now());
   const [saving,setSaving]=useState(false),[error,setError]=useState('');
   const [enlargedImage,setEnlargedImage]=useState<{src:string;name:string}|null>(null);
@@ -58,7 +58,7 @@ export function WorkoutSessionPanel({session,history,storageScope,onSave,onFinis
   async function save(next:WorkoutSession){setSaving(true);setError('');try{await onSave(next);return true;}catch(reason){setError(reason instanceof Error?reason.message:'Não foi possível salvar a série.');return false;}finally{setSaving(false);}}
   async function finish(next:WorkoutSession){if(await save(next))onFinished?.();}
   async function replaceExercise(targetIndex:number,replacement:LibraryExercise){
-    try{const result=replaceWorkoutExercise(session,targetIndex,{name:replacement.name,focus:replacement.focus,sets:session.exercises[targetIndex].sets,reps:session.exercises[targetIndex].reps,restSeconds:session.exercises[targetIndex].restSeconds,...(replacement.source==='user'?{customExerciseId:replacement.id}:{})});if(await save(result.session)){setSelected(result.selectedIndex);setReplacementTarget(null);setSheet(null);}}
+    try{const previous=session.exercises[targetIndex];const result=replaceWorkoutExercise(session,targetIndex,{name:replacement.name,focus:replacement.focus,sets:previous.sets,reps:previous.reps,restSeconds:previous.restSeconds,...(replacement.source==='user'?{customExerciseId:replacement.id}:{})});if(onSaveReplacement)await onSaveReplacement(result.session,targetIndex,previous);else if(!await save(result.session))return;setSelected(result.selectedIndex);setReplacementTarget(null);setSheet(null);}
     catch(reason){setError(reason instanceof Error?reason.message:'Não foi possível trocar o exercício.');}
   }
   async function changeSeriesCount(targetExercise:PlannedExercise,targetIndex:number,delta:number){

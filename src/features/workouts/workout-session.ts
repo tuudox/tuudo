@@ -27,13 +27,55 @@ export function validateWorkoutSessions(value: unknown): asserts value is Workou
   if ((value as WorkoutSession[]).filter(session=>!session.finishedAt).length>1) throw new Error('Há mais de um treino em andamento.');
 }
 
+function normalizeWorkoutExerciseName(value:string){return value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim().toLocaleLowerCase('pt-BR');}
+
+function lastCompletedWorkSetCount(sessions:WorkoutSession[],startedAt:string,name:string){
+  const target=normalizeWorkoutExerciseName(name);
+  const previous=sessions.filter(session=>session.finishedAt&&Date.parse(session.startedAt)<=Date.parse(startedAt)&&session.exercises.some((exercise,index)=>normalizeWorkoutExerciseName(exercise.name)===target&&session.sets.some(set=>set.exerciseIndex===index&&set.kind!=='warmup'))).slice().sort((a,b)=>Date.parse(b.startedAt)-Date.parse(a.startedAt))[0];
+  if(!previous)return 0;
+  const exerciseIndexes=previous.exercises.flatMap((exercise,index)=>normalizeWorkoutExerciseName(exercise.name)===target?[index]:[]);
+  return Math.max(0,...previous.sets.filter(set=>exerciseIndexes.includes(set.exerciseIndex)&&set.kind!=='warmup').map(set=>set.setIndex+1));
+}
+
+/** Keeps the open workout aligned with an edited plan while retaining every recorded set. */
+export function syncWorkoutSessionWithDay(session:WorkoutSession,day:PlannedWorkoutDay):WorkoutSession{
+  const exercises=structuredClone(day.exercises),used=new Set<number>(),oldToNew=new Map<number,number>();
+  const setsByExercise=new Map<number,CompletedSet[]>();
+  for(const set of session.sets){const items=setsByExercise.get(set.exerciseIndex)||[];items.push(set);setsByExercise.set(set.exerciseIndex,items);}
+  for(let oldIndex=0;oldIndex<session.exercises.length;oldIndex++){
+    const old=session.exercises[oldIndex],oldName=normalizeWorkoutExerciseName(old.name);
+    const matching=exercises.findIndex((item,index)=>!used.has(index)&&(old.customExerciseId&&item.customExerciseId?old.customExerciseId===item.customExerciseId:normalizeWorkoutExerciseName(item.name)===oldName&&item.focus===old.focus));
+    const completed=setsByExercise.get(oldIndex)||[];
+    if(matching>=0){
+      used.add(matching);oldToNew.set(oldIndex,matching);
+      if(completed.length)exercises[matching]={...exercises[matching],sets:Math.max(exercises[matching].sets,...completed.map(set=>set.setIndex+1))};
+    }else if(completed.length){
+      const historyIndex=exercises.length;
+      exercises.push({...old,sets:Math.max(old.sets,...completed.map(set=>set.setIndex+1))});
+      oldToNew.set(oldIndex,historyIndex);
+    }
+  }
+  const sets=session.sets.flatMap(set=>{const exerciseIndex=oldToNew.get(set.exerciseIndex);return exerciseIndex===undefined?[]:[{...set,exerciseIndex}];});
+  let activeExerciseIndex=session.activeExerciseIndex===undefined?undefined:oldToNew.get(session.activeExerciseIndex);
+  if(activeExerciseIndex===undefined||sets.filter(set=>set.exerciseIndex===activeExerciseIndex).length>=exercises[activeExerciseIndex]?.sets){
+    activeExerciseIndex=exercises.findIndex((exercise,index)=>sets.filter(set=>set.exerciseIndex===index).length<exercise.sets);
+    if(activeExerciseIndex<0)activeExerciseIndex=undefined;
+  }
+  const next={...session,title:day.title,exercises,sets,activeExerciseIndex};
+  validateWorkoutSessions([next]);
+  return next;
+}
+
 export function startWorkout(plan:TrainingPlan, weekday:number, now=new Date().toISOString(),quickMinutes?:number):TrainingPlan {
   if (plan.sessions?.some(session=>!session.finishedAt)) throw new Error('Retome ou encerre o treino em andamento.');
   const regular = plan.days.find(item=>item.weekday===weekday);
   const day = regular&&quickMinutes?quickWorkout(regular,quickMinutes):regular;
   if (!day || !day.exercises.length) throw new Error('A ficha precisa ter exercícios.');
-  const session:WorkoutSession = {id:crypto.randomUUID(),weekday,title:day.title,exercises:structuredClone(day.exercises),startedAt:now,sets:[]};
-  return {...plan,sessions:[...(plan.sessions||[]),session]};
+  const history=plan.sessions||[];
+  const exercises=structuredClone(day.exercises).map(exercise=>({...exercise,sets:Math.max(exercise.sets,...(quickMinutes?[]:[lastCompletedWorkSetCount(history,now,exercise.name)]))}));
+  const session:WorkoutSession = {id:crypto.randomUUID(),weekday,title:day.title,exercises,startedAt:now,sets:[]};
+  const sessions=[...history,session];validateWorkoutSessions(sessions);
+  return {...plan,sessions};
 }
 
 export function startQuickWorkout(plan:TrainingPlan, exercises:PlannedWorkoutDay['exercises'], now=new Date().toISOString()):TrainingPlan {
@@ -89,9 +131,8 @@ export function updateWorkoutSet(session:WorkoutSession,set:Omit<CompletedSet,'c
 }
 
 export function previousWorkoutSet(history:WorkoutSession[], current:WorkoutSession, name:string, setIndex:number):CompletedSet|undefined {
-  const normalize=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim().toLocaleLowerCase('pt-BR');
-  const target=normalize(name);
-  const sessions=history.filter(session=>session.id!==current.id&&session.finishedAt&&Date.parse(session.startedAt)<=Date.parse(current.startedAt)&&session.exercises.some(exercise=>normalize(exercise.name)===target)&&session.sets.some(set=>session.exercises[set.exerciseIndex]&&normalize(session.exercises[set.exerciseIndex].name)===target&&set.kind!=='warmup')).slice().sort((a,b)=>Date.parse(b.startedAt)-Date.parse(a.startedAt));
+  const target=normalizeWorkoutExerciseName(name);
+  const sessions=history.filter(session=>session.id!==current.id&&session.finishedAt&&Date.parse(session.startedAt)<=Date.parse(current.startedAt)&&session.exercises.some(exercise=>normalizeWorkoutExerciseName(exercise.name)===target)&&session.sets.some(set=>session.exercises[set.exerciseIndex]&&normalizeWorkoutExerciseName(session.exercises[set.exerciseIndex].name)===target&&set.kind!=='warmup')).slice().sort((a,b)=>Date.parse(b.startedAt)-Date.parse(a.startedAt));
   const latest=sessions[0];
-  return latest?.sets.find(set=>latest.exercises[set.exerciseIndex]&&normalize(latest.exercises[set.exerciseIndex].name)===target&&set.setIndex===setIndex&&set.kind!=='warmup');
+  return latest?.sets.find(set=>latest.exercises[set.exerciseIndex]&&normalizeWorkoutExerciseName(latest.exercises[set.exerciseIndex].name)===target&&set.setIndex===setIndex&&set.kind!=='warmup');
 }

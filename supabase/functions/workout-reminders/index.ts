@@ -36,7 +36,7 @@ Deno.serve(async request=>{
         let delivered=false;
         for(const subscription of subscriptions.data||[]){
           if(!allowedEndpoint(subscription.endpoint))continue;
-          try{await webpush.sendNotification(subscription.subscription,JSON.stringify({kind:'workout-rest',title:'Seu descanso terminou',body:'Quando estiver pronto, retome a próxima série no TUUDO.',url:'/treinos',tag:`tuudo-workout-${session.id}`}),{TTL:60,urgency:'high'});sent++;delivered=true;}catch(error){const status=typeof error==='object'&&error&&'statusCode' in error?Number(error.statusCode):0;if(status===404||status===410)await admin.from('web_push_subscriptions').delete().eq('id',subscription.id);}
+          try{await webpush.sendNotification(subscription.subscription,JSON.stringify({kind:'workout-rest',title:'Seu descanso terminou',body:'Quando estiver pronto, retome a próxima série no TUUDO.',url:'/treinos',tag:`tuudo-workout-${session.id}`}),{TTL:900,urgency:'high'});sent++;delivered=true;}catch(error){const status=typeof error==='object'&&error&&'statusCode' in error?Number(error.statusCode):0;if(status===404||status===410)await admin.from('web_push_subscriptions').delete().eq('id',subscription.id);}
         }
         if(!delivered)await admin.from('workout_reminder_deliveries').delete().eq('user_id',plan.user_id).eq('event_key',eventKey);
       }
