@@ -12,6 +12,7 @@ import { focusLabel } from '../features/workouts/workout-plan';
 import { nextRecoveryReadyWorkout } from '../features/workouts/workout-recovery';
 import { money, type FinanceData } from '../features/finance/finance-data';
 import { dailyExpenses, type DailyExpense } from '../features/finance/reports-data';
+import { buildDueAlerts } from '../features/finance/due-alerts';
 import { validateFinanceSnapshot } from '../features/data/backup';
 import { supabase } from '../lib/supabase';
 import { areValuesHidden } from '../preferences/ui-preferences';
@@ -88,6 +89,13 @@ export function TodayDashboard({ tasks, loading, error, taskList, calendar, demo
   const [selectedExpenseDate, setSelectedExpenseDate] = useState('');
   useEffect(() => setSelectedExpenseDate(''), [todayKey]);
   const selectedExpenseDay = lastSevenExpenses.find(day => day.date === selectedExpenseDate);
+  const upcomingBills = useMemo(() => {
+    if (!financeData) return [];
+    const everydayIds = new Set(financeData.accounts.filter(account => account.currency === 'BRL' && !/nomad|rico/i.test(account.name)).map(account => account.id));
+    return buildDueAlerts(financeData, todayKey, 'BRL', everydayIds, 7).slice(0, 3);
+  }, [financeData, todayKey]);
+  const financeReviewMonth = todayKey.slice(0, 7);
+  const financeReviewCount = financeData ? financeData.movements.filter(item => item.date.startsWith(financeReviewMonth) && /^(outros?|sem categoria|sem classifica[cç][aã]o)$/i.test(item.category.trim())).length + financeData.charges.filter(item => item.month === financeReviewMonth && /^(outros?|sem categoria|sem classifica[cç][aã]o)$/i.test(item.category.trim())).length : 0;
   const weeklySpendTotal = lastSevenExpenses.reduce((sum, day) => sum + day.cents, 0);
   const maxDailySpend = Math.max(0, ...lastSevenExpenses.map(day => day.cents));
   const abbreviateMoney = (cents: number) => areValuesHidden() ? '•••' : new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 1 }).format(Math.abs(cents) / 100);
@@ -129,6 +137,8 @@ export function TodayDashboard({ tasks, loading, error, taskList, calendar, demo
         <button className="today-add-task" onClick={onCapture} disabled={loading || Boolean(error)}><Plus size={16} /> Adicionar tarefa</button>
       </section>
       <CalendarPanel calendar={calendar} demo={demo} agendaEvents={agenda.events} agendaLoading={agenda.loading} onEnter={onEnter} />
+      <section className="panel today-upcoming-bills" aria-labelledby="today-upcoming-bills-title"><div className="panel-heading"><div><h2 id="today-upcoming-bills-title">Contas nos próximos 7 dias</h2><p>Vencimentos e faturas pendentes para você se organizar.</p></div><NavLink to="/financas">Abrir Finanças <ArrowUpRight size={16}/></NavLink></div>{financeBalanceLoading ? <p role="status">Consultando contas e faturas…</p> : upcomingBills.length ? <ul>{upcomingBills.map(item => <li key={item.id}><span><b>{item.title}</b><small>{item.detail} · {item.daysUntilDue < 0 ? `vencida há ${Math.abs(item.daysUntilDue)}d` : item.daysUntilDue === 0 ? 'vence hoje' : `vence em ${item.daysUntilDue}d`}</small></span><strong>{money(item.cents, item.currency)}</strong></li>)}</ul> : <p>{financeData ? 'Nenhuma conta ou fatura pendente nos próximos 7 dias.' : 'Cadastre suas contas em Finanças para ver os próximos vencimentos.'}</p>}</section>
+      {financeReviewCount > 0 && <NavLink className="today-review-link" to="/financas?view=review"><span><Wallet size={19}/><span><b>Conferir {financeReviewCount} lançamento(s)</b><small>Há itens em “Outros” ou sem categoria.</small></span></span><ArrowUpRight size={18}/></NavLink>}
       <section className="panel today-movement" aria-labelledby="today-movement-title">
         <div className="panel-heading"><h2 id="today-movement-title">Seu movimento</h2><Dumbbell size={21} /></div>
         <div className="today-movement-content">

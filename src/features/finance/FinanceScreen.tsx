@@ -16,6 +16,7 @@ import { ExchangeScreen } from './ExchangeScreen';
 import { AccountReconciliation } from './AccountReconciliation';
 import { QuickEntryDialog } from './QuickEntryDialog';
 import { DueAlerts } from './DueAlerts';
+import { CashFlowWindow } from './CashFlowWindow';
 import { buildDueAlerts, type DueAlert } from './due-alerts';
 import { defaultDueAlertPreferences, normalizeDueAlertPreferences, readDueAlertPreferences, saveDueAlertPreferences } from './due-alert-preferences';
 import { currentSaoPauloMonth } from './reports-data';
@@ -26,7 +27,7 @@ export function FinanceScreen() {
   const initialView = searchParams.get('view');
   const [quickOpen, setQuickOpen] = useState(initialView === 'quick');
   const [view, setView] = useState<'summary' | 'budget' | 'reports' | 'investments' | 'exchange' | 'cards' | 'entries' | 'review' | 'manage' | 'reconciliation'>(
-    initialView === 'manage' ? 'manage' : initialView === 'reconciliation' ? 'reconciliation' : initialView === 'review' ? 'review' : initialView === 'quick' || initialView === 'entries' ? 'entries' : 'summary',
+    initialView === 'manage' ? 'manage' : initialView === 'reconciliation' ? 'reconciliation' : initialView === 'review' ? 'review' : initialView === 'cards' ? 'cards' : initialView === 'quick' || initialView === 'entries' ? 'entries' : 'summary',
   );
   useEffect(() => {
     const openQuickEntry = () => { setView('entries'); setQuickOpen(true); };
@@ -73,12 +74,19 @@ export function FinanceScreen() {
     return () => window.clearTimeout(timer);
   }, [userId, duePreferencesHydratedFor, savedDuePreferences]);
   const [today] = useState(() => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()));
-  const [month, setMonth] = useState(() => currentSaoPauloMonth());
+  const [month, setMonth] = useState(() => /^\d{4}-(0[1-9]|1[0-2])$/.test(searchParams.get('month') || '') ? searchParams.get('month')! : currentSaoPauloMonth());
   const [currency, setCurrency] = useState('BRL');
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(() => searchParams.get('q') || '');
   const [status, setStatus] = useState('todos');
   const [account, setAccount] = useState('todas');
-  const [cardToOpen, setCardToOpen] = useState('');
+  const [cardToOpen, setCardToOpen] = useState(() => searchParams.get('card') || '');
+  useEffect(() => {
+    const next = searchParams.get('view');
+    if (next === 'summary' || next === 'budget' || next === 'reports' || next === 'investments' || next === 'exchange' || next === 'cards' || next === 'entries' || next === 'review' || next === 'manage' || next === 'reconciliation') setView(next);
+    setQuery(searchParams.get('q') || '');
+    setCardToOpen(searchParams.get('card') || '');
+    if (/^\d{4}-(0[1-9]|1[0-2])$/.test(searchParams.get('month') || '')) setMonth(searchParams.get('month')!);
+  }, [searchParams]);
   const [entryListFocus, setEntryListFocus] = useState<{ type: 'despesa' | 'receita'; status: 'pendente' | 'pago' } | null>(null);
   const [financeSync, setFinanceSync] = useState<'idle' | 'loading' | 'saving' | 'saved' | 'error'>('idle');
   const [saveAttempt, setSaveAttempt] = useState(0);
@@ -183,7 +191,7 @@ export function FinanceScreen() {
     {financeSync === 'saving' && <p className="finance-sync-message" role="status">Salvando alterações na sua conta…</p>}
     {financeSync === 'error' && loadedSnapshotFor === userId && <p className="finance-sync-message" role="alert">Não foi possível salvar as alterações. Confira sua conexão e tente novamente. <button type="button" className="capture" onClick={() => setSaveAttempt(value => value + 1)}>Tentar novamente</button></p>}
     {!configurationView && <><div className="finance-navigation"><nav className="finance-views" aria-label="Visões financeiras">{everydayViews.map(key => <button key={key} aria-pressed={view === key} onClick={() => selectView(key)}>{viewLabels[key]}</button>)}</nav><button type="button" className="primary finance-launch" onClick={()=>setQuickOpen(true)}><Plus size={18}/>Lançar</button></div><details ref={mobileMenu} className="finance-mobile-menu"><summary><span>Finanças</span><b>{viewLabels[view]}</b><span aria-hidden="true">⌄</span></summary><div className="finance-mobile-menu-list">{everydayViews.map(key => <button key={key} type="button" className={view === key ? 'active' : ''} onClick={() => selectView(key)}>{viewLabels[key]}</button>)}</div></details></>}
-    {view === 'reconciliation' ? <AccountReconciliation data={data} onChange={setData}/> : view === 'manage' ? <AccountManagement data={data} onChange={setData}/> : view === 'budget' ? <BudgetScreen data={data} month={month} currency={currency} userId={auth.session?.user.id}/> : view === 'reports' ? <ReportsScreen data={data} month={month} currency={currency} userId={auth.session?.user.id}/> : view === 'investments' ? <InvestmentsScreen data={data} onChange={setData}/> : view === 'exchange' ? <ExchangeScreen data={data}/> : view === 'entries' || view === 'review' ? <EntriesScreen data={data} month={month} currency={currency} accountFilter={account} focus={entryListFocus} reviewMode={view === 'review'} onBackToSummary={()=>{setEntryListFocus(null);setView('summary');}} onMonthChange={changeMonth} onChange={setData} onOpenCards={()=>{setCardToOpen('');setView('cards');}}/> : view === 'cards' ? <CardsScreen key={data.cards.map(c => c.id).join(',')+cardToOpen} initialCardId={cardToOpen} data={data} month={month} onMonthChange={changeMonth} onChange={setData}/> : <>
+    {view === 'reconciliation' ? <AccountReconciliation data={data} onChange={setData}/> : view === 'manage' ? <AccountManagement data={data} onChange={setData}/> : view === 'budget' ? <BudgetScreen data={data} month={month} currency={currency} userId={auth.session?.user.id}/> : view === 'reports' ? <ReportsScreen data={data} month={month} currency={currency} userId={auth.session?.user.id}/> : view === 'investments' ? <InvestmentsScreen data={data} onChange={setData}/> : view === 'exchange' ? <ExchangeScreen data={data}/> : view === 'entries' || view === 'review' ? <EntriesScreen data={data} month={month} currency={currency} accountFilter={account} focus={entryListFocus} initialQuery={query} reviewMode={view === 'review'} onBackToSummary={()=>{setEntryListFocus(null);setView('summary');}} onMonthChange={changeMonth} onChange={setData} onOpenCards={()=>{setCardToOpen('');setView('cards');}}/> : view === 'cards' ? <CardsScreen key={data.cards.map(c => c.id).join(',')+cardToOpen} initialCardId={cardToOpen} data={data} month={month} onMonthChange={changeMonth} onChange={setData}/> : <>
     <div className="finance-period"><div><span className="eyebrow">SEU MÊS EM PERSPECTIVA</span><div className="finance-month"><button aria-label="Mês anterior" onClick={() => shift(-1)}><ChevronLeft size={20}/></button><h2 aria-live="polite">{monthName}</h2><button aria-label="Próximo mês" onClick={() => shift(1)}><ChevronRight size={20}/></button></div></div><div className="finance-global-filters"><label>Conta<select aria-label="Conta" value={account} onChange={e => setAccount(e.target.value)}><option value="todas">Todas as contas</option>{accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label><label>Moeda<select aria-label="Moeda" value={currency} onChange={e => {setCurrency(e.target.value);setAccount('todas');}}>{[...new Set(data.accounts.map(a => a.currency))].map(c => <option key={c}>{c}</option>)}</select></label></div></div>
     <section className="finance-projection" aria-label="Projeção do saldo">
       <div><h2>Saldo projetado no fim do mês</h2><p className="projection-context">{account === 'todas' ? 'Todas as contas' : accounts.find(a => a.id === account)?.name} · {currency}</p>{projection ? <strong>{money(projection.projected, currency)}</strong> : <h3>Projeção indisponível para este período</h3>}<p>{projection ? `Base: saldos de ${data.balanceDate?.split('-').reverse().join('/')}. Inclui pendências atrasadas e as previstas até o fim do mês selecionado.` : 'A projeção depende da data-base registrada para os saldos.'}</p></div>
@@ -191,6 +199,7 @@ export function FinanceScreen() {
       {projection && <p role="status">{projection.unassignedInvoices > 0 ? `${projection.unassignedInvoices} fatura(s) em aberto sem conta definida: projeção incompleta. Defina a conta em Faturas.` : "Faturas com conta definida consideradas, sem repetir pagamentos vinculados."}</p>}<details className="finance-help"><summary>O que esta projeção considera</summary><p>Inclui pendências atrasadas e previstas até o fim do mês e faturas com conta definida, descontados os pagamentos vinculados. Créditos excedentes não aumentam o saldo da conta. Câmbio e investimentos exigem revisão separada.</p></details>
     </section>
     <section className="finance-review-cta"><div><span className="eyebrow">ANTES DE FECHAR O MÊS</span><h2>Confira seus lançamentos</h2><p>{needsCategoryCount} item(ns) em “Outros” ou sem categoria · {pendingCount} pendência(s) nas contas.</p></div><button type="button" className="capture" onClick={()=>selectView('review')}>Abrir revisão do mês</button></section>
+    <CashFlowWindow data={data} today={today} currency={currency} accountIds={accountIds}/>
     <div className="finance-summary">
       <section className="finance-result"><span className="eyebrow">RESULTADO REALIZADO DO MÊS</span><strong>{money(totals.income - totals.expense, currency)}</strong><p>Recebido menos pago nas contas selecionadas.</p><div><button type="button" className="finance-result-link" onClick={()=>openEntryList('receita','pago')}><ArrowDownLeft size={18}/> Recebido<b>{money(totals.income, currency)}</b><i className="finance-flow-bar income" style={{width:`${totals.income/Math.max(1,totals.income,totals.expense)*100}%`}} aria-hidden="true"/></button><button type="button" className="finance-result-link" onClick={()=>openEntryList('despesa','pago')}><ArrowUpRight size={18}/> Pago<b>{money(totals.expense, currency)}</b><i className="finance-flow-bar expense" style={{width:`${totals.expense/Math.max(1,totals.income,totals.expense)*100}%`}} aria-hidden="true"/></button></div></section>
       <section className="panel finance-pending"><span className="eyebrow">AINDA NESTE MÊS</span><h3>O que está previsto</h3><dl><div><dt><button type="button" onClick={()=>openEntryList('despesa','pendente')}>A pagar</button></dt><dd><button type="button" onClick={()=>openEntryList('despesa','pendente')}>{money(totals.payable, currency)}</button></dd></div><div><dt><button type="button" onClick={()=>openEntryList('receita','pendente')}>A receber</button></dt><dd><button type="button" onClick={()=>openEntryList('receita','pendente')}>{money(totals.receivable, currency)}</button></dd></div></dl><p>Valores pendentes, separados do realizado.</p></section>

@@ -12,6 +12,7 @@ import {
   MoreHorizontal,
   Moon,
   Plus,
+  Search,
   Ship,
   Sparkles,
   Sun,
@@ -24,6 +25,8 @@ const WorkoutScreen = lazy(() => import("./features/workouts/WorkoutEntry").then
 import { CaptureDialog } from "./components/CaptureDialog";
 import { PwaStatus } from "./components/PwaStatus";
 import { SystemDiagnostics } from "./components/SystemDiagnostics";
+import { GlobalSearch } from "./components/GlobalSearch";
+import { NotificationsCenter } from "./components/NotificationsCenter";
 import { useGoogleCalendar } from "./features/calendar/useGoogleCalendar";
 import { BrandMark } from "./components/DayOverview";
 import { TodayDashboard } from "./components/TodayDashboard";
@@ -60,16 +63,24 @@ function AppContent() {
   }, [location.pathname]);
   const financePage = currentPath === "/financas";
   const financeView = new URLSearchParams(location.search).get("view");
-  const moreActive = ["/mais", "/metas", "/dados", "/embarques"].includes(currentPath) || (financePage && ["manage", "reconciliation"].includes(financeView || ""));
+  const moreActive = ["/mais", "/metas", "/dados", "/embarques", "/notificacoes"].includes(currentPath) || (financePage && ["manage", "reconciliation"].includes(financeView || ""));
   const dateLabel = financePage ? "Consulta financeira" : new Intl.DateTimeFormat("pt-BR", { dateStyle: "full", timeZone: "America/Sao_Paulo" }).format(new Date(calendar.now));
   const { tasks, loading, busy, error, status, add, toggle, retry } = useTasks(
     auth.session?.user.id,
   );
   const [capture, setCapture] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [accountError, setAccountError] = useState("");
   const [pullDistance, setPullDistance] = useState(0);
   const pullRef = useRef(0);
+  useEffect(() => {
+    const onShortcut = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); setSearchOpen(true); }
+    };
+    window.addEventListener('keydown', onShortcut);
+    return () => window.removeEventListener('keydown', onShortcut);
+  }, []);
   useEffect(() => {
     let startY = 0;
     let pulling = false;
@@ -191,6 +202,7 @@ function AppContent() {
             <span className="header-symbol">✳</span> Sua vida, por inteiro.
           </span>
           <div className="header-actions">
+            <button type="button" className="capture global-search-trigger" onClick={() => setSearchOpen(true)}><Search size={17}/><span>Buscar</span><kbd>Ctrl K</kbd></button>
             <button type="button" className="icon-button theme-toggle" aria-label="Alternar tema" aria-pressed={preferences.theme === 'dark'} title={preferences.theme === 'dark' ? 'Usar modo claro' : 'Ativar modo escuro'} onClick={() => updateUiPreferences({ theme: preferences.theme === 'dark' ? 'light' : 'dark' })}>{preferences.theme === 'dark' ? <Sun size={19}/> : <Moon size={19}/>}</button>
             <button
               type="button"
@@ -245,6 +257,7 @@ function AppContent() {
                   <Route path="/dados" element="Dados e backup" />
                   <Route path="/embarques" element="Embarques" />
                   <Route path="/telegram" element="Telegram" />
+                  <Route path="/notificacoes" element="Notificações" />
                   <Route path="*" element="Página não encontrada" />
                 </Routes>
               </h1>
@@ -268,6 +281,7 @@ function AppContent() {
               <NavLink to="/agenda"><CalendarDays size={26}/><div><h2>Agenda e calendários</h2><p>Planeje compromissos, tarefas e atividades da semana.</p></div><ArrowUpRight/></NavLink>
               <NavLink to="/embarques"><Ship size={26}/><div><h2>Embarques e cursos</h2><p>Controle ciclos offshore, plataformas, cursos e vencimentos.</p></div><ArrowUpRight/></NavLink>
               <NavLink to="/telegram"><Sparkles size={26}/><div><h2>TUUDO no Telegram</h2><p>Consulte informações e registre compromissos pelo chat.</p></div><ArrowUpRight/></NavLink>
+              <NavLink to="/notificacoes"><CalendarDays size={26}/><div><h2>Notificações</h2><p>Revise lembretes e permissões deste aparelho.</p></div><ArrowUpRight/></NavLink>
               <NavLink to="/financas?view=manage"><Wallet size={26}/><div><h2>Cadastros financeiros</h2><p>Gerencie as contas e os cartões do TUUDO.</p></div><ArrowUpRight/></NavLink>
               <NavLink to="/financas?view=reconciliation"><ClipboardCheck size={26}/><div><h2>Conciliação financeira</h2><p>Confira os saldos das contas com seus extratos.</p></div><ArrowUpRight/></NavLink>
               <NavLink to="/financas?view=review"><ClipboardCheck size={26}/><div><h2>Revisão do mês</h2><p>Confira categorias, pendências e lançamentos recentes.</p></div><ArrowUpRight/></NavLink>
@@ -275,6 +289,7 @@ function AppContent() {
             </section><section className="more-preferences" aria-labelledby="preferences-title"><div><span className="eyebrow">DO SEU JEITO</span><h2 id="preferences-title">Preferências</h2><p>Ajuste aparência, leitura e privacidade dos seus valores.</p></div><div className="preference-actions"><button type="button" className="preference-action" aria-pressed={preferences.theme === "dark"} onClick={() => updateUiPreferences({ theme: preferences.theme === "dark" ? "light" : "dark" })}>{preferences.theme === "dark" ? <Sun size={21}/> : <Moon size={21}/>}<span><b>{preferences.theme === "dark" ? "Usar modo claro" : "Ativar modo escuro"}</b><small>Aparência atual: {preferences.theme === "dark" ? "escura" : "clara"}</small></span></button><button type="button" className="preference-action" aria-pressed={preferences.hideValues} onClick={() => updateUiPreferences({ hideValues: !preferences.hideValues })}>{preferences.hideValues ? <Eye size={21}/> : <EyeOff size={21}/>}<span><b>{preferences.hideValues ? "Mostrar valores" : "Ocultar valores"}</b><small>Privacidade para saldos e lançamentos</small></span></button><button type="button" className="preference-action" aria-pressed={preferences.largeText} onClick={() => updateUiPreferences({ largeText: !preferences.largeText })}><span aria-hidden="true" className="preference-letter">A+</span><span><b>{preferences.largeText ? "Usar texto padrão" : "Aumentar texto"}</b><small>Amplia textos definidos por escala</small></span></button><button type="button" className="preference-action" aria-pressed={preferences.highContrast} onClick={() => updateUiPreferences({ highContrast: !preferences.highContrast })}><span aria-hidden="true" className="preference-letter">◐</span><span><b>{preferences.highContrast ? "Contraste padrão" : "Aumentar contraste"}</b><small>Reforça textos, bordas e foco</small></span></button></div></section><SystemDiagnostics/></div>}/>
             <Route path="/dados" element={<Suspense fallback={<p role="status" className="task-feedback">Abrindo dados…</p>}><AppDataScreen/></Suspense>}/>
             <Route path="/telegram" element={<Suspense fallback={<p role="status" className="task-feedback">Abrindo Telegram…</p>}><TelegramSettings/></Suspense>}/>
+            <Route path="/notificacoes" element={<NotificationsCenter/>}/>
             <Route
               path="/agenda"
               element={<Suspense fallback={<p role="status" className="task-feedback">Abrindo Agenda…</p>}>
@@ -333,6 +348,7 @@ function AppContent() {
           }}
         />
       )}
+      {searchOpen && <GlobalSearch open onClose={() => setSearchOpen(false)} tasks={tasks} googleEvents={calendar.events}/>}
       {!capture && currentPath!=="/treinos" && currentPath!=="/financas" && currentPath!=="/agenda" && <button className="quick-entry-fab" type="button" aria-label="Fazer lançamento rápido" onClick={() => { navigate("/financas?view=quick"); window.dispatchEvent(new Event("tuudo:open-quick-entry")); }}><Plus size={21}/><span>Lançar</span></button>}
       <PwaStatus />
     </>

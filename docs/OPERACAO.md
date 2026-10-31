@@ -49,3 +49,15 @@ As preferências visuais de contraste e texto são locais ao navegador e podem s
 ## Integração Google Agenda
 
 As instruções de credenciais, escopos e limites ficam em [docs/AGENDA.md](AGENDA.md). Revise os escopos OAuth antes de alterá-los. Tokens de renovação são mantidos criptografados no Supabase e devem ser removidos quando o titular desconectar a conta.
+
+## Atalhos, fluxo de caixa e privacidade
+
+O comando **Buscar** no topo (Ctrl/Cmd+K) pesquisa tarefas, eventos próprios, eventos Google carregados para a data atual, fichas/exercícios e registros financeiros. Resultados financeiros abrem o mês e o filtro correspondentes. A busca só consulta os dados da sessão atual.
+
+Em **Hoje**, tarefas, agenda, recomendação de treino, próximos vencimentos e itens financeiros sem categoria ficam acessíveis no mesmo resumo. Em **Finanças**, o calendário de 30 dias agrupa recebimentos, contas e faturas pelas datas cadastradas; ele mostra fluxo previsto e não deve ser lido como projeção do saldo. A Revisão do mês também sinaliza pares com mesma descrição, conta, data e valor como possíveis duplicatas; a pessoa confere antes de editar ou excluir.
+
+Em **Treinos → Evolução**, a comparação de cargas usa a sessão concluída mais recente e a sessão anterior daquele exercício. É um histórico do próprio registro, não recomendação automática para aumentar peso.
+
+**Mais → Notificações** resume permissões do aparelho, lembretes de agenda e preferências de treino/Telegram, com links para ajustar cada módulo. O histórico de entrega de push não é armazenado/exibido nessa central. No Telegram, o histórico dos panoramas permanece em sua configuração.
+
+Em **Dados e backup**, o titular pode consultar Saúde do app, rever integrações, exportar/restaurar sua cópia e excluir a própria conta. A exclusão exige digitar `EXCLUIR`, revoga a autorização da Agenda Google quando conectada e remove a conta autenticada; as tabelas TUUDO que referenciam `auth.users` com `ON DELETE CASCADE` removem seus registros e os caches locais conhecidos são limpos. A Edge Function `delete-account` deve estar publicada junto com a versão web. Não há garantia de apagar exportações já baixadas pelo titular nem dados que permaneçam em serviços externos ao TUUDO.

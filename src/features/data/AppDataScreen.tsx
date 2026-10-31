@@ -7,6 +7,7 @@ import { parseAppBackup, type AppBackup, type BackupAgendaEvent, type BackupOffs
 import type { FinanceData } from '../finance/finance-data';
 import type { Database } from '../../lib/database.types';
 import { defaultDueAlertPreferences } from '../finance/due-alert-preferences';
+import { SystemDiagnostics } from '../../components/SystemDiagnostics';
 import './data.css';
 
 const MAX_FILE_SIZE = 20 * 1024 * 1024;
@@ -19,6 +20,8 @@ export function AppDataScreen() {
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [reloadReady, setReloadReady] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteConfirmation, setDeleteConfirmation] = useState('');
 
   async function download() {
     if (!supabase || !auth.session) return;
@@ -95,6 +98,32 @@ export function AppDataScreen() {
     } finally { setWorking(false); }
   }
 
+  async function deleteAccount() {
+    if (!supabase || !auth.session || deleteConfirmation !== 'EXCLUIR') return;
+    setWorking(true); setError(''); setMessage('');
+    try {
+      const { data: google, error: googleStatusError } = await supabase.functions.invoke('google-calendar', { body: { action: 'status' } });
+      if (googleStatusError) throw new Error('Não foi possível verificar a conexão Google antes da exclusão. Tente novamente.');
+      if (google?.connected) {
+        const { error: googleDisconnectError } = await supabase.functions.invoke('google-calendar', { body: { action: 'disconnect' } });
+        if (googleDisconnectError) throw new Error('Não consegui revogar a conexão Google. Desconecte-a em Agenda e tente excluir a conta novamente.');
+      }
+      const { error: deleteError } = await supabase.functions.invoke('delete-account', { body: { confirmation: 'EXCLUIR' } });
+      if (deleteError) throw new Error('Não foi possível excluir a conta. Sua sessão ainda está ativa e seus dados não foram alterados.');
+      try {
+        localStorage.removeItem(`tuudo.training.offline.v1.${auth.session.user.id}`);
+        localStorage.removeItem(`tuudo.due-alert-preferences.v1:${auth.session.user.id}`);
+        localStorage.removeItem(`tuudo.google.calendar.token.${auth.session.user.id}`);
+        localStorage.removeItem('tuudo.profile-name.v1');
+      } catch { /* Cloud deletion already completed; local cache cleanup is best effort. */ }
+      await supabase.auth.signOut({ scope: 'local' });
+      setMessage('A conta e os dados vinculados foram excluídos.');
+      setDeleteOpen(false);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Não foi possível excluir a conta. Tente novamente.');
+    } finally { setWorking(false); }
+  }
+
   async function readFile(file?: File) {
     if (!file) return;
     setError(''); setMessage(''); setBackup(null);
@@ -131,6 +160,9 @@ export function AppDataScreen() {
       {backup && <section className="app-data-preview" aria-live="polite"><h3>Arquivo conferido</h3><p>Exportado em {new Date(backup.exported_at).toLocaleString('pt-BR')} · {backup.tables.tasks.length} tarefas · {backup.tables.agenda_events.length} compromissos da Agenda · {backup.tables.offshore_snapshot?.state.cycles.length || 0} ciclos de embarque e {backup.tables.offshore_snapshot?.state.courses.length || 0} cursos · {backup.tables.category_budgets.length} limites de orçamento · {backup.tables.training_plans.length ? 'perfil e planejamento de treinos incluídos' : 'sem planejamento de treinos'} · lembretes configurados para {backup.tables.finance_notification_preferences.days_ahead} dias · {backup.tables.finance_snapshot ? 'dados financeiros incluídos' : 'sem dados financeiros'}.</p><button className="primary" disabled={working} onClick={() => void restore()}><RefreshCw size={17}/>{working ? 'Restaurando…' : 'Restaurar todos os dados'}</button></section>}
       {error && <p className="form-error" role="alert">{error}</p>}{message && <p className="app-data-message" role="status">{message} {reloadReady && <button className="finance-link" onClick={() => window.location.reload()}>Atualizar agora</button>}</p>}
     <details className="app-data-scope"><summary>O que entra no arquivo</summary><p>O arquivo reúne os dados salvos na sua conta: tarefas, compromissos criados na Agenda do TUUDO, embarques, cursos, horas extras, orçamentos por categoria, perfil e planejamento de treinos, dados financeiros e preferências dos lembretes. Não inclui senha, sessão, credenciais de conexão, assinatura de notificações deste dispositivo ou eventos consultados diretamente no Google Agenda; essas conexões devem ser autorizadas neste dispositivo.</p></details>
+    <section className="app-data-access"><div><span className="eyebrow">PRIVACIDADE E CONEXÕES</span><h3>Controle o que está conectado</h3><p>O backup não contém senhas nem tokens. As integrações podem ser revisadas e desconectadas nas próprias áreas.</p></div><div><Link to="/telegram">Revisar ou desconectar Telegram</Link><Link to="/agenda">Revisar Google Agenda</Link><Link to="/notificacoes">Permissões e notificações</Link></div></section>
+    <section className="app-data-delete"><div><span className="eyebrow">AÇÃO PERMANENTE</span><h3>Excluir minha conta e meus dados</h3><p>Remove a conta de acesso e os dados associados ao TUUDO. Baixe uma cópia antes. Esta ação não pode ser desfeita.</p></div>{!deleteOpen ? <button type="button" className="app-data-delete-button" onClick={() => { setDeleteOpen(true); setDeleteConfirmation(''); }}>Excluir minha conta</button> : <div className="app-data-delete-confirm"><label>Digite <b>EXCLUIR</b> para confirmar<input value={deleteConfirmation} onChange={event => setDeleteConfirmation(event.target.value)} autoComplete="off"/></label><div><button type="button" className="capture" disabled={working} onClick={() => setDeleteOpen(false)}>Cancelar</button><button type="button" className="app-data-delete-button" disabled={working || deleteConfirmation !== 'EXCLUIR'} onClick={() => void deleteAccount()}>{working ? 'Excluindo…' : 'Confirmar exclusão'}</button></div></div>}</section>
+    <SystemDiagnostics/>
     </>}
     <Link className="app-data-back" to="/mais">Voltar para Mais</Link>
   </section>;
