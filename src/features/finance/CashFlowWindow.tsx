@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { ArrowDownLeft, ArrowUpRight, CreditCard } from 'lucide-react';
 import { money, type FinanceData } from './finance-data';
 import { buildDueAlerts } from './due-alerts';
@@ -8,10 +8,10 @@ type FlowItem = { id: string; title: string; detail: string; cents: number; kind
 const dateFromKey = (key: string) => new Date(`${key}T12:00:00Z`);
 
 export function CashFlowWindow({ data, today, currency, accountIds }: { data: FinanceData; today: string; currency: string; accountIds: Set<string> }) {
-  const days = useMemo(() => Array.from({ length: 30 }, (_, index) => {
+  const days = Array.from({ length: 30 }, (_, index) => {
     const date = dateFromKey(today); date.setUTCDate(date.getUTCDate() + index);
     return { date: date.toISOString().slice(0, 10), items: [] as FlowItem[] };
-  }), [today]);
+  });
   const byDate = new Map(days.map(day => [day.date, day]));
   for (const movement of data.movements) {
     if (movement.type !== 'receita' || movement.status !== 'pendente' || movement.cents <= 0 || !accountIds.has(movement.accountId)) continue;
