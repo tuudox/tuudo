@@ -115,14 +115,32 @@ Deno.serve(async request => {
   const date = requestedDate || localDate();
   const connections = await admin.from('telegram_connections').select('user_id,chat_id');
   if (connections.error) return new Response('Telegram connection read failed', { status: 500 });
+  const preferencesResult = await admin.from('telegram_morning_preferences').select('user_id,enabled,weekdays,delivery_hour,delivery_minute');
+  if (preferencesResult.error) return new Response('Telegram reminder preferences read failed', { status: 500 });
+  const preferences = new Map((preferencesResult.data || []).map(row => [row.user_id, row]));
+  const scheduleParts = new Intl.DateTimeFormat('en-US', { timeZone: zone, weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date());
+  const part = (type: string) => scheduleParts.find(item => item.type === type)?.value || '';
+  const weekday = ({ Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 } as Record<string, number>)[part('weekday')];
+  const currentHour = Number(part('hour'));
+  const currentMinute = Number(part('minute'));
+  const dueConnections = (connections.data || []).filter(connection => {
+    const preference = preferences.get(connection.user_id);
+    if (preference?.enabled === false) return false;
+    const days = preference?.weekdays || [0, 1, 2, 3, 4, 5, 6];
+    const hour = preference?.delivery_hour ?? 7;
+    const minute = preference?.delivery_minute ?? 0;
+    return requestedDate || (days.includes(weekday) && currentHour === hour && currentMinute >= minute && currentMinute < minute + 15);
+  });
+  if (!dueConnections.length) return Response.json({ sent: 0, date, reason: 'outside_user_schedule' });
+  const dueUserIds = dueConnections.map(connection => connection.user_id);
   const [eventsResult, googleResult, financeResult, financePreferencesResult] = await Promise.all([
-    admin.from('agenda_events').select('user_id,title,starts_at,notes').gte('starts_at', dayBounds(date).min).lt('starts_at', dayBounds(date).max).order('starts_at').limit(1000),
-    admin.from('google_calendar_connections').select('user_id,encrypted_refresh_token,encrypted_access_token,access_expires_at'),
-    admin.from('finance_snapshots').select('user_id,state'),
-    admin.from('finance_notification_preferences').select('user_id,days_ahead,excluded_account_ids,excluded_card_ids'),
+    admin.from('agenda_events').select('user_id,title,starts_at,notes').in('user_id', dueUserIds).gte('starts_at', dayBounds(date).min).lt('starts_at', dayBounds(date).max).order('starts_at').limit(1000),
+    admin.from('google_calendar_connections').select('user_id,encrypted_refresh_token,encrypted_access_token,access_expires_at').in('user_id', dueUserIds),
+    admin.from('finance_snapshots').select('user_id,state').in('user_id', dueUserIds),
+    admin.from('finance_notification_preferences').select('user_id,days_ahead,excluded_account_ids,excluded_card_ids').in('user_id', dueUserIds),
   ]);
   if (eventsResult.error || googleResult.error || financeResult.error || financePreferencesResult.error) return new Response('Agenda or finance data read failed', { status: 500 });
-  const taskResults = await Promise.all((connections.data || []).map(async connection => ({
+  const taskResults = await Promise.all(dueConnections.map(async connection => ({
     userId: connection.user_id,
     result: await admin!.from('tasks').select('title').eq('user_id', connection.user_id).eq('done', false).order('created_at').limit(1000),
   })));
@@ -134,7 +152,7 @@ Deno.serve(async request => {
   const financeByUser = new Map((financeResult.data || []).map(row => [row.user_id, row.state]));
   const financePreferencesByUser = new Map((financePreferencesResult.data || []).map(row => [row.user_id, row as { days_ahead: number; excluded_account_ids: string[]; excluded_card_ids: string[] }]));
   let sent = 0;
-  for (const connection of connections.data || []) {
+  for (const connection of dueConnections) {
     const tasks = tasksByUser.get(connection.user_id) || [];
     const personalEvents = eventsByUser.get(connection.user_id) || [];
     const financeAlerts = buildFinanceDueAlerts(financeByUser.get(connection.user_id), financePreferencesByUser.get(connection.user_id) || { days_ahead: 14, excluded_account_ids: [], excluded_card_ids: [] }, date);

@@ -29,6 +29,16 @@ A coleta usa a busca pública JSON do GDELT, sem chave ou API paga, e aceita ape
 
 O panorama é independente da tarefa semanal do ChatGPT. Não existe endpoint no projeto autorizado a receber o resultado dessa tarefa e nenhuma integração com ela foi criada.
 
+## Resumo diário configurável
+
+Em **Mais → TUUDO no Telegram**, com o chat vinculado, o usuário pode ligar ou desligar o resumo diário, escolher os dias da semana e o horário entre 06:00 e 22:45 em intervalos de 15 minutos. O fuso é sempre `America/Sao_Paulo`. Contas existentes mantêm o padrão anterior: todos os dias às 7h. Novas conexões sem preferência gravada também usam esse padrão até o usuário alterar a configuração.
+
+O cron do Supabase chama a Edge Function a cada 15 minutos; a função filtra os destinatários pelo horário e dia configurados antes de carregar agenda, tarefas, Google Agenda ou dados financeiros. O registro por usuário e data continua evitando duplicidade. A tabela `telegram_morning_preferences` tem RLS por usuário; segredos e conteúdo do resumo não são expostos pelo diagnóstico do app.
+
+## Diagnóstico e acessibilidade
+
+Em **Mais → Saúde do app**, o diagnóstico mostra a conexão do aparelho, o estado do PWA, permissões de notificação, alterações de treino pendentes e o estado das conexões Telegram/Google. A checagem pode ser repetida manualmente e não altera os dados. Em Preferências, o usuário pode aumentar o texto baseado em escala e reforçar contraste, foco e bordas.
+
 ### Credenciais, implantação e uso
 
 - Não há variáveis novas nem chave de notícias para configurar. A função reaproveita `TELEGRAM_BOT_TOKEN`, `SUPABASE_SERVICE_ROLE_KEY` e o segredo `tuudo_push_cron_secret` no Supabase/Vault; o código não lê nem expõe esses valores no navegador.

@@ -14,6 +14,7 @@ export function useTrainingPlan(userId:string|undefined){
   const readingRef=useRef(false);
   const syncingRef=useRef(false);
   const [plan,setPlan]=useState<TrainingPlan|null>(initialCache?.state||null);
+  const [pendingSync,setPendingSync]=useState(Boolean(initialCache?.dirty));
   const [loading,setLoading]=useState(Boolean(userId));
   const [error,setError]=useState(''),[status,setStatus]=useState('');
   const [conflict,setConflict]=useState<{remote:TrainingPlan|null;stamp:string|null}|null>(null);
@@ -34,9 +35,9 @@ export function useTrainingPlan(userId:string|undefined){
           :supabase.from('training_plans').insert(row).select('updated_at').abortSignal(controller.signal);
         let result;
         try{result=await request;}finally{window.clearTimeout(timeout);}
-        if(result.error){setStatus('Treino salvo neste aparelho. A sincronização será retomada quando a conexão estabilizar.');return;}
+        if(result.error){setPendingSync(true);setStatus('Treino salvo neste aparelho. A sincronização será retomada quando a conexão estabilizar.');return;}
         if(!result.data?.length){
-          setStatus('Treino salvo neste aparelho. A conta mudou; sincronize novamente para comparar as versões.');
+          setPendingSync(true);setStatus('Treino salvo neste aparelho. A conta mudou; sincronize novamente para comparar as versões.');
           return;
         }
         const savedBase=result.data[0].updated_at;
@@ -45,10 +46,11 @@ export function useTrainingPlan(userId:string|undefined){
         if(!latest) return;
         const same=JSON.stringify(latest.state)===JSON.stringify(next);
         try{localStorage.setItem(key(userId),JSON.stringify({state:latest.state,base:savedBase,dirty:!same}));}catch{}
-        if(same){setStatus('Treino sincronizado na conta TUUDO.');return;}
+        if(same){setPendingSync(false);setStatus('Treino sincronizado na conta TUUDO.');return;}
+        setPendingSync(true);
       }
     }catch{
-      setStatus('Treino salvo neste aparelho. A sincronização será retomada quando a conexão estabilizar.');
+      setPendingSync(true);setStatus('Treino salvo neste aparelho. A sincronização será retomada quando a conexão estabilizar.');
     }finally{syncingRef.current=false;}
   }
   async function load(){
@@ -65,14 +67,15 @@ export function useTrainingPlan(userId:string|undefined){
       if(cached?.dirty){
         setPlan(cached.state);
         if(cached.base!==(data?.updated_at||null)){
-          if(remote&&JSON.stringify(remote)===JSON.stringify(cached.state)){
+        if(remote&&JSON.stringify(remote)===JSON.stringify(cached.state)){
+            setPendingSync(false);
             baseRef.current=data?.updated_at||null;
             localStorage.setItem(key(userId),JSON.stringify({state:cached.state,base:baseRef.current,dirty:false}));
             setStatus('Treino sincronizado na conta TUUDO.');
-          }else{setConflict({remote,stamp:data?.updated_at||null});setStatus('Existem alterações na conta e neste aparelho. Escolha qual versão manter.');}
+          }else{setPendingSync(true);setConflict({remote,stamp:data?.updated_at||null});setStatus('Existem alterações na conta e neste aparelho. Escolha qual versão manter.');}
         }
-        else {baseRef.current=data?.updated_at||null;setStatus('Treino salvo neste aparelho; sincronizando…');window.setTimeout(()=>void syncPending(),0);}
-      }else{baseRef.current=data?.updated_at||null;setPlan(remote);if(remote){try{localStorage.setItem(key(userId),JSON.stringify({state:remote,base:data!.updated_at,dirty:false}));}catch{setStatus('Conta carregada. Falta espaço para guardar uma cópia offline neste aparelho.');}}}
+        else {setPendingSync(true);baseRef.current=data?.updated_at||null;setStatus('Treino salvo neste aparelho; sincronizando…');window.setTimeout(()=>void syncPending(),0);}
+      }else{setPendingSync(false);baseRef.current=data?.updated_at||null;setPlan(remote);if(remote){try{localStorage.setItem(key(userId),JSON.stringify({state:remote,base:data!.updated_at,dirty:false}));}catch{setStatus('Conta carregada. Falta espaço para guardar uma cópia offline neste aparelho.');}}}
     }catch(reason){setError(reason instanceof Error?reason.message:'Planejamento inválido.');}
     setLoading(false);
     }finally{readingRef.current=false;}
@@ -103,21 +106,22 @@ export function useTrainingPlan(userId:string|undefined){
     const result=await request;
     if(result.error)throw new Error('Não foi possível sincronizar. Os registros locais pendentes foram preservados.');
     if(!result.data?.length)throw new Error('A conta mudou durante a sincronização. Reconecte para comparar as versões.');
-    baseRef.current=result.data[0].updated_at;setPlan(next);setConflict(null);setError('');setStatus('Planejamento sincronizado na conta TUUDO.');
+    baseRef.current=result.data[0].updated_at;setPlan(next);setConflict(null);setPendingSync(false);setError('');setStatus('Planejamento sincronizado na conta TUUDO.');
     try{localStorage.setItem(key(userId),JSON.stringify({state:next,base:baseRef.current,dirty:false}));}catch{setStatus('Salvo na conta. Falta espaço para guardar uma cópia offline.');}
   }
   async function persist(value:TrainingPlan){
     if(readingRef.current)throw new Error('Aguarde a sincronização terminar e tente salvar novamente. Seus campos em preenchimento continuam neste aparelho.');
     const next=validateTrainingPlan(value);
-    if(!userId){localStorage.setItem(demoKey,JSON.stringify(next));setPlan(next);setStatus('Salvo neste dispositivo.');return;}
+    if(!userId){localStorage.setItem(demoKey,JSON.stringify(next));setPlan(next);setPendingSync(false);setStatus('Salvo neste dispositivo.');return;}
     const cached=read(userId);
     localStorage.setItem(key(userId),JSON.stringify({state:next,base:cached?.base||baseRef.current,dirty:true}));
     setPlan(next);
+    setPendingSync(true);
     setStatus(navigator.onLine?'Treino salvo neste aparelho; sincronizando…':'Sem conexão. Treino salvo neste aparelho e será sincronizado ao reconectar.');
     if(navigator.onLine&&!conflict)void syncPending();
   }
   async function resolve(useLocal:boolean){
-    try{if(!conflict||!userId)return;if(useLocal&&plan)await write(plan,conflict.stamp,Boolean(conflict.stamp));else{if(conflict.remote)localStorage.setItem(key(userId),JSON.stringify({state:conflict.remote,base:conflict.stamp,dirty:false}));else localStorage.removeItem(key(userId));setPlan(conflict.remote);setConflict(null);setStatus('Versão da conta carregada.');}}catch(reason){setError(reason instanceof Error?reason.message:'Não foi possível resolver a sincronização.');}
+    try{if(!conflict||!userId)return;if(useLocal&&plan)await write(plan,conflict.stamp,Boolean(conflict.stamp));else{if(conflict.remote)localStorage.setItem(key(userId),JSON.stringify({state:conflict.remote,base:conflict.stamp,dirty:false}));else localStorage.removeItem(key(userId));setPlan(conflict.remote);setPendingSync(false);setConflict(null);setStatus('Versão da conta carregada.');}}catch(reason){setError(reason instanceof Error?reason.message:'Não foi possível resolver a sincronização.');}
   }
-  return {plan,loading,error,status,setError,setStatus,persist,conflict,resolve,retrySync:load};
+  return {plan,loading,error,status,pendingSync,setError,setStatus,persist,conflict,resolve,retrySync:load};
 }

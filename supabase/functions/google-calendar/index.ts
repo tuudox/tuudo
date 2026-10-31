@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 
-type Action = "exchange" | "access" | "disconnect";
+type Action = "exchange" | "access" | "disconnect" | "status";
 type Connection = {
   user_id: string;
   encrypted_refresh_token: string;
@@ -125,10 +125,10 @@ Deno.serve(async (request: Request) => {
 
     const body = await request.json().catch(() => null) as { action?: Action; code?: string; clientId?: string; force?: boolean } | null;
     const action = body?.action;
-    if (action !== "exchange" && action !== "access" && action !== "disconnect") {
+    if (action !== "exchange" && action !== "access" && action !== "disconnect" && action !== "status") {
       return response({ error: "invalid_request" }, 400, origin);
     }
-    if (!googleClientId || !googleClientSecret || !encryptionKey) {
+    if (action !== "status" && (!googleClientId || !googleClientSecret || !encryptionKey)) {
       return response({ error: "calendar_connection_not_configured" }, 503, origin);
     }
 
@@ -165,6 +165,7 @@ Deno.serve(async (request: Request) => {
       .eq("user_id", user.id)
       .maybeSingle();
     if (error) return response({ error: "connection_read_failed" }, 500, origin);
+    if (action === "status") return response({ connected: Boolean(data), configured: Boolean(googleClientId && googleClientSecret && encryptionKey) }, 200, origin);
 
     if (action === "disconnect") {
       if (data) {

@@ -38,6 +38,14 @@ Não há nesta configuração um backup automático integral confirmado. Uma aut
 
 Eventos e notificações podem depender da permissão e dos limites do navegador. Eventos Google seguem a autorização e as permissões concedidas pelo titular.
 
+## Diagnóstico e revisão financeira
+
+Em **Mais → Saúde do app**, o usuário pode verificar conexão, PWA, notificações e integrações vinculadas. A tela não exibe tokens nem identificadores. O estado local de treino distingue registros guardados no aparelho daqueles sincronizados na conta; quando houver alterações pendentes, a área Treinos oferece sincronização manual.
+
+Em **Finanças → Revisão do mês**, filtre lançamentos pendentes ou os que ainda estão em “Outros”/sem categoria, edite categorias e marque receitas/despesas como recebidas/pagas. Compras de cartão com categoria a revisar levam à tela de faturas. A revisão não altera registros até que o usuário edite ou confirme a ação.
+
+As preferências visuais de contraste e texto são locais ao navegador e podem ser ajustadas em Mais → Preferências.
+
 ## Integração Google Agenda
 
 As instruções de credenciais, escopos e limites ficam em [docs/AGENDA.md](AGENDA.md). Revise os escopos OAuth antes de alterá-los. Tokens de renovação são mantidos criptografados no Supabase e devem ser removidos quando o titular desconectar a conta.

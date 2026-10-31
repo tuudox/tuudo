@@ -16,6 +16,19 @@
   font-synthesis: none;
   font-size: 16px;
 }
+html[data-text-size="large"] { font-size: 18px; }
+html[data-contrast="high"] { --muted: #354854; --line: #607985; }
+html[data-theme="dark"][data-contrast="high"] { --muted: #d1e0e7; --line: #7894a1; }
+html[data-contrast="high"] button:focus-visible,
+html[data-contrast="high"] a:focus-visible,
+html[data-contrast="high"] input:focus-visible,
+html[data-contrast="high"] select:focus-visible,
+html[data-contrast="high"] summary:focus-visible { outline-width: 4px; outline-color: #b84b00; }
+html[data-theme="dark"][data-contrast="high"] button:focus-visible,
+html[data-theme="dark"][data-contrast="high"] a:focus-visible,
+html[data-theme="dark"][data-contrast="high"] input:focus-visible,
+html[data-theme="dark"][data-contrast="high"] select:focus-visible,
+html[data-theme="dark"][data-contrast="high"] summary:focus-visible { outline-color: #ffe38d; }
 * {
   box-sizing: border-box;
 }

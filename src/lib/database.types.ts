@@ -71,6 +71,12 @@ export type Database = {
         Update: { enabled?: boolean; updated_at?: string };
         Relationships: [];
       };
+      telegram_morning_preferences: {
+        Row: { user_id: string; enabled: boolean; weekdays: number[]; delivery_hour: number; delivery_minute: number; updated_at: string };
+        Insert: { user_id: string; enabled?: boolean; weekdays?: number[]; delivery_hour?: number; delivery_minute?: number; updated_at?: string };
+        Update: { enabled?: boolean; weekdays?: number[]; delivery_hour?: number; delivery_minute?: number; updated_at?: string };
+        Relationships: [];
+      };
       telegram_news_deliveries: {
         Row: { id: string; user_id: string; week_start: string; send_type: string; status: string; content: string; source_links: Json; started_at: string; sent_at: string | null; error_code: string };
         Insert: { id?: string; user_id: string; week_start: string; send_type: string; status: string; content?: string; source_links?: Json; started_at?: string; sent_at?: string | null; error_code?: string };

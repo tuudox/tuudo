@@ -104,7 +104,7 @@ export function WorkoutMockup() {
   const navigate = useNavigate();
   const [searchParams,setSearchParams] = useSearchParams();
   const auth = useAuth();
-  const { plan, loading, error, status, persist, conflict, resolve, retrySync } = useTrainingPlan(auth.session?.user.id);
+  const { plan, loading, error, status, pendingSync, persist, conflict, resolve, retrySync } = useTrainingPlan(auth.session?.user.id);
   const [cardioOnlyPlan]=useState(()=>createCardioOnlyPlan());
   const cardioPlan=plan||cardioOnlyPlan;
   const tab=readTab(searchParams.get('tab'));
@@ -196,9 +196,9 @@ export function WorkoutMockup() {
           <button type="button" className="wm-text-action" onClick={() => void resolve(true)}>Manter versão deste aparelho</button>
         </div>
       </section>}
-      {!conflict && auth.session?.user.id && <div className="wm-sync-status">
-        {status && <span role="status">{status}</span>}
-        <button type="button" onClick={() => void retrySync()}>Atualizar ficha da conta</button>
+      {!conflict && auth.session?.user.id && <div className={`wm-sync-status${pendingSync?' is-pending':''}`}>
+        <span role="status" aria-live="polite">{pendingSync ? `Alterações guardadas neste aparelho${navigator.onLine ? ' · sincronização pendente' : ' · aguardando conexão'}.` : status || 'Treino sincronizado na conta TUUDO.'}</span>
+        <button type="button" onClick={() => void retrySync()} disabled={!navigator.onLine}>{pendingSync ? 'Sincronizar agora' : 'Atualizar ficha da conta'}</button>
       </div>}
       {tab === 'home' && <div className="wm-page wm-stack">
         <header className="wm-user"><div className="wm-avatar">{initial}</div><div><small>Olá,</small><strong>{name}</strong></div><span className="wm-user-tag">{goalLabel || 'Seu espaço de treinos'}</span></header>

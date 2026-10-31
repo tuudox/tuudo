@@ -6,6 +6,9 @@ import { supabase } from '../../lib/supabase';
 import './telegram.css';
 
 type NewsDelivery = { id: string; week_start: string; send_type: string; status: string; content: string; source_links: unknown; started_at: string; sent_at: string | null };
+type MorningPreference = { enabled: boolean; weekdays: number[]; delivery_hour: number; delivery_minute: number };
+const defaultMorningPreference: MorningPreference = { enabled: true, weekdays: [0,1,2,3,4,5,6], delivery_hour: 7, delivery_minute: 0 };
+const weekdayOptions = [{ value: 0, label: 'Dom' }, { value: 1, label: 'Seg' }, { value: 2, label: 'Ter' }, { value: 3, label: 'Qua' }, { value: 4, label: 'Qui' }, { value: 5, label: 'Sex' }, { value: 6, label: 'Sáb' }];
 
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 async function hashCode(code: string) {
@@ -29,6 +32,8 @@ export function TelegramSettings() {
   const [newsEnabled, setNewsEnabled] = useState(false);
   const [newsLoading, setNewsLoading] = useState(false);
   const [newsHistory, setNewsHistory] = useState<NewsDelivery[]>([]);
+  const [morningPreference, setMorningPreference] = useState(defaultMorningPreference);
+  const [morningLoading, setMorningLoading] = useState(false);
 
   async function refreshNewsHistory() {
     if (!userId || !supabase) return;
@@ -48,6 +53,27 @@ export function TelegramSettings() {
     const timer = window.setInterval(check, 5000);
     return () => { active = false; window.clearInterval(timer); };
   }, [userId]);
+
+  useEffect(() => {
+    if (!userId || !supabase) return;
+    let active = true;
+    void supabase.from('telegram_morning_preferences').select('enabled,weekdays,delivery_hour,delivery_minute').eq('user_id', userId).maybeSingle().then(({ data, error: preferenceError }) => {
+      if (!active) return;
+      if (preferenceError) { setError('Não consegui carregar os horários do resumo diário. Confira sua conexão.'); return; }
+      if (data) setMorningPreference({ enabled: data.enabled, weekdays: data.weekdays, delivery_hour: data.delivery_hour, delivery_minute: data.delivery_minute });
+      else setMorningPreference(defaultMorningPreference);
+    });
+    return () => { active = false; };
+  }, [userId]);
+
+  async function saveMorningPreference(next: MorningPreference) {
+    if (!userId || !supabase || !connected) return;
+    setMorningLoading(true); setError(''); setMessage('');
+    const { error: saveError } = await supabase.from('telegram_morning_preferences').upsert({ user_id: userId, ...next, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
+    setMorningLoading(false);
+    if (saveError) setError('Não consegui salvar os horários do resumo diário. Tente novamente.');
+    else { setMorningPreference(next); setMessage(next.enabled ? 'Resumo diário atualizado.' : 'Resumo diário desativado.'); }
+  }
 
   useEffect(() => {
     if (!userId || !supabase) { setNewsEnabled(false); setNewsHistory([]); return; }
@@ -125,6 +151,12 @@ export function TelegramSettings() {
         </>}
       </article>
       {connected && <>
+        <article className="telegram-panel telegram-schedule-panel">
+          <div><span className="eyebrow">ROTINA DIÁRIA</span><h3>Resumo do dia</h3><p>Inclui agenda do TUUDO e Google Agenda, tarefas em aberto e avisos de contas. Horários no fuso de Brasília.</p></div>
+          <label className="telegram-news-toggle"><span><b>Receber o resumo diário</b><small>Envio somente nos dias e horário escolhidos.</small></span><input type="checkbox" checked={morningPreference.enabled} disabled={morningLoading} onChange={event => void saveMorningPreference({ ...morningPreference, enabled: event.target.checked })}/></label>
+          <fieldset className="telegram-schedule-days" disabled={morningLoading || !morningPreference.enabled}><legend>Dias da semana</legend><div>{weekdayOptions.map(day => <button type="button" key={day.value} aria-pressed={morningPreference.weekdays.includes(day.value)} onClick={() => { const weekdays = morningPreference.weekdays.includes(day.value) ? morningPreference.weekdays.filter(value => value !== day.value) : [...morningPreference.weekdays, day.value].sort((a,b) => a-b); if (weekdays.length) void saveMorningPreference({ ...morningPreference, weekdays }); }}>{day.label}</button>)}</div><small>Escolha ao menos um dia.</small></fieldset>
+          <label className="telegram-schedule-time">Horário<select aria-label="Horário do resumo diário" value={`${morningPreference.delivery_hour}:${morningPreference.delivery_minute}`} disabled={morningLoading || !morningPreference.enabled} onChange={event => { const [hour, minute] = event.target.value.split(':').map(Number); void saveMorningPreference({ ...morningPreference, delivery_hour: hour, delivery_minute: minute }); }}>{Array.from({ length: 17 }, (_, index) => index + 6).flatMap(hour => [0,15,30,45].map(minute => <option key={`${hour}:${minute}`} value={`${hour}:${minute}`}>{String(hour).padStart(2,'0')}:{String(minute).padStart(2,'0')}</option>))}</select></label>
+        </article>
         <article className="telegram-panel telegram-news-panel">
           <div className="telegram-news-heading"><span className="telegram-icon"><Newspaper size={22}/></span><div><span className="eyebrow">INVESTIMENTOS DE LONGO PRAZO</span><h3>Panorama semanal no Telegram</h3><p>Notícias da semana anterior, toda segunda-feira às 8h (horário de Brasília).</p></div></div>
           <label className="telegram-news-toggle"><span><b>Receber o panorama semanal</b><small>O envio só acontece quando esta opção estiver ativada.</small></span><input type="checkbox" checked={newsEnabled} disabled={newsLoading} onChange={event => void updateNewsPreference(event.target.checked)}/></label>
