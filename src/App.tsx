@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Component, lazy, Suspense, type ComponentType, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { BrowserRouter, NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import {
   ArrowUpRight,
@@ -20,8 +20,6 @@ import {
   Wallet,
 } from "lucide-react";
 import "./App.css";
-const FinanceScreen = lazy(() => import("./features/finance/FinanceScreen").then(m => ({ default: m.FinanceScreen })));
-const WorkoutScreen = lazy(() => import("./features/workouts/WorkoutEntry").then(m => ({ default: m.WorkoutEntry })));
 import { CaptureDialog } from "./components/CaptureDialog";
 import { PwaStatus } from "./components/PwaStatus";
 import { SystemDiagnostics } from "./components/SystemDiagnostics";
@@ -39,8 +37,60 @@ import { AccountProfileEditor } from "./features/auth/AccountProfileEditor";
 import { useTasks } from "./features/tasks/useTasks";
 import { supabase } from "./lib/supabase";
 
-const AppDataScreen = lazy(() => import("./features/data/AppDataScreen").then(m => ({ default: m.AppDataScreen })));
-const TelegramSettings = lazy(() => import("./features/telegram/TelegramSettings").then(m => ({ default: m.TelegramSettings })));
+function lazyWithRecovery<T extends ComponentType<object>>(load: () => Promise<{ default: T }>, moduleName: string) {
+  return lazy(async () => {
+    const marker = `tuudo:module-retry:${moduleName}`;
+    try {
+      const module = await load();
+      try { window.sessionStorage.removeItem(marker); } catch { /* storage can be unavailable in private browsing */ }
+      return module;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      const isChunkFailure = /failed to fetch dynamically imported module|importing a module script failed|error loading dynamically imported module|loading chunk [\w-]+ failed|chunkloaderror/i.test(message);
+      if (isChunkFailure) {
+        let alreadyRetried = false;
+        try {
+          alreadyRetried = window.sessionStorage.getItem(marker) === "1";
+          if (!alreadyRetried) window.sessionStorage.setItem(marker, "1");
+        } catch { alreadyRetried = true; }
+        if (!alreadyRetried) {
+          let reloaded = false;
+          const reload = () => { if (!reloaded) { reloaded = true; window.location.reload(); } };
+          const timeout = window.setTimeout(reload, 2000);
+          void navigator.serviceWorker?.getRegistration()
+            .then(registration => registration?.update())
+            .catch(() => {})
+            .finally(() => { window.clearTimeout(timeout); reload(); });
+          if (!("serviceWorker" in navigator)) reload();
+        }
+      }
+      throw error;
+    }
+  });
+}
+
+function clearModuleRetryMarkers() {
+  try {
+    for (let index = window.sessionStorage.length - 1; index >= 0; index--) {
+      const key = window.sessionStorage.key(index);
+      if (key?.startsWith("tuudo:module-retry:")) window.sessionStorage.removeItem(key);
+    }
+  } catch { /* storage can be unavailable in private browsing */ }
+}
+
+class ModuleLoadBoundary extends Component<{ children: ReactNode; onBack: () => void }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return <section className="panel module-load-error" role="alert"><h2>Esta área não carregou</h2><p>Verifique sua conexão e tente novamente. Seus dados permanecem salvos.</p><div><button type="button" className="primary" onClick={() => { clearModuleRetryMarkers(); window.location.reload(); }}>Tentar novamente</button><button type="button" className="capture" onClick={this.props.onBack}>Voltar para Hoje</button></div></section>;
+  }
+}
+
+const FinanceScreen = lazyWithRecovery(() => import("./features/finance/FinanceScreen").then(m => ({ default: m.FinanceScreen })), "finance");
+const WorkoutScreen = lazyWithRecovery(() => import("./features/workouts/WorkoutEntry").then(m => ({ default: m.WorkoutEntry })), "workouts");
+const AppDataScreen = lazyWithRecovery(() => import("./features/data/AppDataScreen").then(m => ({ default: m.AppDataScreen })), "data");
+const TelegramSettings = lazyWithRecovery(() => import("./features/telegram/TelegramSettings").then(m => ({ default: m.TelegramSettings })), "telegram");
 import { useUiPreferences, updateUiPreferences } from "./preferences/ui-preferences";
 const modules = [
   { path: "/", title: "Hoje", icon: House },
@@ -265,6 +315,7 @@ function AppContent() {
             </div>
             <span className="badge">{financePage ? "Finanças" : currentPath === "/dados" ? "Dados da sua conta" : auth.session ? "Seu espaço pessoal" : "Demonstração"}</span>
           </div>
+          <ModuleLoadBoundary key={currentPath} onBack={() => navigate("/")}>
           <Routes>
             <Route
               path="/"
@@ -330,6 +381,7 @@ function AppContent() {
               element={<NavLink to="/">Voltar para Hoje</NavLink>}
             />
           </Routes>
+          </ModuleLoadBoundary>
           <footer>TUUDO · Seu dia, com espaço para o que importa.</footer>
           <p className="status" role="status">
             {status}
