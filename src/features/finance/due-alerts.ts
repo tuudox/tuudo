@@ -60,7 +60,7 @@ export function buildDueAlerts(data: FinanceData, today: string, currency: strin
         if (daysUntilDue > horizonDays) continue;
         const paymentAccount = data.accounts.find(account => account.id === (link?.accountId || card.defaultAccountId));
         if (accountIds.size && paymentAccount && !accountIds.has(paymentAccount.id)) continue;
-        alerts.push({ id: `card:${card.id}:${month}`, kind: 'card', title: `Fatura ${card.name}`, detail: paymentAccount ? `Pagamento por ${paymentAccount.name}` : 'Conta de pagamento não definida', dueDate, daysUntilDue, cents, currency: 'BRL', cardMonth: month, cardId: card.id });
+        alerts.push({ id: `card:${card.id}:${month}`, kind: 'card', title: `Fatura ${card.name}`, detail: paymentAccount ? `Pagamento por ${paymentAccount.name}` : 'Conta de pagamento não definida', dueDate, daysUntilDue, cents, currency: 'BRL', accountId: paymentAccount?.id, cardMonth: month, cardId: card.id });
       }
     }
   }
