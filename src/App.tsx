@@ -26,8 +26,8 @@ import { PwaStatus } from "./components/PwaStatus";
 import { useGoogleCalendar } from "./features/calendar/useGoogleCalendar";
 import { BrandMark } from "./components/DayOverview";
 import { TodayDashboard } from "./components/TodayDashboard";
-import { AgendaScreen } from "./features/calendar/AgendaScreen";
-import { OffshoreScreen } from "./features/offshore/OffshoreScreen";
+const AgendaScreen = lazy(() => import("./features/calendar/AgendaScreen").then(m => ({ default: m.AgendaScreen })));
+const OffshoreScreen = lazy(() => import("./features/offshore/OffshoreScreen").then(m => ({ default: m.OffshoreScreen })));
 import { AuthProvider } from "./features/auth/AuthContext";
 import { useAuth } from "./features/auth/auth-state";
 import { AuthScreen } from "./features/auth/AuthScreen";
@@ -35,8 +35,8 @@ import { AccountProfileEditor } from "./features/auth/AccountProfileEditor";
 import { useTasks } from "./features/tasks/useTasks";
 import { supabase } from "./lib/supabase";
 
-import { AppDataScreen } from "./features/data/AppDataScreen";
-import { TelegramSettings } from "./features/telegram/TelegramSettings";
+const AppDataScreen = lazy(() => import("./features/data/AppDataScreen").then(m => ({ default: m.AppDataScreen })));
+const TelegramSettings = lazy(() => import("./features/telegram/TelegramSettings").then(m => ({ default: m.TelegramSettings })));
 import { useUiPreferences, updateUiPreferences } from "./preferences/ui-preferences";
 const modules = [
   { path: "/", title: "Hoje", icon: House },
@@ -60,7 +60,7 @@ function AppContent() {
   const financePage = currentPath === "/financas";
   const financeView = new URLSearchParams(location.search).get("view");
   const moreActive = ["/mais", "/metas", "/dados", "/embarques"].includes(currentPath) || (financePage && ["manage", "reconciliation"].includes(financeView || ""));
-  const dateLabel = financePage ? "Consulta financeira" : new Intl.DateTimeFormat("pt-BR", { dateStyle: "full", timeZone: "America/Sao_Paulo" }).format(new Date(auth.session ? calendar.now : "2026-10-17T12:00:00Z"));
+  const dateLabel = financePage ? "Consulta financeira" : new Intl.DateTimeFormat("pt-BR", { dateStyle: "full", timeZone: "America/Sao_Paulo" }).format(new Date(calendar.now));
   const { tasks, loading, busy, error, status, add, toggle, retry } = useTasks(
     auth.session?.user.id,
   );
@@ -271,15 +271,15 @@ function AppContent() {
               <NavLink to="/financas?view=reconciliation"><ClipboardCheck size={26}/><div><h2>Conciliação financeira</h2><p>Confira os saldos das contas com seus extratos.</p></div><ArrowUpRight/></NavLink>
               <NavLink to="/dados"><Wallet size={26}/><div><h2>Dados e backup</h2><p>Baixe ou restaure todos os dados do seu espaço.</p></div><ArrowUpRight/></NavLink>
             </section><section className="more-preferences" aria-labelledby="preferences-title"><div><span className="eyebrow">DO SEU JEITO</span><h2 id="preferences-title">Preferências</h2><p>Ajuste a aparência e a privacidade dos seus valores.</p></div><div className="preference-actions"><button type="button" className="preference-action" aria-pressed={preferences.theme === "dark"} onClick={() => updateUiPreferences({ theme: preferences.theme === "dark" ? "light" : "dark" })}>{preferences.theme === "dark" ? <Sun size={21}/> : <Moon size={21}/>}<span><b>{preferences.theme === "dark" ? "Usar modo claro" : "Ativar modo escuro"}</b><small>Aparência atual: {preferences.theme === "dark" ? "escura" : "clara"}</small></span></button><button type="button" className="preference-action" aria-pressed={preferences.hideValues} onClick={() => updateUiPreferences({ hideValues: !preferences.hideValues })}>{preferences.hideValues ? <Eye size={21}/> : <EyeOff size={21}/>}<span><b>{preferences.hideValues ? "Mostrar valores" : "Ocultar valores"}</b><small>Privacidade rápida para saldos e lançamentos</small></span></button></div></section></div>}/>
-            <Route path="/dados" element={<AppDataScreen/>}/>
-            <Route path="/telegram" element={<TelegramSettings/>}/>
+            <Route path="/dados" element={<Suspense fallback={<p role="status" className="task-feedback">Abrindo dados…</p>}><AppDataScreen/></Suspense>}/>
+            <Route path="/telegram" element={<Suspense fallback={<p role="status" className="task-feedback">Abrindo Telegram…</p>}><TelegramSettings/></Suspense>}/>
             <Route
               path="/agenda"
-              element={
+              element={<Suspense fallback={<p role="status" className="task-feedback">Abrindo Agenda…</p>}>
                 <AgendaScreen key={auth.session?.user.id||'demo'} calendar={calendar} demo={!auth.session} userId={auth.session?.user.id} tasks={tasks} tasksLoading={loading} tasksBusy={busy} onToggleTask={toggle} onAddTask={add} onEnter={()=>auth.setDemo(false)} onDateChange={date=>navigate(`/agenda?date=${date}`,{replace:true})}/>
-              }
+              </Suspense>}
             />
-            <Route path="/embarques" element={<OffshoreScreen key={auth.session?.user.id||'demo'} userId={auth.session?.user.id}/>}/>
+            <Route path="/embarques" element={<Suspense fallback={<p role="status" className="task-feedback">Abrindo Embarques…</p>}><OffshoreScreen key={auth.session?.user.id||'demo'} userId={auth.session?.user.id}/></Suspense>}/>
             <Route
               path="/treinos"
               element={<Suspense fallback={<p role="status" className="task-feedback">Abrindo Treinos…</p>}><WorkoutScreen/></Suspense>}
@@ -331,7 +331,7 @@ function AppContent() {
           }}
         />
       )}
-      {!capture && currentPath!=="/treinos" && <button className="quick-entry-fab" type="button" aria-label="Fazer lançamento rápido" onClick={() => { navigate("/financas?view=quick"); window.dispatchEvent(new Event("tuudo:open-quick-entry")); }}><Plus size={21}/><span>Lançar</span></button>}
+      {!capture && currentPath!=="/treinos" && currentPath!=="/financas" && currentPath!=="/agenda" && <button className="quick-entry-fab" type="button" aria-label="Fazer lançamento rápido" onClick={() => { navigate("/financas?view=quick"); window.dispatchEvent(new Event("tuudo:open-quick-entry")); }}><Plus size={21}/><span>Lançar</span></button>}
       <PwaStatus />
     </>
   );

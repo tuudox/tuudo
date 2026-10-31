@@ -214,6 +214,11 @@ async function message(msg: Message) {
   if (start) {
     const code = start[1]?.trim();
     if (!code) return send(chat, 'Para conectar, gere um código no TUUDO em Mais → Telegram e envie aqui: <code>/start SEU_CÓDIGO</code>.');
+    if (code.length > 32 || !/^[A-HJ-NP-Z2-9]+$/i.test(code)) return send(chat, 'Código inválido. Gere um novo código no TUUDO e tente novamente.');
+    const chatDigest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(chat)));
+    const chatHash = [...new Uint8Array(chatDigest)].map(value => value.toString(16).padStart(2, '0')).join('');
+    const attemptLimit = await db!.rpc('allow_telegram_link_attempt', { p_chat_hash: chatHash });
+    if (attemptLimit.error || attemptLimit.data !== true) return send(chat, 'Muitas tentativas de vinculação. Aguarde 15 minutos e gere um novo código no TUUDO.');
     const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(code.toUpperCase()));
     const hash = [...new Uint8Array(digest)].map(value => value.toString(16).padStart(2, '0')).join('');
     const found = await db!.from('telegram_link_codes').select('user_id,expires_at,used_at').eq('code_hash', hash).maybeSingle();

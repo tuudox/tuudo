@@ -20,3 +20,22 @@ O código de vinculação dura 10 minutos, é usado uma vez e é guardado no ban
 - Compromissos: `marcar dentista amanhã às 14h`; `marcar reunião 25/10 às 10:30 nota: levar os exames`.
 
 O bot apresenta a conta ou cartão, o valor ou o horário detectado e aguarda o botão **Confirmar e salvar**. Compras com cartão são incluídas na fatura prevista do cartão informado e ficam em aberto; o saldo da conta bancária não é alterado. Se o cartão não puder ser identificado sem ambiguidade, o bot pede que você especifique um cadastrado no TUUDO. Despesas sem indicação de cartão vão para a primeira conta ativa em reais, que aparece na prévia. A consulta de despesas soma gastos em conta e compras por cartão sem duplicar pagamentos de faturas. Compromissos recebem, por padrão, duração de uma hora e lembrete 15 minutos antes. Use apenas conversa privada com o bot. O Telegram não oferece criptografia de ponta a ponta em conversas com bots.
+
+## Panorama semanal de investimentos
+
+Depois de publicar a migration e a Edge Function `telegram-weekly-investment-news`, o usuário pode ativar **Mais → TUUDO no Telegram → Panorama semanal**. Com a opção ligada e um chat vinculado, o TUUDO envia às segundas-feiras às 8h (`America/Sao_Paulo`) até cinco notícias da semana de segunda a domingo anterior, sobre ações brasileiras, FIIs, juros, resultados corporativos e regulação. O agendamento do banco usa `11:00 UTC`, correspondente às `08:00` no fuso `America/Sao_Paulo` usado atualmente pelo projeto.
+
+A coleta usa a busca pública JSON do GDELT, sem chave ou API paga, e aceita apenas páginas HTTPS de órgãos oficiais e veículos pré-selecionados. O TUUDO consulta a página original e exige data e metadados legíveis; itens sem verificação são omitidos. O texto factual é baseado no título/descrição publicados pela fonte. O impacto é uma leitura genérica, marcada como interpretação e incerteza; não é recomendação nem previsão de retorno. Se menos de cinco notícias passarem pela validação, o envio explica o motivo. O TUUDO não usa IA para compor este panorama.
+
+O panorama é independente da tarefa semanal do ChatGPT. Não existe endpoint no projeto autorizado a receber o resultado dessa tarefa e nenhuma integração com ela foi criada.
+
+### Credenciais, implantação e uso
+
+- Não há variáveis novas nem chave de notícias para configurar. A função reaproveita `TELEGRAM_BOT_TOKEN`, `SUPABASE_SERVICE_ROLE_KEY` e o segredo `tuudo_push_cron_secret` no Supabase/Vault; o código não lê nem expõe esses valores no navegador.
+- A função precisa ser publicada com a verificação JWT da plataforma desligada, pois ela aceita chamadas autenticadas pelo próprio código: token de cron validado no Vault para a rotina e JWT de usuário validado no Supabase Auth para o teste manual.
+- Aplicar `supabase/migrations/20261030122833_telegram_weekly_investment_news.sql` e publicar as funções no projeto TUUDO. Como o repositório não possui `supabase/config.toml`, publique a nova função com a verificação JWT da plataforma desligada (a própria função valida o JWT de usuário ou o segredo de cron): `supabase functions deploy telegram-weekly-investment-news --no-verify-jwt`. Publique também `telegram-bot` com `supabase functions deploy telegram-bot --no-verify-jwt` para aplicar o limite de tentativas do código de vinculação. A migration instala o agendamento semanal e as tabelas/RLS do recurso.
+- Em **Mais → TUUDO no Telegram**, vincule o chat pelo código temporário, ative **Receber o panorama semanal** e use **Enviar panorama de teste agora**. O teste consulta a semana anterior naquele momento e verifica tanto a busca quanto o envio real ao chat. A opção semanal começa desligada.
+- O histórico, acessível apenas ao dono da conta pela RLS, registra semana, conteúdo, fontes e estado (`Enviado`, `Falhou` ou `Em andamento`). Um envio semanal já iniciado não é repetido automaticamente se seu resultado ficar incerto; isso evita duplicar partes da mensagem no Telegram. Um teste manual gera uma linha de histórico separada.
+- Para desativar, desligue a opção no TUUDO. Para pausar a agenda global, remova o job `tuudo-weekly-telegram-investment-news` do `pg_cron`; não é necessário remover segredos compartilhados com as outras notificações.
+
+O envio não deve ser considerado ativo até a migration e a função estarem publicadas, o bot configurado, o chat vinculado e uma mensagem de teste confirmada no Telegram.

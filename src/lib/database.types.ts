@@ -65,6 +65,18 @@ export type Database = {
         Update: { expires_at?: string; used_at?: string | null };
         Relationships: [];
       };
+      telegram_news_preferences: {
+        Row: { user_id: string; enabled: boolean; updated_at: string };
+        Insert: { user_id: string; enabled?: boolean; updated_at?: string };
+        Update: { enabled?: boolean; updated_at?: string };
+        Relationships: [];
+      };
+      telegram_news_deliveries: {
+        Row: { id: string; user_id: string; week_start: string; send_type: string; status: string; content: string; source_links: Json; started_at: string; sent_at: string | null; error_code: string };
+        Insert: { id?: string; user_id: string; week_start: string; send_type: string; status: string; content?: string; source_links?: Json; started_at?: string; sent_at?: string | null; error_code?: string };
+        Update: { status?: string; content?: string; source_links?: Json; started_at?: string; sent_at?: string | null; error_code?: string };
+        Relationships: [];
+      };
     };
     Views: { [_ in never]: never };
     Functions: {
@@ -72,6 +84,9 @@ export type Database = {
       replace_tuudo_agenda_backup: { Args: { p_events: Json }; Returns: number };
       replace_tuudo_offshore_backup: { Args: { p_state: Json }; Returns: undefined };
       append_telegram_expense: { Args: { p_user_id: string; p_movement: Json }; Returns: undefined };
+      allow_telegram_link_attempt: { Args: { p_chat_hash: string }; Returns: boolean };
+      claim_telegram_news_delivery: { Args: { p_user_id: string; p_week_start: string; p_send_type: string }; Returns: string | null };
+      finish_telegram_news_delivery: { Args: { p_id: string; p_status: string; p_content?: string; p_source_links?: Json; p_error_code?: string }; Returns: undefined };
     };
     Enums: { [_ in never]: never };
     CompositeTypes: { [_ in never]: never };

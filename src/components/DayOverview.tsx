@@ -8,7 +8,7 @@ export function BrandMark() {
 }
 
 export function DayOverview({ pending, completed, total, available, demo, calendar }: { pending: number; completed: number; total: number; available: boolean; demo: boolean; calendar: GoogleCalendarState }) {
-  const dateValue = demo ? '2026-10-17' : calendar.date;
+  const dateValue = calendar.date;
   const date = new Date(`${dateValue}T12:00:00Z`);
   const weekday = (date.getUTCDay() + 6) % 7;
   const weekStart = new Date(date);

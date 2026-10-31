@@ -17,8 +17,10 @@ export function ReportsScreen({ data, month: initialMonth, currency: initialCurr
   const dailySpending = useMemo(() => dailyExpenses(data, month, currency), [data, month, currency]);
   const dailySpendingByDate = useMemo(() => new Map(dailySpending.map(day => [day.date, day])), [dailySpending]);
   const maxDailySpending = Math.max(0, ...dailySpending.map(day => day.cents));
-  const todayParts = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
-  const todayInSaoPaulo = `${todayParts.find(part => part.type === 'year')?.value}-${todayParts.find(part => part.type === 'month')?.value}-${todayParts.find(part => part.type === 'day')?.value}`;
+  const [todayInSaoPaulo] = useState(() => {
+    const todayParts = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
+    return `${todayParts.find(part => part.type === 'year')?.value}-${todayParts.find(part => part.type === 'month')?.value}-${todayParts.find(part => part.type === 'day')?.value}`;
+  });
   const selectedHeatmapDate = selectedDate.startsWith(`${month}-`) ? selectedDate : month === todayInSaoPaulo.slice(0, 7) ? todayInSaoPaulo : dailySpending.reduce((largest, day) => day.cents > (dailySpendingByDate.get(largest)?.cents ?? -1) ? day.date : largest, `${month}-01`);
   const selectedHeatmapDay = dailySpendingByDate.get(selectedHeatmapDate);
   const [yearNumber, monthNumber] = month.split('-').map(Number);
