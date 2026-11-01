@@ -42,8 +42,34 @@ export function isStrengthExercise(exercise:LibraryExercise){
   return !exercise.category||strengthCategories.has(exercise.category);
 }
 
+const planImageAliases:Record<string,string>={
+    'supino reto na maquina chest press':'Machine_Bench_Press',
+    'desenvolvimento para ombros na maquina shoulder press':'Leverage_Shoulder_Press',
+    'elevacao lateral na maquina sentada':'Seated_Side_Lateral_Raise',
+    'triceps pulley com barra reta na polia':'Triceps_Pushdown',
+    'triceps acima da cabeca na polia':'Cable_Rope_Overhead_Triceps_Extension',
+    'agachamento no hack machine':'Hack_Squat',
+    'cadeira flexora sentado':'Seated_Leg_Curl',
+    'levantamento terra romeno com halteres':'Stiff-Legged_Dumbbell_Deadlift',
+    'panturrilhas em pe na maquina donkey smith':'Smith_Machine_Calf_Raise',
+    'puxada frontal aberta na polia alta':'Wide-Grip_Lat_Pulldown',
+    'remada baixa articulada na maquina':'Leverage_Iso_Row',
+    'remada neutra na maquina convergente':'Leverage_Iso_Row',
+    'crucifixo inverso na maquina peck deck invertido':'Reverse_Machine_Flyes',
+    'rosca direta com barra w':'EZ-Bar_Curl',
+    'elevacao lateral na polia':'Standing_Low-Pulley_Deltoid_Raise',
+    'supino reto articulado convergente':'Leverage_Chest_Press',
+    'triceps na polia com corda':'Triceps_Pushdown_-_Rope_Attachment',
+    'leg press horizontal pes altos e abertos':'Leg_Press',
+    'elevacao pelvica na maquina':'Smith_Machine_Hip_Raise',
+    'panturrilhas sentado na maquina soleo':'Seated_Calf_Raise',
+    'prancha horizontal':'Plank',
+};
+
 export function findLibraryExercise(name: string) {
   const term=compactExerciseText(name);
+  const plannedId=planImageAliases[normalizeExerciseText(name)];
+  if(plannedId){const planned=exerciseLibrary.find(exercise=>exercise.id===plannedId);if(planned)return planned;}
   return exerciseLibrary.find(exercise => compactExerciseText(exercise.name)===term || exercise.aliases?.some(alias=>compactExerciseText(alias)===term));
 }
 

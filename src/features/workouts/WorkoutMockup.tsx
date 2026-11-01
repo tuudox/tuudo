@@ -1,11 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Activity, ArrowLeft, ArrowRight, CalendarDays, Check, ChevronLeft, ChevronRight, Clock3, Dumbbell, Images, Pencil, Ruler, Trash2, UserRound, HeartPulse } from 'lucide-react';
 import { useAuth } from '../auth/auth-state';
 import { AccountProfileEditor } from '../auth/AccountProfileEditor';
 import { useTrainingPlan } from './use-training-plan';
 import { focusLabel, trainingDayLabel, workoutGoals } from './workout-plan';
-import { findLibraryExercise } from './exercise-library';
+import { findLibraryExercise, loadExerciseLibrary } from './exercise-library';
 import { PlannedExerciseDetails } from './ExerciseLibrary';
 import { WorkoutAnalysis } from './WorkoutAnalysis';
 import { WorkoutBodyPanel } from './WorkoutBodyPanel';
@@ -101,6 +101,12 @@ function MuscleRecoveryBoard({ statuses }: { statuses: MuscleRecoveryStatus[] })
 }
 
 export function WorkoutMockup() {
+  const [, setExerciseCatalogReady] = useState(false);
+  useEffect(() => {
+    let active = true;
+    void loadExerciseLibrary().then(() => { if (active) setExerciseCatalogReady(true); });
+    return () => { active = false; };
+  }, []);
   const navigate = useNavigate();
   const [searchParams,setSearchParams] = useSearchParams();
   const auth = useAuth();
@@ -190,7 +196,6 @@ export function WorkoutMockup() {
       {conflict && <section className="wm-card wm-sync-conflict" role="alert" aria-labelledby="wm-sync-conflict-title">
         <div><span className="eyebrow">SINCRONIZAÇÃO PENDENTE</span><h2 id="wm-sync-conflict-title">A ficha da sua conta foi atualizada</h2></div>
         <p>Este aparelho também tem alterações salvas. Exporte a versão local se quiser guardá-la e escolha qual ficha manter.</p>
-        {plan && <WorkoutExport plan={plan}/>}
         <div className="wm-sync-actions">
           <button type="button" className="wm-primary-label" onClick={() => void resolve(false)}>Usar versão da conta</button>
           <button type="button" className="wm-text-action" onClick={() => void resolve(true)}>Manter versão deste aparelho</button>
