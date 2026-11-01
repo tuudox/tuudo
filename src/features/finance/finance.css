@@ -107,11 +107,20 @@ html[data-theme="dark"] .due-alerts-list li.due-today .due-alerts-kind,html[data
 .finance-projection dl { margin:0; align-self:center; }
 .finance-projection dl div { display:flex; justify-content:space-between; gap:12px; padding:8px 0; font-size:14px; }
 .finance-projection dd { margin:0; font-weight:600; white-space:nowrap; }
-.projection-chart { grid-column:1/-1; display:grid; gap:12px; min-width:0; padding:16px 18px; border:1px solid var(--line); border-radius:15px; color:var(--ink); background:var(--surface); }
-.projection-chart-heading h3 { margin:4px 0 3px; font:600 1rem Sora,sans-serif; }
-.projection-chart-heading p,.projection-chart-note { margin:0; color:var(--muted); font-size:.78rem; line-height:1.45; }
+.projection-chart { grid-column:1/-1; display:grid; gap:13px; min-width:0; padding:20px 22px; border:1px solid var(--line); border-radius:18px; color:var(--ink); background:var(--surface); }
+.projection-chart-heading h3 { margin:3px 0 0; font:600 1.12rem Sora,sans-serif; }
+.projection-chart-selected { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.15fr); align-items:end; gap:14px; padding:14px 0 3px; border-top:1px solid var(--line); }
+.projection-chart-balance-summary { display:grid; gap:5px; min-width:0; }
+.projection-chart-balance-summary span { color:var(--muted); font-size:.76rem; }
+.projection-chart-balance-summary strong { font:600 clamp(1.35rem,5vw,1.8rem) Sora,sans-serif; overflow-wrap:anywhere; }
+.projection-chart-flow-summary { display:grid; grid-template-columns:1fr 1fr; gap:9px; min-width:0; }
+.projection-chart-flow-summary span { display:grid; grid-template-columns:10px 1fr; align-items:center; column-gap:6px; min-width:0; }
+.projection-chart-flow-summary i { grid-row:span 2; width:9px; height:9px; border-radius:3px; background:#268568; }
+.projection-chart-flow-summary i.expense { background:#d45e55; }
+.projection-chart-flow-summary small { color:var(--muted); font-size:.7rem; }
+.projection-chart-flow-summary b { grid-column:2; font-size:.82rem; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
 .projection-chart-legend { display:flex; flex-wrap:wrap; gap:8px 18px; }
-.projection-chart-legend span { display:inline-flex; align-items:center; gap:7px; color:var(--muted); font-size:.76rem; font-weight:600; }
+.projection-chart-legend span { display:inline-flex; align-items:center; gap:7px; color:var(--muted); font-size:.78rem; font-weight:600; }
 .projection-chart-legend i { width:10px; height:10px; border-radius:3px; background:#268568; }
 .projection-chart-legend i.expense { background:#d45e55; }
 .projection-chart-legend i.balance { width:16px; height:3px; border-radius:9px; background:#c5961d; }
@@ -121,12 +130,20 @@ html[data-theme="dark"] .due-alerts-list li.due-today .due-alerts-kind,html[data
 .projection-chart-balance-guide { stroke-dasharray:3 5; }
 .projection-chart-income { fill:#268568; }
 .projection-chart-expense { fill:#d45e55; }
-.projection-chart-month { fill:var(--muted); font:600 11px 'Source Sans 3',sans-serif; }
-.projection-chart-line { fill:none; stroke:#c5961d; stroke-width:3; stroke-linecap:round; stroke-linejoin:round; }
-.projection-chart-point { fill:#c5961d; stroke:var(--surface); stroke-width:2; }
-.projection-chart-balance-label { fill:var(--ink); font:700 9px 'Source Sans 3',sans-serif; }
+.projection-chart-selection { fill:color-mix(in srgb,var(--mineral) 10%,transparent); stroke:color-mix(in srgb,var(--mineral) 36%,transparent); stroke-width:1; }
+.projection-chart-line { fill:none; stroke:#c5961d; stroke-width:3.5; stroke-linecap:round; stroke-linejoin:round; }
+.projection-chart-area { fill:#c5961d; opacity:.1; }
+.projection-chart-point { fill:#c5961d; stroke:var(--surface); stroke-width:2.5; }
+.projection-chart-point.selected { stroke-width:3.5; }
+.projection-chart-months { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:4px; margin-top:-11px; }
+.projection-chart-months button { min-width:0; min-height:38px; padding:5px 2px; border:1px solid transparent; border-radius:9px; color:var(--muted); background:transparent; font:600 .76rem 'Source Sans 3',sans-serif; text-transform:capitalize; cursor:pointer; }
+.projection-chart-months button:hover,.projection-chart-months button[aria-pressed="true"] { border-color:var(--line); color:var(--ink); background:var(--surface-raised,var(--surface)); }
+.projection-chart-months button[aria-pressed="true"] { box-shadow:inset 0 -2px 0 #f2ad24; }
+.projection-chart-months button:focus-visible { outline:2px solid var(--mineral); outline-offset:2px; }
 .projection-chart-values { border-top:1px solid var(--line); padding-top:9px; }
-.projection-chart-values summary { width:max-content; max-width:100%; color:var(--mineral); font-size:.8rem; font-weight:600; cursor:pointer; }
+.projection-chart-values summary,.projection-chart-method summary { width:max-content; max-width:100%; color:var(--mineral); font-size:.8rem; font-weight:600; cursor:pointer; }
+.projection-chart-method { margin-top:-5px; }
+.projection-chart-method p { margin:8px 0 0; color:var(--muted); font-size:.76rem; line-height:1.45; }
 .projection-chart-table-wrap { overflow-x:auto; }
 .projection-chart-values table { width:100%; min-width:420px; margin-top:9px; border-collapse:collapse; font-size:.76rem; }
 .projection-chart-values th,.projection-chart-values td { padding:8px 6px; border-top:1px solid var(--line); text-align:right; white-space:nowrap; }
@@ -135,16 +152,18 @@ html[data-theme="dark"] .due-alerts-list li.due-today .due-alerts-kind,html[data
 .projection-value-income,.projection-chart-legend i.income { color:#268568; }
 .projection-value-expense,.projection-chart-legend i.expense { color:#d45e55; }
 .projection-value-balance { color:var(--mineral); font-weight:700; }
-.projection-chart-note { font-size:.7rem; }
-html[data-theme="dark"] .projection-chart-legend i.income,html[data-theme="dark"] .projection-chart-income { background:#58c39b; fill:#58c39b; }
-html[data-theme="dark"] .projection-chart-legend i.expense,html[data-theme="dark"] .projection-chart-expense { background:#ef837b; fill:#ef837b; }
+.projection-chart-flow-summary .projection-value-income { color:var(--ink); }
+.projection-chart-flow-summary .projection-value-expense { color:var(--ink); }
+html[data-theme="dark"] .projection-chart-legend i.income,html[data-theme="dark"] .projection-chart-income,html[data-theme="dark"] .projection-chart-flow-summary i.income { background:#58c39b; fill:#58c39b; }
+html[data-theme="dark"] .projection-chart-legend i.expense,html[data-theme="dark"] .projection-chart-expense,html[data-theme="dark"] .projection-chart-flow-summary i.expense { background:#ef837b; fill:#ef837b; }
 html[data-theme="dark"] .projection-chart-legend i.balance { background:#f2ce63; }
 html[data-theme="dark"] .projection-chart-line { stroke:#f2ce63; }
 html[data-theme="dark"] .projection-chart-point { fill:#f2ce63; }
-html[data-theme="dark"] .projection-chart-balance-label { fill:#f2ce63; }
+html[data-theme="dark"] .projection-chart-area { fill:#f2ce63; }
 html[data-theme="dark"] .projection-value-income { color:#79d9b3; }
 html[data-theme="dark"] .projection-value-expense { color:#ffaaa3; }
 html[data-theme="dark"] .projection-value-balance { color:#b9e5f1; }
+@media(max-width:600px) { .projection-chart { gap:11px; padding:17px 15px; border-radius:16px; } .projection-chart-heading h3 { font-size:1rem; } .projection-chart-selected { grid-template-columns:1fr; gap:10px; padding-top:12px; } .projection-chart-balance-summary strong { font-size:1.65rem; } .projection-chart-flow-summary { max-width:100%; } .projection-chart-flow-summary b { font-size:.8rem; } .projection-chart-plot svg { width:100%; } .projection-chart-months { margin-top:-10px; } .projection-chart-months button { font-size:.72rem; } }
 @media(max-width:760px) { .finance-projection { grid-template-columns:1fr; padding:20px; } }
 .finance-screen { gap:20px; }
 .finance-source { padding:12px 16px; border-radius:12px; }
