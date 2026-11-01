@@ -1,4 +1,4 @@
-import { Component, lazy, Suspense, type ComponentType, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Component, lazy, Suspense, type ComponentType, type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { BrowserRouter, NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import {
   ArrowUpRight,
@@ -6,6 +6,7 @@ import {
   Check,
   ClipboardCheck,
   Dumbbell,
+  Droplets,
   Eye,
   EyeOff,
   House,
@@ -23,6 +24,7 @@ import "./App.css";
 import { CaptureDialog } from "./components/CaptureDialog";
 import { PwaStatus } from "./components/PwaStatus";
 import { SystemDiagnostics } from "./components/SystemDiagnostics";
+import { WaterScreen } from "./features/water/WaterScreen";
 import { GlobalSearch } from "./components/GlobalSearch";
 import { NotificationsCenter } from "./components/NotificationsCenter";
 import { useGoogleCalendar } from "./features/calendar/useGoogleCalendar";
@@ -91,7 +93,7 @@ const FinanceScreen = lazyWithRecovery(() => import("./features/finance/FinanceS
 const WorkoutScreen = lazyWithRecovery(() => import("./features/workouts/WorkoutEntry").then(m => ({ default: m.WorkoutEntry })), "workouts");
 const AppDataScreen = lazyWithRecovery(() => import("./features/data/AppDataScreen").then(m => ({ default: m.AppDataScreen })), "data");
 const TelegramSettings = lazyWithRecovery(() => import("./features/telegram/TelegramSettings").then(m => ({ default: m.TelegramSettings })), "telegram");
-import { useUiPreferences, updateUiPreferences } from "./preferences/ui-preferences";
+import { useUiPreferences, updateUiPreferences, uiAccents, type UiAccent } from "./preferences/ui-preferences";
 const modules = [
   { path: "/", title: "Hoje", icon: House },
   { path: "/financas", title: "Finanças", icon: Wallet },
@@ -327,8 +329,10 @@ function AppContent() {
               path="/financas"
               element={<Suspense fallback={<p role="status" className="task-feedback">Abrindo Finanças…</p>}><FinanceScreen /></Suspense>}
             />
+            <Route path="/agua" element={<WaterScreen/>}/>
             <Route path="/mais" element={<div className="more-hub"><AccountProfileEditor/><section className="more-destinations" aria-label="Outros módulos">
               <NavLink className="more-destination-secondary" to="/metas"><Target size={26}/><div><h2>Metas</h2><p>Acompanhe seus objetivos e próximos passos.</p></div><ArrowUpRight/></NavLink>
+              <NavLink to="/agua"><Droplets size={26}/><div><h2>Consumo de água</h2><p>Registre seus copos e configure lembretes diários.</p></div><ArrowUpRight/></NavLink>
               <NavLink to="/agenda"><CalendarDays size={26}/><div><h2>Agenda e calendários</h2><p>Planeje compromissos, tarefas e atividades da semana.</p></div><ArrowUpRight/></NavLink>
               <NavLink to="/embarques"><Ship size={26}/><div><h2>Embarques e cursos</h2><p>Controle ciclos offshore, plataformas, cursos e vencimentos.</p></div><ArrowUpRight/></NavLink>
               <NavLink to="/telegram"><Sparkles size={26}/><div><h2>TUUDO no Telegram</h2><p>Consulte informações e registre compromissos pelo chat.</p></div><ArrowUpRight/></NavLink>
@@ -337,7 +341,7 @@ function AppContent() {
               <NavLink to="/financas?view=reconciliation"><ClipboardCheck size={26}/><div><h2>Conciliação financeira</h2><p>Confira os saldos das contas com seus extratos.</p></div><ArrowUpRight/></NavLink>
               <NavLink to="/financas?view=review"><ClipboardCheck size={26}/><div><h2>Revisão do mês</h2><p>Confira categorias, pendências e lançamentos recentes.</p></div><ArrowUpRight/></NavLink>
               <NavLink to="/dados"><Wallet size={26}/><div><h2>Dados e backup</h2><p>Baixe ou restaure todos os dados do seu espaço.</p></div><ArrowUpRight/></NavLink>
-            </section><section className="more-preferences" aria-labelledby="preferences-title"><div><span className="eyebrow">DO SEU JEITO</span><h2 id="preferences-title">Preferências</h2><p>Ajuste aparência, leitura e privacidade dos seus valores.</p></div><div className="preference-actions"><button type="button" className="preference-action" aria-pressed={preferences.theme === "dark"} onClick={() => updateUiPreferences({ theme: preferences.theme === "dark" ? "light" : "dark" })}>{preferences.theme === "dark" ? <Sun size={21}/> : <Moon size={21}/>}<span><b>{preferences.theme === "dark" ? "Usar modo claro" : "Ativar modo escuro"}</b><small>Aparência atual: {preferences.theme === "dark" ? "escura" : "clara"}</small></span></button><button type="button" className="preference-action" aria-pressed={preferences.hideValues} onClick={() => updateUiPreferences({ hideValues: !preferences.hideValues })}>{preferences.hideValues ? <Eye size={21}/> : <EyeOff size={21}/>}<span><b>{preferences.hideValues ? "Mostrar valores" : "Ocultar valores"}</b><small>Privacidade para saldos e lançamentos</small></span></button><button type="button" className="preference-action" aria-pressed={preferences.largeText} onClick={() => updateUiPreferences({ largeText: !preferences.largeText })}><span aria-hidden="true" className="preference-letter">A+</span><span><b>{preferences.largeText ? "Usar texto padrão" : "Aumentar texto"}</b><small>Amplia textos definidos por escala</small></span></button><button type="button" className="preference-action" aria-pressed={preferences.highContrast} onClick={() => updateUiPreferences({ highContrast: !preferences.highContrast })}><span aria-hidden="true" className="preference-letter">◐</span><span><b>{preferences.highContrast ? "Contraste padrão" : "Aumentar contraste"}</b><small>Reforça textos, bordas e foco</small></span></button></div></section><SystemDiagnostics/></div>}/>
+            </section><section className="more-preferences" aria-labelledby="preferences-title"><div><span className="eyebrow">DO SEU JEITO</span><h2 id="preferences-title">Preferências</h2><p>Ajuste aparência, leitura e privacidade dos seus valores.</p></div><div className="preference-actions"><button type="button" className="preference-action" aria-pressed={preferences.theme === "dark"} onClick={() => updateUiPreferences({ theme: preferences.theme === "dark" ? "light" : "dark" })}>{preferences.theme === "dark" ? <Sun size={21}/> : <Moon size={21}/>}<span><b>{preferences.theme === "dark" ? "Usar modo claro" : "Ativar modo escuro"}</b><small>Aparência atual: {preferences.theme === "dark" ? "escura" : "clara"}</small></span></button><button type="button" className="preference-action" aria-pressed={preferences.hideValues} onClick={() => updateUiPreferences({ hideValues: !preferences.hideValues })}>{preferences.hideValues ? <Eye size={21}/> : <EyeOff size={21}/>}<span><b>{preferences.hideValues ? "Mostrar valores" : "Ocultar valores"}</b><small>Privacidade para saldos e lançamentos</small></span></button><button type="button" className="preference-action" aria-pressed={preferences.largeText} onClick={() => updateUiPreferences({ largeText: !preferences.largeText })}><span aria-hidden="true" className="preference-letter">A+</span><span><b>{preferences.largeText ? "Usar texto padrão" : "Aumentar texto"}</b><small>Amplia textos definidos por escala</small></span></button><button type="button" className="preference-action" aria-pressed={preferences.highContrast} onClick={() => updateUiPreferences({ highContrast: !preferences.highContrast })}><span aria-hidden="true" className="preference-letter">◐</span><span><b>{preferences.highContrast ? "Contraste padrão" : "Aumentar contraste"}</b><small>Reforça textos, bordas e foco</small></span></button></div></section><AccentPicker preferences={preferences}/><SystemDiagnostics/></div>}/>
             <Route path="/dados" element={<Suspense fallback={<p role="status" className="task-feedback">Abrindo dados…</p>}><AppDataScreen/></Suspense>}/>
             <Route path="/telegram" element={<Suspense fallback={<p role="status" className="task-feedback">Abrindo Telegram…</p>}><TelegramSettings/></Suspense>}/>
             <Route path="/notificacoes" element={<NotificationsCenter/>}/>
@@ -425,4 +429,8 @@ export default function App() {
       </AuthProvider>
     </BrowserRouter>
   );
+}
+
+function AccentPicker({preferences}:{preferences:ReturnType<typeof useUiPreferences>}) {
+  return <section className="more-preferences" aria-labelledby="accent-title"><div><span className="eyebrow">PERSONALIZAÇÃO</span><h2 id="accent-title">Cor de destaque</h2><p>Escolha uma cor para botões e indicadores. A preferência fica salva neste aparelho.</p></div><div className="preference-accent" role="group" aria-label="Cor de destaque">{Object.entries(uiAccents).map(([key,accent])=><button key={key} type="button" aria-label={accent.label} aria-pressed={preferences.accent===key} title={accent.label} style={{'--swatch':preferences.theme==='dark'?accent.dark:accent.light} as CSSProperties} onClick={()=>updateUiPreferences({accent:key as UiAccent})}><span/>{accent.label}</button>)}</div></section>;
 }

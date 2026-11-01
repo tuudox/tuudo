@@ -90,3 +90,13 @@ Dividendos, JCP, rendimentos de fundos e outros proventos ficam registrados em s
 As posições importadas são uma fotografia do saldo-base. Para evitar reaplicar compras que já estejam nessa fotografia, novas operações anteriores à data-base são bloqueadas. Cada nova operação seleciona a conta de caixa associada (NOMAD/RICO); a moeda da operação precisa corresponder à moeda da conta. Compras debitam valor e taxas; vendas e proventos creditam o valor líquido. Editar ou excluir uma operação conciliada reverte seu efeito e aplica o novo efeito uma vez. Operações antigas, criadas antes da conciliação, não são recalculadas retroativamente; ao editar uma, apenas o novo valor movimenta o saldo, e excluí-la não estorna caixa que nunca foi lançado. O saldo em caixa e o valor estimado dos ativos permanecem separados. Não registre a mesma operação também em Lançamentos. Nenhuma ordem é enviada à corretora. As operações ficam no mesmo retrato financeiro do app e entram no backup completo.
 Validação: testes cobrem compra, venda, provento em USD, limite da posição, data-base, débito/crédito da conta, edição e exclusão sem duplicar o efeito, moeda incompatível, preservação das contas vinculadas e backup completo; teste de fluxo em celular confirma a atualização do saldo NOMAD.
 
+
+## Importação assistida de extrato CSV
+Na Conciliação, os itens sem correspondência podem ser revisados por categoria e importados em lote como receitas ou despesas pagas conforme o sinal do extrato. Descrições idênticas a um lançamento existente, na mesma conta, data, tipo e valor, são vinculadas em vez de duplicadas. Os saldos atuais não são alterados, pois a importação serve para completar o histórico já representado pelo saldo-base. Itens ambíguos devem ser revisados antes de importar; extratos em CSV, não PDF/OFX, são aceitos nesta etapa.
+
+## Metas e simulador
+A nova visão Metas e custos guarda metas de economia dentro do snapshot financeiro e acompanha o valor atualizado manualmente. Criar ou atualizar meta não movimenta contas. O simulador estima o custo acumulado a partir do gasto mensal, período e inflação anual informada; a inflação é uma hipótese editável, sem previsão de mercado ou cálculo de rendimento.
+# Orçamento por categoria
+
+Em **Finanças → Orçamento**, escolha o mês e defina um limite para cada categoria. O TUUDO soma os gastos do mês naquela categoria, compara com o valor planejado e mostra o saldo disponível. Ao chegar a 80% do limite, aparece “Quase no limite”; ao atingir ou ultrapassar 100%, aparece “Limite ultrapassado”. Conta e cartão são consolidados pelo mesmo relatório para evitar somar a fatura novamente. Os limites são separados por mês e moeda e ficam sincronizados na conta autenticada.
+

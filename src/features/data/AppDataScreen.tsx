@@ -3,7 +3,7 @@ import { Download, FileUp, RefreshCw, ShieldCheck } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../auth/auth-state';
 import { supabase } from '../../lib/supabase';
-import { parseAppBackup, type AppBackup, type BackupAgendaEvent, type BackupOffshoreTracking, type BackupTrainingPlan } from './backup';
+import { parseAppBackup, type AppBackup, type BackupAgendaEvent, type BackupOffshoreTracking, type BackupTrainingPlan, type BackupWaterIntake, type BackupWaterPreference } from './backup';
 import type { FinanceData } from '../finance/finance-data';
 import type { Database } from '../../lib/database.types';
 import { defaultDueAlertPreferences } from '../finance/due-alert-preferences';
@@ -31,7 +31,7 @@ export function AppDataScreen() {
       const userId = auth.session.user.id;
       type TaskRow = Pick<Database['public']['Tables']['tasks']['Row'], 'id' | 'title' | 'done' | 'version' | 'created_at' | 'updated_at'>;
       type BudgetRow = Pick<Database['public']['Tables']['category_budgets']['Row'], 'id' | 'month' | 'currency' | 'category' | 'limit_cents' | 'created_at' | 'updated_at'>;
-      const [tasks, budgets, financeResult, preferencesResult, trainingResult, agendaResult, offshoreResult] = await Promise.all([
+      const [tasks, budgets, financeResult, preferencesResult, trainingResult, agendaResult, offshoreResult, waterPreferencesResult, waterIntakesResult] = await Promise.all([
         (async () => {
           const rows: TaskRow[] = [];
           for (let offset = 0; offset < 50000; offset += 1000) {
@@ -57,8 +57,10 @@ export function AppDataScreen() {
         supabase.from('training_plans').select('id,schema_version,state,created_at,updated_at').eq('user_id', userId).maybeSingle(),
         supabase.from('agenda_events').select('id,title,notes,starts_at,duration_minutes,reminder_minutes,created_at,updated_at').eq('user_id',userId).order('starts_at'),
         supabase.from('offshore_tracking').select('schema_version,state,updated_at').eq('user_id',userId).maybeSingle(),
+        supabase.from('water_preferences').select('enabled,target_ml,interval_minutes,start_time,end_time,updated_at').eq('user_id',userId).maybeSingle(),
+        supabase.from('water_intakes').select('id,amount_ml,consumed_at,created_at').eq('user_id',userId).order('consumed_at'),
       ]);
-      if (financeResult.error || preferencesResult.error || trainingResult.error || agendaResult.error || offshoreResult.error) throw new Error('Não foi possível reunir todos os dados. Tente novamente.');
+      if (financeResult.error || preferencesResult.error || trainingResult.error || agendaResult.error || offshoreResult.error || waterPreferencesResult.error || waterIntakesResult.error) throw new Error('Não foi possível reunir todos os dados. Tente novamente.');
       const preferences = preferencesResult.data ?? {
         days_ahead: defaultDueAlertPreferences.daysAhead,
         excluded_account_ids: defaultDueAlertPreferences.excludedAccountIds,
@@ -84,6 +86,8 @@ export function AppDataScreen() {
           training_plans: trainingResult.data ? [{id:trainingResult.data.id,schema_version:1,state:trainingResult.data.state as BackupTrainingPlan['state'],created_at:trainingResult.data.created_at,updated_at:trainingResult.data.updated_at}] : [],
           agenda_events: (agendaResult.data||[]) as BackupAgendaEvent[],
           offshore_snapshot: offshoreResult.data ? { schema_version: 1, state: offshoreResult.data.state as BackupOffshoreTracking['state'], updated_at: offshoreResult.data.updated_at } : null,
+          water_preferences:waterPreferencesResult.data?{enabled:waterPreferencesResult.data.enabled,target_ml:waterPreferencesResult.data.target_ml,interval_minutes:waterPreferencesResult.data.interval_minutes,start_time:waterPreferencesResult.data.start_time,end_time:waterPreferencesResult.data.end_time,updated_at:waterPreferencesResult.data.updated_at} as BackupWaterPreference:null,
+          water_intakes:(waterIntakesResult.data||[]) as BackupWaterIntake[],
         },
       };
       const stamp = new Date().toLocaleString('sv-SE', { timeZone: 'America/Sao_Paulo' }).replace(/[: ]/g, '-');
@@ -93,7 +97,7 @@ export function AppDataScreen() {
       anchor.href = url; anchor.download = `tuudo-backup-${stamp}.json`; anchor.click();
       URL.revokeObjectURL(url);
       const offshore = payload.tables.offshore_snapshot?.state;
-      setMessage(`Cópia completa criada com ${payload.tables.tasks.length} tarefas, ${payload.tables.agenda_events.length} compromissos da Agenda, ${offshore?.cycles.length || 0} ciclos de embarque e ${offshore?.courses.length || 0} cursos, ${payload.tables.category_budgets.length} limites, ${payload.tables.training_plans.length ? 'perfil e planejamento de treinos' : 'sem planejamento de treinos'}, preferências de lembretes e ${payload.tables.finance_snapshot ? 'dados financeiros' : 'sem base financeira'}.`);
+      setMessage(`Cópia completa criada com ${payload.tables.tasks.length} tarefas, ${payload.tables.agenda_events.length} compromissos da Agenda, ${offshore?.cycles.length || 0} ciclos de embarque e ${offshore?.courses.length || 0} cursos, ${payload.tables.category_budgets.length} limites, ${payload.tables.water_intakes?.length||0} registros de água, ${payload.tables.training_plans.length ? 'perfil e planejamento de treinos' : 'sem planejamento de treinos'}, preferências de lembretes e ${payload.tables.finance_snapshot ? 'dados financeiros' : 'sem base financeira'}.`);
       return true;
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Não foi possível criar o arquivo.');

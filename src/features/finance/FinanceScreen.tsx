@@ -20,13 +20,14 @@ import { CashFlowWindow } from './CashFlowWindow';
 import { buildDueAlerts, type DueAlert } from './due-alerts';
 import { defaultDueAlertPreferences, normalizeDueAlertPreferences, readDueAlertPreferences, saveDueAlertPreferences } from './due-alert-preferences';
 import { currentSaoPauloMonth } from './reports-data';
+import { FinancialGoalsScreen } from './FinancialGoalsScreen';
 
 export function FinanceScreen() {
   const auth = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const initialView = searchParams.get('view');
   const [quickOpen, setQuickOpen] = useState(initialView === 'quick');
-  const [view, setView] = useState<'summary' | 'budget' | 'reports' | 'investments' | 'exchange' | 'cards' | 'entries' | 'review' | 'manage' | 'reconciliation'>(
+  const [view, setView] = useState<'summary' | 'budget' | 'goals' | 'reports' | 'investments' | 'exchange' | 'cards' | 'entries' | 'review' | 'manage' | 'reconciliation'>(
     initialView === 'manage' ? 'manage' : initialView === 'reconciliation' ? 'reconciliation' : initialView === 'review' ? 'review' : initialView === 'cards' ? 'cards' : initialView === 'quick' || initialView === 'entries' ? 'entries' : 'summary',
   );
   useEffect(() => {
@@ -83,7 +84,7 @@ export function FinanceScreen() {
   const [cardReviewOnly, setCardReviewOnly] = useState(false);
   useEffect(() => {
     const next = searchParams.get('view');
-    if (next === 'summary' || next === 'budget' || next === 'reports' || next === 'investments' || next === 'exchange' || next === 'cards' || next === 'entries' || next === 'review' || next === 'manage' || next === 'reconciliation') setView(next);
+    if (next === 'summary' || next === 'budget' || next === 'goals' || next === 'reports' || next === 'investments' || next === 'exchange' || next === 'cards' || next === 'entries' || next === 'review' || next === 'manage' || next === 'reconciliation') setView(next);
     setQuery(searchParams.get('q') || '');
     setCardToOpen(searchParams.get('card') || '');
     if (/^\d{4}-(0[1-9]|1[0-2])$/.test(searchParams.get('month') || '')) setMonth(searchParams.get('month')!);
@@ -94,8 +95,8 @@ export function FinanceScreen() {
   const [loadedSnapshotFor, setLoadedSnapshotFor] = useState<string | null>(null);
   const ledger = useRef<HTMLElement>(null);
   const mobileMenu = useRef<HTMLDetailsElement>(null);
-  const viewLabels: Record<typeof view, string> = { summary: 'Resumo e contas', budget: 'Orçamento', reports: 'Análises', investments: 'Patrimônio', exchange: 'Câmbio', cards: 'Faturas', entries: 'Lançamentos', review: 'Revisão do mês', manage: 'Cadastros', reconciliation: 'Conciliação' };
-  const everydayViews: Array<Exclude<typeof view, 'manage' | 'reconciliation'>> = ['summary', 'budget', 'reports', 'investments', 'exchange', 'cards', 'entries', 'review'];
+  const viewLabels: Record<typeof view, string> = { summary: 'Resumo e contas', budget: 'Orçamento', goals:'Metas e custos', reports: 'Análises', investments: 'Patrimônio', exchange: 'Câmbio', cards: 'Faturas', entries: 'Lançamentos', review: 'Revisão do mês', manage: 'Cadastros', reconciliation: 'Conciliação' };
+  const everydayViews: Array<Exclude<typeof view, 'manage' | 'reconciliation'>> = ['summary', 'budget', 'goals', 'reports', 'investments', 'exchange', 'cards', 'entries', 'review'];
   const configurationView = view === 'manage' || view === 'reconciliation';
   useEffect(() => {
     const client = supabase;
@@ -193,7 +194,7 @@ export function FinanceScreen() {
     {financeSync === 'saving' && <p className="finance-sync-message" role="status">Salvando alterações na sua conta…</p>}
     {financeSync === 'error' && loadedSnapshotFor === userId && <p className="finance-sync-message" role="alert">Não foi possível salvar as alterações. Confira sua conexão e tente novamente. <button type="button" className="capture" onClick={() => setSaveAttempt(value => value + 1)}>Tentar novamente</button></p>}
     {!configurationView && <><div className="finance-navigation"><nav className="finance-views" aria-label="Visões financeiras">{everydayViews.map(key => <button key={key} aria-pressed={view === key} onClick={() => selectView(key)}>{viewLabels[key]}</button>)}</nav><button type="button" className="primary finance-launch" onClick={()=>setQuickOpen(true)}><Plus size={18}/>Lançar</button></div><details ref={mobileMenu} className="finance-mobile-menu"><summary><span>Finanças</span><b>{viewLabels[view]}</b><span aria-hidden="true">⌄</span></summary><div className="finance-mobile-menu-list">{everydayViews.map(key => <button key={key} type="button" className={view === key ? 'active' : ''} onClick={() => selectView(key)}>{viewLabels[key]}</button>)}</div></details></>}
-    {view === 'reconciliation' ? <AccountReconciliation data={data} onChange={setData}/> : view === 'manage' ? <AccountManagement data={data} onChange={setData}/> : view === 'budget' ? <BudgetScreen data={data} month={month} currency={currency} userId={auth.session?.user.id}/> : view === 'reports' ? <ReportsScreen data={data} month={month} currency={currency} userId={auth.session?.user.id}/> : view === 'investments' ? <InvestmentsScreen data={data} onChange={setData}/> : view === 'exchange' ? <ExchangeScreen data={data}/> : view === 'entries' || view === 'review' ? <EntriesScreen data={data} month={month} currency={currency} accountFilter={account} focus={entryListFocus} initialQuery={query} reviewMode={view === 'review'} onBackToSummary={()=>{setEntryListFocus(null);setView('summary');}} onMonthChange={changeMonth} onChange={setData} onOpenCards={(reviewOnly=false)=>{setCardToOpen('');selectView('cards',reviewOnly);}}/> : view === 'cards' ? <CardsScreen key={data.cards.map(c => c.id).join(',')+cardToOpen+String(cardReviewOnly)} initialCardId={cardToOpen} reviewCategoryOnly={cardReviewOnly} data={data} month={month} onMonthChange={changeMonth} onChange={setData}/> : <>
+    {view === 'reconciliation' ? <AccountReconciliation data={data} onChange={setData}/> : view === 'manage' ? <AccountManagement data={data} onChange={setData}/> : view === 'budget' ? <BudgetScreen data={data} month={month} currency={currency} userId={auth.session?.user.id} onMonthChange={shift}/> : view === 'goals' ? <FinancialGoalsScreen data={data} onChange={setData}/> : view === 'reports' ? <ReportsScreen data={data} month={month} currency={currency} userId={auth.session?.user.id}/> : view === 'investments' ? <InvestmentsScreen data={data} onChange={setData}/> : view === 'exchange' ? <ExchangeScreen data={data}/> : view === 'entries' || view === 'review' ? <EntriesScreen data={data} month={month} currency={currency} accountFilter={account} focus={entryListFocus} initialQuery={query} reviewMode={view === 'review'} onBackToSummary={()=>{setEntryListFocus(null);setView('summary');}} onMonthChange={changeMonth} onChange={setData} onOpenCards={(reviewOnly=false)=>{setCardToOpen('');selectView('cards',reviewOnly);}}/> : view === 'cards' ? <CardsScreen key={data.cards.map(c => c.id).join(',')+cardToOpen+String(cardReviewOnly)} initialCardId={cardToOpen} reviewCategoryOnly={cardReviewOnly} data={data} month={month} onMonthChange={changeMonth} onChange={setData}/> : <>
     <div className="finance-period"><div><span className="eyebrow">SEU MÊS EM PERSPECTIVA</span><div className="finance-month"><button aria-label="Mês anterior" onClick={() => shift(-1)}><ChevronLeft size={20}/></button><h2 aria-live="polite">{monthName}</h2><button aria-label="Próximo mês" onClick={() => shift(1)}><ChevronRight size={20}/></button></div></div><div className="finance-global-filters"><label>Conta<select aria-label="Conta" value={account} onChange={e => setAccount(e.target.value)}><option value="todas">Todas as contas</option>{accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label><label>Moeda<select aria-label="Moeda" value={currency} onChange={e => {setCurrency(e.target.value);setAccount('todas');}}>{[...new Set(data.accounts.map(a => a.currency))].map(c => <option key={c}>{c}</option>)}</select></label></div></div>
     <section className="finance-projection" aria-label="Projeção do saldo">
       <div><h2>Saldo projetado no fim do mês</h2><p className="projection-context">{account === 'todas' ? 'Todas as contas' : accounts.find(a => a.id === account)?.name} · {currency}</p>{projection ? <strong>{money(projection.projected, currency)}</strong> : <h3>Projeção indisponível para este período</h3>}<p>{projection ? `Base: saldos de ${data.balanceDate?.split('-').reverse().join('/')}. Inclui pendências atrasadas e as previstas até o fim do mês selecionado.` : 'A projeção depende da data-base registrada para os saldos.'}</p></div>

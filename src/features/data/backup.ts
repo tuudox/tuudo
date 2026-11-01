@@ -8,6 +8,8 @@ export type BackupBudget = { id: string; month: string; currency: 'BRL' | 'USD';
 export type BackupTrainingPlan = { id: string; schema_version: 1; state: TrainingPlan; created_at: string; updated_at: string };
 export type BackupAgendaEvent = { id: string; title: string; notes: string; starts_at: string; duration_minutes: number; reminder_minutes: number | null; created_at: string; updated_at: string };
 export type BackupOffshoreTracking = { schema_version: 1; state: OffshoreTracking; updated_at: string };
+export type BackupWaterPreference = { enabled:boolean;target_ml:number;interval_minutes:number;start_time:string;end_time:string;updated_at:string };
+export type BackupWaterIntake = { id:string;amount_ml:number;consumed_at:string;created_at:string };
 export type AppBackup = {
   format: 'tuudo.app.backup';
   version: 1;
@@ -20,6 +22,8 @@ export type AppBackup = {
     training_plans: BackupTrainingPlan[];
     agenda_events: BackupAgendaEvent[];
     offshore_snapshot?: BackupOffshoreTracking | null;
+    water_preferences?: BackupWaterPreference | null;
+    water_intakes?: BackupWaterIntake[];
   };
 };
 
@@ -135,7 +139,13 @@ function validateFinance(state: Row): FinanceData {
     if(line.matchedMovementId){const movement=movements.find(item=>item.id===line.matchedMovementId);if(!movement||movement.accountId!==batch.accountId||movement.status!=='pago')throw new Error('Há itens de extrato vinculados a lançamentos inválidos.');const key=`movement:${movement.id}`;if(reconciledTargets.has(key))throw new Error('Um lançamento foi conciliado mais de uma vez.');reconciledTargets.add(key);}
     if(line.matchedTransferId){const transfer=transfers.find(item=>item.id===line.matchedTransferId);if(!transfer||transfer.status!=='pago'||transfer.fromId!==batch.accountId&&transfer.toId!==batch.accountId)throw new Error('Há itens de extrato vinculados a transferências inválidas.');const key=`transfer:${transfer.id}:${batch.accountId}`;if(reconciledTargets.has(key))throw new Error('Uma transferência foi conciliada mais de uma vez na mesma conta.');reconciledTargets.add(key);}
   }
-  return { ...state, accounts, movements, transfers, cards, charges, investmentOperations, investmentQuotes, statementImports, imported: typeof state.imported === 'boolean' ? state.imported : true } as unknown as FinanceData;
+  const financialGoals=list(state.financialGoals??[],'metas financeiras').map(item=>{
+    const targetCents=amount(item.targetCents),currentCents=amount(item.currentCents);
+    if(targetCents<=0||currentCents<0||currentCents>targetCents)throw new Error('Há metas financeiras com valores inválidos.');
+    return {id:requiredText(item.id),title:requiredText(item.title),targetCents,currentCents,targetDate:item.targetDate===undefined?undefined:date(item.targetDate),createdAt:dateTime(item.createdAt)};
+  });
+  unique(financialGoals);
+  return { ...state, accounts, movements, transfers, cards, charges, investmentOperations, investmentQuotes, statementImports, financialGoals, imported: typeof state.imported === 'boolean' ? state.imported : true } as unknown as FinanceData;
 }
 
 export function validateFinanceSnapshot(value: unknown): FinanceData {
@@ -212,5 +222,8 @@ export function parseAppBackup(raw: string): AppBackup {
       offshore_snapshot = { schema_version: 1, state: normalizeOffshoreTracking(state), updated_at: dateTime(item.updated_at) };
     }
   }
-  return { format: 'tuudo.app.backup', version: 1, exported_at: dateTime(root.exported_at), tables: { tasks, category_budgets: budgets, finance_snapshot, finance_notification_preferences, training_plans, agenda_events, offshore_snapshot } };
+  let water_preferences:BackupWaterPreference|null=null;
+  if(tables.water_preferences!==undefined&&tables.water_preferences!==null){const item=row(tables.water_preferences);const target_ml=Number(item.target_ml),interval_minutes=Number(item.interval_minutes);const start_time=text(item.start_time,8),end_time=text(item.end_time,8);if(typeof item.enabled!=='boolean'||!Number.isInteger(target_ml)||target_ml<250||target_ml>10000||![30,45,60,90,120,180].includes(interval_minutes)||!/^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(start_time)||!/^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(end_time)||start_time>=end_time)throw new Error('As preferências de água do arquivo são inválidas.');water_preferences={enabled:item.enabled,target_ml,interval_minutes,start_time:start_time.slice(0,5),end_time:end_time.slice(0,5),updated_at:dateTime(item.updated_at)};}
+  const waterIntakesSource=tables.water_intakes===undefined?[]:tables.water_intakes;if(!Array.isArray(waterIntakesSource)||waterIntakesSource.length>50000)throw new Error('A lista de consumos de água ultrapassa o limite permitido.');const water_intakes=waterIntakesSource.map(value=>{const item=row(value),amount_ml=Number(item.amount_ml);if(!Number.isInteger(amount_ml)||amount_ml<50||amount_ml>2000)throw new Error('Há um registro de água com volume inválido.');return{id:uuid(item.id),amount_ml,consumed_at:dateTime(item.consumed_at),created_at:dateTime(item.created_at)};});if(new Set(water_intakes.map(item=>item.id)).size!==water_intakes.length)throw new Error('Há identificadores de consumo de água duplicados.');
+  return { format: 'tuudo.app.backup', version: 1, exported_at: dateTime(root.exported_at), tables: { tasks, category_budgets: budgets, finance_snapshot, finance_notification_preferences, training_plans, agenda_events, offshore_snapshot,water_preferences,water_intakes } };
 }

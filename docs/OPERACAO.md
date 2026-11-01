@@ -22,7 +22,7 @@ A política CSP permanece em `Report-Only`. Violações são enviadas ao endpoin
 
 ## Backup e restauração
 
-A tela “Dados e backup” exporta um arquivo JSON completo com tarefas, orçamentos, snapshot financeiro, preferências de alertas, planejamento de treinos, eventos da agenda e dados de embarque. O arquivo é salvo pelo navegador no dispositivo escolhido pelo usuário. A restauração confere estrutura, identificadores, datas, valores e vínculos antes de substituir os dados da conta; ela é transacional no Supabase.
+A tela “Dados e backup” exporta um arquivo JSON completo com tarefas, orçamentos, snapshot financeiro, preferências de alertas, planejamento de treinos, eventos da agenda, dados de embarque, metas de água e registros de consumo. O arquivo é salvo pelo navegador no dispositivo escolhido pelo usuário. A restauração confere estrutura, identificadores, datas, valores e vínculos antes de substituir os dados da conta; ela é transacional no Supabase.
 
 O backup exportado é responsabilidade do titular. Guarde uma cópia fora do dispositivo e teste a restauração com cuidado. O backup não inclui usuários, credenciais, arquivos de mídia externos ou configuração de infraestrutura. Fotos corporais e imagens de exercícios personalizados ficam dentro dos dados do treino e tornam o arquivo maior.
 
@@ -35,6 +35,7 @@ Não há nesta configuração um backup automático integral confirmado. Uma aut
 - Agenda: eventos próprios do TUUDO sincronizados no banco; calendários Google consultados conforme a autorização ativa.
 - Embarques: ciclos, cursos e horas extras em snapshot separado, com importação iniciada pelo usuário.
 - Tarefas: tabela própria com RLS por usuário.
+- Água: meta diária, horários e intervalo de lembretes, mais registros individuais de consumo com RLS por usuário. A rotina push depende da Edge Function `water-reminders`, do job `tuudo-water-reminders` no `pg_cron` e da permissão push em cada aparelho; veja [docs/AGUA.md](AGUA.md).
 
 Eventos e notificações podem depender da permissão e dos limites do navegador. Eventos Google seguem a autorização e as permissões concedidas pelo titular.
 

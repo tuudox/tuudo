@@ -49,3 +49,6 @@ Em **Mais → Saúde do app**, o diagnóstico mostra a conexão do aparelho, o e
 - Para desativar, desligue a opção no TUUDO. Para pausar a agenda global, remova o job `tuudo-weekly-telegram-investment-news` do `pg_cron`; não é necessário remover segredos compartilhados com as outras notificações.
 
 O envio não deve ser considerado ativo até a migration e a função estarem publicadas, o bot configurado, o chat vinculado e uma mensagem de teste confirmada no Telegram.
+
+## Consulta de orçamento pelo Telegram
+Com o bot vinculado, envie **orçamento** ou **limites** para ver os limites e gastos categorizados do mês. Após confirmar uma despesa ou compra no cartão, o bot também envia um aviso para categorias que atingiram 80% ou mais do limite mensal. O cálculo reutiliza `category_budgets` e o snapshot financeiro existentes, considera compras de cartão e ignora pagamentos de fatura vinculados para não contar duas vezes. Não requer novas credenciais nem um provedor de IA; exige os limites de categoria cadastrados no TUUDO.

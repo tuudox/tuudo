@@ -15,14 +15,15 @@ self.addEventListener('push', event => {
   const body = typeof payload.body === 'string' ? payload.body : 'Há contas ou faturas próximas do vencimento. Abra o TUUDO para conferir.';
   const workout=payload.kind==='workout-rest';
   const agenda=payload.kind==='agenda-event';
+  const water=payload.kind==='water-reminder';
   event.waitUntil(self.registration.showNotification(title, {
     body,
     icon: '/icon-192.png',
     badge: '/icon-192.png',
     silent: false,
     renotify: workout,
-    tag: (workout||agenda) && typeof payload.tag==='string' ? payload.tag : 'tuudo-due-reminder',
-    data: { url: workout ? '/treinos' : agenda && typeof payload.url==='string' ? payload.url : '/financas' },
+    tag: (workout||agenda||water) && typeof payload.tag==='string' ? payload.tag : 'tuudo-due-reminder',
+    data: { url: workout ? '/treinos' : water ? '/agua' : agenda && typeof payload.url==='string' ? payload.url : '/financas' },
   }));
 });
 
@@ -30,7 +31,7 @@ self.addEventListener('notificationclick', event => {
   event.notification.close();
   event.waitUntil((async () => {
     const targetPath=event.notification.data?.url;
-    const safeTarget=targetPath==='/treinos'||typeof targetPath==='string'&&targetPath.startsWith('/agenda?date=')?targetPath:'/financas';
+    const safeTarget=targetPath==='/treinos'||targetPath==='/agua'||typeof targetPath==='string'&&targetPath.startsWith('/agenda?date=')?targetPath:'/financas';
     const targetUrl = new URL(safeTarget, self.location.origin).href;
     const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     for (const client of windows) {

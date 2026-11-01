@@ -13,7 +13,8 @@ export type InvoiceLink = {cardId:string;month:string;accountId:string;movementI
 export type AccountReconciliation = {id:string;accountId:string;date:string;appBalanceCents:number;statementBalanceCents:number;note:string;recordedAt:string};
 export type StatementLine = {id:string;date:string;description:string;signedCents:number;matchedMovementId?:string;matchedTransferId?:string};
 export type StatementImport = {id:string;accountId:string;sourceName:string;fingerprint:string;importedAt:string;startDate:string;endDate:string;rows:StatementLine[]};
-export type FinanceData = { accounts: Account[]; movements: Movement[]; transfers:Transfer[]; cards: Card[]; charges: CardCharge[]; imported: boolean; balanceDate: string | null; edited?:boolean; cardRecurring?:CardRecurring[]; invoiceLinks?:InvoiceLink[]; investments?:Investment[]; investmentOperations?:InvestmentOperation[]; investmentQuotes?:InvestmentQuote[]; investmentHistory?:InvestmentHistoryPoint[]; exchanges?:Exchange[]; accountReconciliations?:AccountReconciliation[]; statementImports?:StatementImport[] };
+export type FinancialGoal = {id:string;title:string;targetCents:number;currentCents:number;targetDate?:string;createdAt:string};
+export type FinanceData = { accounts: Account[]; movements: Movement[]; transfers:Transfer[]; cards: Card[]; charges: CardCharge[]; imported: boolean; balanceDate: string | null; edited?:boolean; cardRecurring?:CardRecurring[]; invoiceLinks?:InvoiceLink[]; investments?:Investment[]; investmentOperations?:InvestmentOperation[]; investmentQuotes?:InvestmentQuote[]; investmentHistory?:InvestmentHistoryPoint[]; exchanges?:Exchange[]; accountReconciliations?:AccountReconciliation[]; statementImports?:StatementImport[]; financialGoals?:FinancialGoal[] };
 type Row = Record<string, unknown>;
 const object = (v: unknown): Row => {
   if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error('Estrutura do backup inválida.');
@@ -84,7 +85,7 @@ export const emptyFinance: FinanceData = {
   imported: false,
   balanceDate: null,
   accounts: [], movements: [], transfers: [], cards: [], charges: [],
-  cardRecurring: [], invoiceLinks: [], investments: [], investmentOperations:[], exchanges: [], accountReconciliations:[], statementImports:[],
+  cardRecurring: [], invoiceLinks: [], investments: [], investmentOperations:[], exchanges: [], accountReconciliations:[], statementImports:[], financialGoals:[],
 };
 import { areValuesHidden } from '../../preferences/ui-preferences';
 

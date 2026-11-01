@@ -163,7 +163,31 @@ async function queueImageExpense(userId: string, chat: number, expense: { title:
   const keyboard = Array.from({ length: Math.ceil(buttons.length / 2) }, (_, index) => buttons.slice(index * 2, index * 2 + 2));
   return send(chat, `<b>Recibo reconhecido</b>\n${amount} · ${html(expense.title)}\nCategoria: ${html(category)}\nData: ${expense.date}${expense.notes ? `\nNota: ${html(expense.notes)}` : ''}\n\nOnde você pagou?`, { inline_keyboard: keyboard });
 }
+async function budgetRows(userId:string,month:string){
+  const [snapshot,budgetResult]=await Promise.all([
+    db!.from('finance_snapshots').select('state').eq('user_id',userId).maybeSingle(),
+    db!.from('category_budgets').select('category,limit_cents,currency').eq('user_id',userId).eq('month',`${month}-01`).gt('limit_cents',0),
+  ]);
+  if(snapshot.error)throw snapshot.error;if(budgetResult.error)throw budgetResult.error;
+  const state=(snapshot.data?.state||{}) as Record<string,any>;
+  const accounts=Array.isArray(state.accounts)?state.accounts as Array<{id:string;currency?:string}>:[];
+  const linked=new Set((Array.isArray(state.invoiceLinks)?state.invoiceLinks:[]).flatMap((link:any)=>Array.isArray(link.movementIds)?link.movementIds:[]));
+  const totals=new Map<string,number>();const add=(currency:string,category:string,cents:number)=>{const key=`${currency}|${category}`;totals.set(key,(totals.get(key)||0)+cents);};
+  for(const movement of Array.isArray(state.movements)?state.movements:[])if(movement.type==='despesa'&&String(movement.date||'').startsWith(month)&&!linked.has(movement.id)){const currency=accounts.find(account=>account.id===movement.accountId)?.currency||'BRL';add(currency,String(movement.category||'Sem categoria'),Number(movement.cents)||0);}
+  if(month&&Array.isArray(state.charges))for(const charge of state.charges)if(charge.month===month)add('BRL',String(charge.category||'Sem categoria'),Number(charge.cents)||0);
+  return (budgetResult.data||[]).map((budget:any)=>({category:String(budget.category),currency:String(budget.currency||'BRL'),limit:Number(budget.limit_cents)||0,spent:totals.get(`${String(budget.currency||'BRL')}|${String(budget.category)}`)||0}));
+}
+function currencyAmount(cents:number,currency:string){return new Intl.NumberFormat('pt-BR',{style:'currency',currency}).format(cents/100);}
+async function budgetNotice(userId:string,month:string,onlyAlerts=false){
+  const rows=await budgetRows(userId,month);if(!rows.length)return '';
+  const filtered=rows.filter(row=>row.limit>0&&(!onlyAlerts||row.spent/row.limit>=0.8));if(!filtered.length)return '';
+  return filtered.sort((a,b)=>b.spent/Math.max(1,b.limit)-a.spent/Math.max(1,a.limit)).map(row=>{const percent=Math.round(row.spent/row.limit*100);const label=percent>=100?'🔴 acima do limite':percent>=80?'🟠 perto do limite':'🟢 dentro do limite';return `${label} · ${html(row.category)}: ${currencyAmount(row.spent,row.currency)} de ${currencyAmount(row.limit,row.currency)} (${percent}%)`;}).join('\n');
+}
 async function query(userId: string, chat: number, text: string) {
+  if(/\b(or[cç]amento|limites?|estou perto do limite)\b/i.test(text)){
+    const summary=await budgetNotice(userId,today().slice(0,7));
+    return send(chat,summary?`<b>Orçamento deste mês</b>\n${summary}`:'Não encontrei limites de categoria cadastrados para este mês. Você pode defini-los em Finanças → Orçamento.');
+  }
   if (/\b(saldo|quanto tenho|meu dinheiro)\b/i.test(text)) {
     const { data, error } = await db!.from('finance_snapshots').select('state').eq('user_id', userId).maybeSingle();
     if (error) throw error;
@@ -201,7 +225,7 @@ async function query(userId: string, chat: number, text: string) {
     const money = (cents: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(cents / 100);
     return send(chat, `<b>Despesas deste mês:</b> ${money(totalCents)}${recent.length ? `\n${recent.map(item => `${html(item.date)} · ${html(item.title)} · ${money(item.cents)}${item.method ? ` · ${html(item.method)}` : ''}`).join('\n')}` : '\nNenhuma despesa encontrada.'}`);
   }
-  return send(chat, 'Posso consultar saldo, despesas do mês e compromissos de hoje ou amanhã. Também registro despesas e compromissos após sua confirmação. Envie /ajuda para ver exemplos.');
+  return send(chat, 'Posso consultar saldo, despesas, orçamento e compromissos de hoje ou amanhã. Também registro despesas e compromissos após sua confirmação. Envie /ajuda para ver exemplos.');
 }
 async function message(msg: Message) {
   const chat = msg.chat.id, audioFile = msg.voice || msg.audio;
@@ -256,7 +280,7 @@ async function message(msg: Message) {
     const category = inferExpenseCategory(expense.title, caption);
     return queueImageExpense(linked.user_id, chat, expense, category);
   }
-  if (/^\/(ajuda|help)(?:@\w+)?$/i.test(text)) return send(chat, '<b>Consultas</b>\n• saldo\n• despesas do mês\n• agenda hoje / agenda amanhã\n\n<b>Registros</b>\n• gastei 42,50 no almoço\n• gastei 64,16 de GNV no cartão Bradesco\n• despesa pendente de 80 reais na farmácia\n• marcar dentista amanhã às 14h\n• marcar reunião 25/10 às 10:30 obs: levar os exames\n• envie uma mensagem de voz para ditar uma despesa\n• envie uma foto nítida do recibo para extrair valor e estabelecimento\n\nPara ler voz e recibos, a mídia é enviada ao Google Gemini. No nível gratuito, a Google pode usar esses dados para melhorar seus produtos. O TUUDO sempre mostra uma prévia e só salva depois da sua confirmação.');
+  if (/^\/(ajuda|help)(?:@\w+)?$/i.test(text)) return send(chat, '<b>Consultas</b>\n• saldo\n• despesas do mês\n• orçamento / limites\n• agenda hoje / agenda amanhã\n\n<b>Registros</b>\n• gastei 42,50 no almoço\n• gastei 64,16 de GNV no cartão Bradesco\n• despesa pendente de 80 reais na farmácia\n• marcar dentista amanhã às 14h\n• marcar reunião 25/10 às 10:30 obs: levar os exames\n• envie uma mensagem de voz para ditar uma despesa\n• envie uma foto nítida do recibo para extrair valor e estabelecimento\n\nPara ler voz e recibos, a mídia é enviada ao Google Gemini. No nível gratuito, a Google pode usar esses dados para melhorar seus produtos. O TUUDO sempre mostra uma prévia e só salva depois da sua confirmação.');
   if (/^\/sair(?:@\w+)?$/i.test(text)) {
     const result = await db!.from('telegram_connections').delete().eq('user_id', linked.user_id).eq('chat_id', String(chat));
     return send(chat, result.error ? 'Não consegui desconectar agora.' : 'Telegram desconectado da sua conta TUUDO.');
@@ -389,6 +413,10 @@ async function callback(update: Update) {
     });
   } catch (error) {
     console.error('telegram_confirmation_ui_update_failed', { error: error instanceof Error ? error.message : String(error) });
+  }
+  if(result.data.kind==='expense'){
+    try{const payload=result.data.payload as {date?:string};const month=(payload.date||today()).slice(0,7);const notice=await budgetNotice(linked.user_id,month,true);if(notice)await send(msg.chat.id,`<b>Atenção ao orçamento de ${html(month)}</b>\n${notice}`);}
+    catch(error){console.error('telegram_budget_notice_failed',{code:error&&typeof error==='object'&&'code' in error?String(error.code):'unknown'});}
   }
 }
 

@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Check, Pencil, Plus, Target } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Pencil, Plus, Target } from 'lucide-react';
 import { money, type FinanceData } from './finance-data';
 import { budgetSpendingByCategory } from './reports-data';
 import { supabase } from '../../lib/supabase';
 
-type BudgetScreenProps = { data: FinanceData; month: string; currency: string; userId?: string };
+type BudgetScreenProps = { data: FinanceData; month: string; currency: string; userId?: string; onMonthChange?: (delta:number)=>void };
 type BudgetMap = Record<string, number>;
 const emptyBudgetMap: BudgetMap = {};
 
-export function BudgetScreen({ data, month, currency, userId }: BudgetScreenProps) {
+export function BudgetScreen({ data, month, currency, userId, onMonthChange }: BudgetScreenProps) {
   const [budgetState, setBudgetState] = useState<Record<string, BudgetMap>>({});
   const [loadedBudgetKeys, setLoadedBudgetKeys] = useState<Set<string>>(()=>new Set());
   const [syncing, setSyncing] = useState(false);
@@ -50,7 +50,7 @@ export function BudgetScreen({ data, month, currency, userId }: BudgetScreenProp
 
   const totalLimit = rows.reduce((n, row) => n + row.limit, 0);
   const totalSpent = rows.reduce((n, row) => n + row.spent, 0);
-  const monthLabel = new Intl.DateTimeFormat('pt-BR', { month: 'long' }).format(new Date(`${month}-15T12:00:00`));
+  const monthLabelTitle = new Intl.DateTimeFormat('pt-BR', { month: 'long', year:'numeric' }).format(new Date(`${month}-15T12:00:00`));
   function save(category: string) {
     const cents = Math.round(Number(draft.replace(',', '.')) * 100);
     if (!Number.isFinite(cents) || cents < 0) return;
@@ -82,12 +82,12 @@ export function BudgetScreen({ data, month, currency, userId }: BudgetScreenProp
 
   return <section className="budget-screen" aria-labelledby="budget-title">
     <div className="budget-hero">
-      <div><span className="eyebrow">Plano do mês</span><h2 id="budget-title">Seu orçamento em {monthLabel}</h2><p>Seus limites. Seu ritmo de gastos.</p></div>
+      <div><span className="eyebrow">Plano do mês</span><h2 id="budget-title">Seu orçamento</h2><p>Defina quanto quer gastar por categoria e acompanhe o progresso.</p><div className="budget-month-picker"><button type="button" aria-label="Mês anterior" onClick={()=>onMonthChange?.(-1)}><ChevronLeft size={18}/></button><strong aria-live="polite">{monthLabelTitle}</strong><button type="button" aria-label="Próximo mês" onClick={()=>onMonthChange?.(1)}><ChevronRight size={18}/></button></div></div>
       <div className="budget-hero-mark" aria-hidden="true"><Target size={27}/><strong>{totalLimit ? `${Math.round(totalSpent / totalLimit * 100)}%` : '—'}</strong><span>utilizado</span></div>
     </div>
     <div className="budget-overview"><div><span>Planejado</span><strong>{money(totalLimit, currency)}</strong></div><div><span>Comprometido</span><strong>{money(totalSpent, currency)}</strong></div><div><span>Disponível</span><strong className={totalLimit - totalSpent < 0 ? 'budget-negative' : ''}>{money(totalLimit - totalSpent, currency)}</strong></div></div>
     <div className="budget-head"><div><h3>Limites por categoria</h3><p>Cartão e conta entram juntos para você não contar o mesmo gasto duas vezes.</p></div><label className="budget-add"><input aria-label="Nova categoria" placeholder="Nova categoria" value={newCategory} onChange={e => setNewCategory(e.target.value)} onKeyDown={e => e.key === 'Enter' && addCategory()}/><button type="button" onClick={addCategory} aria-label="Adicionar categoria"><Plus size={18}/></button></label></div>
-    <div className="budget-list">{rows.map(row => <article className="budget-row" key={row.category}><div className="budget-row-top"><div><h4>{row.category}</h4><span>{row.limit ? `${money(row.spent, currency)} de ${money(row.limit, currency)}` : 'Defina um limite para acompanhar'}</span></div>{editing === row.category ? <div className="budget-edit"><label><span className="sr-only">Limite de {row.category}</span><input autoFocus inputMode="decimal" value={draft} onChange={e => setDraft(e.target.value)} onKeyDown={e => e.key === 'Enter' && save(row.category)} placeholder="0,00"/></label><button type="button" onClick={() => save(row.category)} aria-label={`Salvar limite de ${row.category}`}><Check size={16}/></button></div> : <button type="button" className="budget-pencil" onClick={() => { setEditing(row.category); setDraft(row.limit ? (row.limit / 100).toFixed(2).replace('.', ',') : ''); }} aria-label={`Editar limite de ${row.category}`}><Pencil size={16}/></button>}</div><div className="budget-track" aria-label={`${row.percent}% utilizado`}><span className={row.percent >= 100 ? 'over' : row.percent >= 80 ? 'near' : ''} style={{ width: `${row.percent}%` }}/></div><div className="budget-row-bottom"><span>{row.limit === 0 ? 'Sem limite' : row.remaining < 0 ? `Acima em ${money(Math.abs(row.remaining), currency)}` : `Restam ${money(row.remaining, currency)}`}</span><b>{row.percent}%</b></div></article>)}</div>
+    <div className="budget-list">{rows.map(row => <article className={`budget-row${row.limit>0&&row.percent>=100?' budget-over-limit':row.limit>0&&row.percent>=80?' budget-near-limit':''}`} key={row.category}><div className="budget-row-top"><div><h4>{row.category}</h4><span>{row.limit ? `${money(row.spent, currency)} de ${money(row.limit, currency)}` : 'Defina um limite para acompanhar'}</span></div>{editing === row.category ? <div className="budget-edit"><label><span className="sr-only">Limite de {row.category}</span><input autoFocus inputMode="decimal" value={draft} onChange={e => setDraft(e.target.value)} onKeyDown={e => e.key === 'Enter' && save(row.category)} placeholder="0,00"/></label><button type="button" onClick={() => save(row.category)} aria-label={`Salvar limite de ${row.category}`}><Check size={16}/></button></div> : <button type="button" className="budget-pencil" onClick={() => { setEditing(row.category); setDraft(row.limit ? (row.limit / 100).toFixed(2).replace('.', ',') : ''); }} aria-label={`Editar limite de ${row.category}`}><Pencil size={16}/></button>}</div><div className="budget-track" aria-label={`${row.percent}% utilizado`}><span className={row.percent >= 100 ? 'over' : row.percent >= 80 ? 'near' : ''} style={{ width: `${row.percent}%` }}/></div><div className="budget-row-bottom"><span>{row.limit === 0 ? 'Sem limite' : row.remaining < 0 ? `Acima em ${money(Math.abs(row.remaining), currency)}` : `Restam ${money(row.remaining, currency)}`}</span><b>{row.limit>=0?`${row.percent}%`:''}</b></div>{row.limit>0&&row.percent>=100?<span className="budget-status">Limite ultrapassado</span>:row.limit>0&&row.percent>=80?<span className="budget-status">Quase no limite</span>:null}</article>)}</div>
     {syncError && <p className="budget-sync-error" role="alert">{syncError}</p>}
     <p className="budget-note"><Target size={16}/> {userId ? (syncing ? 'Salvando seus limites…' : loadingBudgets ? 'Carregando seus limites…' : 'Seus limites ficam salvos na sua conta TUUDO.') : 'Entre na sua conta para manter seus limites salvos.'} O orçamento não altera lançamentos, faturas ou saldos.</p>
   </section>;

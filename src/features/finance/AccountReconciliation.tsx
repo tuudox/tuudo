@@ -1,7 +1,7 @@
 import {useMemo,useRef,useState,type ChangeEvent,type FormEvent} from 'react';
 import {AlertTriangle,CheckCircle2,ClipboardCheck,FileUp,Link2,Unlink2,UploadCloud} from 'lucide-react';
 import {money,type FinanceData,type StatementImport,type StatementLine} from './finance-data';
-import {importStatement,linkStatementLine,parseStatementBalance,parseStatementCsv,removeStatementImport,saveAccountReconciliation,statementCandidates,unlinkStatementLine,type StatementCandidate} from './reconciliation-actions';
+import {importStatement,importUnmatchedStatementLines,linkStatementLine,parseStatementBalance,parseStatementCsv,removeStatementImport,saveAccountReconciliation,statementCandidates,unlinkStatementLine,type StatementCandidate} from './reconciliation-actions';
 import {maskAmount} from './entry-actions';
 
 function todayLocal(){const date=new Date();return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;}
@@ -25,6 +25,7 @@ export function AccountReconciliation({data,onChange}:{data:FinanceData;onChange
   const [statementNotice,setStatementNotice]=useState('');
   const [selectedImportId,setSelectedImportId]=useState('');
   const [selectedCandidates,setSelectedCandidates]=useState<Record<string,string>>({});
+  const [statementCategories,setStatementCategories]=useState<Record<string,string>>({});
   const fileRef=useRef<HTMLInputElement>(null);
   const statementCents=useMemo(()=>{try{return statementBalance?parseStatementBalance(statementBalance):null;}catch{return null;}},[statementBalance]);
   const difference=statementCents===null||!account?null:statementCents-account.balance;
@@ -69,6 +70,17 @@ export function AccountReconciliation({data,onChange}:{data:FinanceData;onChange
     if(!window.confirm(`Excluir o extrato “${batch.sourceName}” e seus vínculos? Os lançamentos do TUUDO serão preservados.`))return;
     onChange(removeStatementImport(data,batch.id));setSelectedImportId('');setStatementNotice('Extrato e vínculos removidos. Os lançamentos financeiros foram preservados.');
   }
+  function importMissing(batch:StatementImport){
+    const count=batch.rows.filter(line=>!line.matchedMovementId&&!line.matchedTransferId).length;if(!count)return;
+    if(!window.confirm(`Importar ${count} item(ns) sem correspondência como lançamentos pagos? Os saldos atuais das contas não serão alterados; o arquivo será registrado como histórico.`))return;
+    try{const result=importUnmatchedStatementLines(data,batch.id,statementCategories);onChange(result.data);setStatementNotice(`${result.imported} lançamento(s) importado(s) e ${result.alreadyInTuudo} já existente(s) vinculado(s). Saldos preservados.`);setStatementError('');}
+    catch(reason){setStatementError(reason instanceof Error?reason.message:'Não foi possível importar os itens.');}
+  }
+  function categorySuggestion(line:StatementLine){
+    const normalize=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR');
+    const found=[...data.movements.filter(item=>item.accountId===account?.id).map(item=>({title:item.title,category:item.category})),...data.charges.map(item=>({title:item.title,category:item.category}))].find(item=>normalize(item.title)===normalize(line.description));
+    return found?.category||'Sem categoria';
+  }
   return <section className="account-reconciliation" aria-labelledby="reconciliation-title">
     <header className="reconciliation-hero"><div><span className="eyebrow">SALDOS E EXTRATOS</span><h2 id="reconciliation-title">Conciliação de contas</h2><p>Compare os itens do extrato com seus lançamentos, encontre diferenças e confira o saldo final da conta.</p></div><ClipboardCheck size={34} aria-hidden="true"/></header>
     {!activeAccounts.length?<p className="panel reconciliation-empty">Cadastre uma conta em Cadastros para começar a conferir saldos.</p>:<>
@@ -81,12 +93,14 @@ export function AccountReconciliation({data,onChange}:{data:FinanceData;onChange
           <div className="statement-batch-controls"><label>Extrato importado<select aria-label="Extrato importado" value={currentBatch?.id||''} onChange={event=>setSelectedImportId(event.target.value)}>{batches.map(batch=><option key={batch.id} value={batch.id}>{batch.sourceName} · {displayDate(batch.startDate)} a {displayDate(batch.endDate)}</option>)}</select></label>{currentBatch&&<button type="button" className="statement-remove" onClick={()=>removeBatch(currentBatch)}>Excluir extrato</button>}</div>
           {currentBatch&&<>
             <div className="statement-summary" aria-label="Resumo da conciliação"><article><span>Linhas no extrato</span><strong>{matchingTotals.rows}</strong></article><article><span>Vinculadas</span><strong>{matchingTotals.linked}</strong></article><article className={matchingTotals.unlinked?'statement-summary-alert':''}><span>Sem lançamento no TUUDO</span><strong>{matchingTotals.unlinked}</strong></article><article className={matchingTotals.appOnly.length?'statement-summary-alert':''}><span>Só no TUUDO</span><strong>{matchingTotals.appOnly.length}</strong></article></div>
+            {matchingTotals.unlinked>0&&<div className="statement-bulk-import"><p>Revise as categorias dos itens sem correspondência e importe o extrato em lote. Lançamentos já reconhecidos no TUUDO serão apenas vinculados.</p><button type="button" className="primary" onClick={()=>importMissing(currentBatch)}>Revisar e importar {matchingTotals.unlinked} item(ns)</button></div>}
             {matchingTotals.divergent>0&&<p className="statement-variance" role="status"><AlertTriangle size={17}/>{matchingTotals.divergent} vínculo(s) com valor diferente. Confira a diferença antes de encerrar a conciliação.</p>}
             <div className="statement-line-list" aria-label="Itens do extrato">
               {currentBatch.rows.map(line=>{
                 const matched=candidateForLine(data,currentBatch.accountId,line);const candidates=statementCandidates(data,currentBatch.accountId,line,line.id);const selected=selectedCandidates[line.id]||candidates[0]&&`${candidates[0].kind}:${candidates[0].id}`||'';const delta=matched?line.signedCents-matched.signedCents:0;
                 return <article className={'statement-line'+(matched?' is-linked':'')} key={line.id}>
                   <div className="statement-line-main"><span className={matched&&delta===0?'reconciliation-status-good':'reconciliation-status-open'}>{matched&&delta===0?<CheckCircle2 size={18}/>:<AlertTriangle size={18}/>}</span><div><h4>{line.description}</h4><p>{displayDate(line.date)} · Extrato</p></div><strong>{money(line.signedCents,account?.currency)}</strong></div>
+                  {!matched&&<label className="statement-import-category">Categoria sugerida — revise antes de importar<select aria-label={`Categoria de ${line.description}`} value={statementCategories[line.id]??categorySuggestion(line)} onChange={event=>setStatementCategories(current=>({...current,[line.id]:event.target.value}))}>{[...new Set(['Sem categoria','Alimentação','Transporte','Saúde','Casa','Lazer','Trabalho','Outros',...data.movements.map(item=>item.category),...data.charges.map(item=>item.category)])].sort((a,b)=>a.localeCompare(b,'pt-BR')).map(category=><option key={category} value={category}>{category}</option>)}</select></label>}
                   {matched?<div className="statement-match-detail"><p><Link2 size={15}/><span>TUUDO: {matched.description} · {displayDate(matched.date)} · {money(matched.signedCents,account?.currency)}</span></p>{delta!==0&&<small>Diferença de valor: {money(delta,account?.currency)}</small>}<button type="button" className="statement-unlink" aria-label={`Desvincular ${line.description}`} onClick={()=>{onChange(unlinkStatementLine(data,currentBatch.id,line.id));setStatementNotice('Vínculo removido.');}}><Unlink2 size={15}/>Desvincular</button></div>:<div className="statement-link-controls">{candidates.length>0?<><label>Possível lançamento do TUUDO<select aria-label={`Possível lançamento para ${line.description}`} value={selected} onChange={event=>setSelectedCandidates(current=>({...current,[line.id]:event.target.value}))}>{candidates.map(candidate=><option key={`${candidate.kind}:${candidate.id}`} value={`${candidate.kind}:${candidate.id}`}>{candidate.description} · {displayDate(candidate.date)} · {money(candidate.signedCents,account?.currency)}{candidate.signedCents===line.signedCents?' · valor igual':''}</option>)}</select></label><button type="button" className="secondary" onClick={()=>linkLine(currentBatch,line)}>Vincular</button></>:<span>Sem lançamento correspondente no TUUDO</span>}</div>}
                 </article>;
               })}

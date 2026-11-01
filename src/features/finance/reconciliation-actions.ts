@@ -139,3 +139,18 @@ export function unlinkStatementLine(data:FinanceData,importId:string,lineId:stri
 export function removeStatementImport(data:FinanceData,importId:string):FinanceData{
   return {...data,statementImports:(data.statementImports||[]).filter(batch=>batch.id!==importId),edited:true};
 }
+export function importUnmatchedStatementLines(data:FinanceData,importId:string,categories:Record<string,string>):{data:FinanceData;imported:number;alreadyInTuudo:number}{
+  const batch=(data.statementImports||[]).find(item=>item.id===importId);if(!batch)throw new Error('O extrato não está mais disponível.');
+  if(!data.accounts.some(item=>item.id===batch.accountId))throw new Error('A conta do extrato não está mais disponível.');
+  const linked=new Set<string>();for(const other of data.statementImports||[])for(const row of other.rows){if(row.matchedMovementId)linked.add(`movement:${row.matchedMovementId}`);if(row.matchedTransferId)linked.add(`transfer:${row.matchedTransferId}`);}
+  const normalize=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR').replace(/[^a-z0-9]+/g,' ').trim();
+  const movements=[...data.movements];let imported=0,alreadyInTuudo=0;
+  const rows=batch.rows.map(line=>{if(line.matchedMovementId||line.matchedTransferId)return line;
+    const description=normalize(line.description);const existing=movements.find(item=>!linked.has(`movement:${item.id}`)&&item.accountId===batch.accountId&&item.status==='pago'&&item.date===line.date&&item.cents===Math.abs(line.signedCents)&&item.type===(line.signedCents>=0?'receita':'despesa')&&normalize(item.title)===description);
+    if(existing){linked.add(`movement:${existing.id}`);alreadyInTuudo++;return {...line,matchedMovementId:existing.id};}
+    const title=line.description.trim().slice(0,160)||'Lançamento importado do extrato';const category=(categories[line.id]||'Sem categoria').trim().slice(0,100)||'Sem categoria';
+    const movement={id:crypto.randomUUID(),accountId:batch.accountId,category,title,date:line.date,cents:Math.abs(line.signedCents),type:line.signedCents>=0?'receita' as const:'despesa' as const,status:'pago' as const,recordedAt:new Date().toISOString()};
+    movements.push(movement);linked.add(`movement:${movement.id}`);imported++;return {...line,matchedMovementId:movement.id};
+  });
+  return {data:{...data,movements,statementImports:(data.statementImports||[]).map(item=>item.id===batch.id?{...item,rows}:item),edited:true},imported,alreadyInTuudo};
+}

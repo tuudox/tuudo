@@ -29,6 +29,24 @@ export type Database = {
         Update: { month?: string; currency?: string; category?: string; limit_cents?: number };
         Relationships: [];
       };
+      water_preferences: {
+        Row: { user_id:string; enabled:boolean; target_ml:number; interval_minutes:number; start_time:string; end_time:string; updated_at:string };
+        Insert: { user_id:string; enabled?:boolean; target_ml?:number; interval_minutes?:number; start_time?:string; end_time?:string };
+        Update: { enabled?:boolean; target_ml?:number; interval_minutes?:number; start_time?:string; end_time?:string };
+        Relationships: [];
+      };
+      water_intakes: {
+        Row: { id:string; user_id:string; amount_ml:number; consumed_at:string; created_at:string };
+        Insert: { id?:string; user_id:string; amount_ml:number; consumed_at?:string };
+        Update: { amount_ml?:number; consumed_at?:string };
+        Relationships: [];
+      };
+      water_reminder_deliveries: {
+        Row: { user_id:string; local_date:string; slot_number:number; created_at:string };
+        Insert: { user_id:string; local_date:string; slot_number:number };
+        Update: never;
+        Relationships: [];
+      };
       finance_snapshots: {
         Row: { id: string; user_id: string; schema_version: number; state: Record<string, unknown>; created_at: string; updated_at: string };
         Insert: { id?: string; user_id: string; schema_version?: number; state: Record<string, unknown> };

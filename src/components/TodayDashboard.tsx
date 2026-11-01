@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { ArrowUpRight, CalendarDays, Check, ChevronRight, Dumbbell, Plus, Sparkles, Wallet } from 'lucide-react';
+import { ArrowUpRight, CalendarDays, Check, ChevronRight, Droplets, Dumbbell, Plus, Sparkles, Wallet } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
 import { DayOverview } from './DayOverview';
 import { CalendarPanel } from '../features/calendar/CalendarPanel';
@@ -110,6 +110,7 @@ export function TodayDashboard({ tasks, loading, error, taskList, calendar, demo
   });
   return <div className="today-screen">
     <DayOverview pending={tasks.length - completed} completed={completed} total={tasks.length} available={available} demo={demo} calendar={calendar} />
+    <NavLink className="today-water-link panel" to="/agua"><span><Droplets size={22}/></span><div><b>Consumo de água</b><small>Registre seus copos e acompanhe sua meta diária.</small></div><ArrowUpRight size={18}/></NavLink>
     <div className="today-grid">
       <section className="panel today-finance" aria-labelledby="today-money-title">
         <div className="panel-heading"><h2 id="today-money-title">Seu dinheiro</h2><NavLink to="/financas">Ver finanças <ArrowUpRight size={16} /></NavLink></div>
