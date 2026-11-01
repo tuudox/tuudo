@@ -108,12 +108,28 @@ Deno.serve(async request => {
   if (!admin || !botToken) return new Response('Unavailable', { status: 503 });
   const authorization = request.headers.get('Authorization') || '';
   const token = authorization.startsWith('Bearer ') ? authorization.slice(7) : '';
-  const auth = await admin.rpc('verify_push_cron_token', { candidate: token });
-  if (auth.error || auth.data !== true) return new Response('Unauthorized', { status: 401 });
+  if (!token) return new Response('Unauthorized', { status: 401 });
+  const cronAuth = await admin.rpc('verify_push_cron_token', { candidate: token });
+  const cronAuthorized = !cronAuth.error && cronAuth.data === true;
+  let body: { action?: unknown; date?: unknown } = {};
+  try { body = await request.json() as typeof body; } catch { /* Scheduled call may omit a body. */ }
+  let requestedUserId = '';
+  if (!cronAuthorized) {
+    const { data: { user }, error: userError } = await admin.auth.getUser(token);
+    if (userError || !user || body.action !== 'retry') return new Response('Unauthorized', { status: 401 });
+    requestedUserId = user.id;
+  }
   let requestedDate = '';
-  try { const body = await request.json() as { date?: unknown }; if (typeof body.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.date) && new Date(`${body.date}T12:00:00Z`).toISOString().slice(0, 10) === body.date) requestedDate = body.date; } catch { /* Scheduled call may omit a date. */ }
+  if (typeof body.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.date) && new Date(`${body.date}T12:00:00Z`).toISOString().slice(0, 10) === body.date) requestedDate = body.date;
+  if (requestedUserId) {
+    if (!requestedDate) return Response.json({ error: 'invalid_date' }, { status: 400 });
+    const previous = await admin.from('morning_agenda_summary_deliveries').select('status').eq('user_id', requestedUserId).eq('summary_date', requestedDate).maybeSingle();
+    if (previous.error || previous.data?.status !== 'failed') return Response.json({ error: 'delivery_not_retryable' }, { status: 409 });
+  }
   const date = requestedDate || localDate();
-  const connections = await admin.from('telegram_connections').select('user_id,chat_id');
+  let connectionQuery = admin.from('telegram_connections').select('user_id,chat_id');
+  if (requestedUserId) connectionQuery = connectionQuery.eq('user_id', requestedUserId);
+  const connections = await connectionQuery;
   if (connections.error) return new Response('Telegram connection read failed', { status: 500 });
   const preferencesResult = await admin.from('telegram_morning_preferences').select('user_id,enabled,weekdays,delivery_hour,delivery_minute');
   if (preferencesResult.error) return new Response('Telegram reminder preferences read failed', { status: 500 });

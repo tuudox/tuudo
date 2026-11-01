@@ -116,7 +116,13 @@ export function nextRecoveryReadyWorkout(
   for (const session of sessions) {
     if (!session.finishedAt || !session.sets.some(set => set.kind !== 'warmup')) continue;
     const finishedAt = Date.parse(session.finishedAt);
-    if (Number.isFinite(finishedAt)) lastSplitUsedAt.set(session.weekday, Math.max(lastSplitUsedAt.get(session.weekday) || 0, finishedAt));
+    if (!Number.isFinite(finishedAt)) continue;
+    // Titles identify split slots independently of the calendar date. The
+    // weekday field remains a fallback for sessions created before titles
+    // were persisted consistently.
+    const matchingDays = days.filter(day => day.title === session.title);
+    const splitDays = matchingDays.length ? matchingDays : days.filter(day => day.weekday === session.weekday);
+    for (const day of splitDays) lastSplitUsedAt.set(day.weekday, Math.max(lastSplitUsedAt.get(day.weekday) || 0, finishedAt));
   }
   let deferredBy: RecoveryBlock[] | undefined;
   const focusHours = (focus: WorkoutFocus) => {
@@ -139,7 +145,13 @@ export function nextRecoveryReadyWorkout(
       lastUsedAt: lastSplitUsedAt.get(day.weekday) || 0,
     };
   });
-  const mostRecoveredNow = rankedDays.slice().sort((a, b) => b.score - a.score || a.lastUsedAt - b.lastUsedAt)[0];
+  const readyDay = rankedDays.filter(item => item.ready)
+    .sort((a, b) => b.score - a.score || a.lastUsedAt - b.lastUsedAt)[0];
+  // If no split is fully recovered, honor the user's fallback rule: choose
+  // the split that has gone longest without a completed session, rather than
+  // the split whose least-recovered muscle happens to have a larger score.
+  const mostRecoveredNow = readyDay || rankedDays.slice()
+    .sort((a, b) => a.lastUsedAt - b.lastUsedAt || b.score - a.score)[0];
   if (!mostRecoveredNow) return undefined;
   if (mostRecoveredNow.ready) return { day: mostRecoveredNow.day, date: now, ...(mostRecoveredNow ? { mostRecoveredNow } : {}) };
 

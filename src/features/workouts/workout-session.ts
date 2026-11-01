@@ -121,11 +121,13 @@ export function recordWorkoutSet(session:WorkoutSession,set:Omit<CompletedSet,'c
   validateWorkoutSessions([next]);return next;
 }
 
-export function updateWorkoutSet(session:WorkoutSession,set:Omit<CompletedSet,'completedAt'>,now=Date.now()):WorkoutSession{
+export function updateWorkoutSet(session:WorkoutSession,set:Omit<CompletedSet,'completedAt'>,_now=Date.now()):WorkoutSession{
   if(session.finishedAt)throw new Error('Não é possível editar uma série de um treino finalizado.');
   const exists=session.sets.some(item=>item.exerciseIndex===set.exerciseIndex&&item.setIndex===set.setIndex);
   if(!exists)throw new Error('A série que você quer editar não foi encontrada.');
-  const next={...session,sets:session.sets.map(item=>item.exerciseIndex===set.exerciseIndex&&item.setIndex===set.setIndex?{...item,...set,completedAt:new Date(now).toISOString()}:item)};
+  // Correcting reps/load must not make an old set look newly performed to
+  // muscle recovery calculations. Keep the original completion timestamp.
+  const next={...session,sets:session.sets.map(item=>item.exerciseIndex===set.exerciseIndex&&item.setIndex===set.setIndex?{...item,...set,completedAt:item.completedAt}:item)};
   validateWorkoutSessions([next]);
   return next;
 }

@@ -9,7 +9,12 @@
     "Side_Jackknife"
   ],
   "sourceImageReferenceCount": 868,
+  "imageReferenceCount": 1736,
+  "bundledImageCount": 1736,
+  "bundledImagePairs": 868,
+  "missingImageReferenceCount": 0,
   "translationSource": "https://github.com/gugeldev/exercicios-bd-ptbr",
   "translationLicense": "CC0-1.0",
-  "images": "Image file references are retained in the catalog, but additional files are not bundled or displayed until their individual rights are verified. Only the 13 previously imported exercises have local images."
+  "imageSource": "https://github.com/yuhonas/free-exercise-db",
+  "imageRights": "The upstream maintainer has not confirmed the origin or licensing of the photos. Images were bundled at the user's explicit direction and risk acceptance; source attribution and risk are documented in public/exercises/README.md."
 }

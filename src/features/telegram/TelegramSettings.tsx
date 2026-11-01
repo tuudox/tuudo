@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Bot, Check, Copy, Link2, Newspaper, Send, Unlink } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../auth/auth-state';
@@ -6,6 +6,7 @@ import { supabase } from '../../lib/supabase';
 import './telegram.css';
 
 type NewsDelivery = { id: string; week_start: string; send_type: string; status: string; content: string; source_links: unknown; started_at: string; sent_at: string | null };
+type RoutineDelivery = { id: string; type: 'morning' | 'investment'; date: string; status: string; started_at: string; sent_at: string | null; error_code: string };
 type MorningPreference = { enabled: boolean; weekdays: number[]; delivery_hour: number; delivery_minute: number };
 const defaultMorningPreference: MorningPreference = { enabled: true, weekdays: [0,1,2,3,4,5,6], delivery_hour: 7, delivery_minute: 0 };
 const weekdayOptions = [{ value: 0, label: 'Dom' }, { value: 1, label: 'Seg' }, { value: 2, label: 'Ter' }, { value: 3, label: 'Qua' }, { value: 4, label: 'Qui' }, { value: 5, label: 'Sex' }, { value: 6, label: 'Sáb' }];
@@ -34,12 +35,25 @@ export function TelegramSettings() {
   const [newsHistory, setNewsHistory] = useState<NewsDelivery[]>([]);
   const [morningPreference, setMorningPreference] = useState(defaultMorningPreference);
   const [morningLoading, setMorningLoading] = useState(false);
+  const [routineHistory, setRoutineHistory] = useState<RoutineDelivery[]>([]);
 
   async function refreshNewsHistory() {
     if (!userId || !supabase) return;
     const { data } = await supabase.from('telegram_news_deliveries').select('id,week_start,send_type,status,content,source_links,started_at,sent_at').eq('user_id', userId).order('started_at', { ascending: false }).limit(8);
     if (data) setNewsHistory(data as NewsDelivery[]);
   }
+
+  const refreshRoutineHistory = useCallback(async () => {
+    if (!userId || !supabase) return;
+    const [morning, investments] = await Promise.all([
+      supabase.from('morning_agenda_summary_deliveries').select('summary_date,status,started_at,sent_at,error_code').eq('user_id', userId).order('started_at', { ascending: false }).limit(20),
+      supabase.from('investment_digest_deliveries').select('digest_date,status,started_at,sent_at,error_code').eq('user_id', userId).order('started_at', { ascending: false }).limit(20),
+    ]);
+    if (!morning.error && !investments.error) setRoutineHistory([
+      ...(morning.data || []).map(item => ({ id: `morning:${item.summary_date}`, type: 'morning' as const, date: item.summary_date, status: item.status, started_at: item.started_at, sent_at: item.sent_at, error_code: item.error_code })),
+      ...(investments.data || []).map(item => ({ id: `investment:${item.digest_date}`, type: 'investment' as const, date: item.digest_date, status: item.status, started_at: item.started_at, sent_at: item.sent_at, error_code: item.error_code })),
+    ].sort((a, b) => b.started_at.localeCompare(a.started_at)).slice(0, 20));
+  }, [userId]);
 
   useEffect(() => {
     if (!userId || !supabase) return;
@@ -53,6 +67,19 @@ export function TelegramSettings() {
     const timer = window.setInterval(check, 5000);
     return () => { active = false; window.clearInterval(timer); };
   }, [userId]);
+
+  useEffect(() => { void refreshRoutineHistory(); }, [refreshRoutineHistory]);
+
+  async function retryRoutineDelivery(item: RoutineDelivery) {
+    if (!supabase || !connected || item.status !== 'failed') return;
+    setNewsLoading(true); setError(''); setMessage('');
+    const functionName = item.type === 'morning' ? 'morning-agenda-summary' : 'investment-daily-digest';
+    const { data, error: retryError } = await supabase.functions.invoke(functionName, { body: { action: 'retry', date: item.date } });
+    setNewsLoading(false);
+    if (retryError || !(data?.sent === true || Number(data?.sent) > 0)) setError('Não consegui reenviar esse resumo. Ele continua marcado como falha; tente novamente mais tarde.');
+    else setMessage('Resumo reenviado ao Telegram.');
+    await refreshRoutineHistory();
+  }
 
   useEffect(() => {
     if (!userId || !supabase) return;
@@ -163,11 +190,16 @@ export function TelegramSettings() {
           <div className="telegram-news-actions"><button type="button" className="primary" disabled={newsLoading} onClick={() => void sendNewsTest()}><Send size={17}/>{newsLoading ? 'Enviando…' : 'Enviar panorama de teste agora'}</button><small>Busca notícias da semana anterior e testa a entrega ao chat vinculado.</small></div>
           <p className="telegram-news-source-note">A busca usa artigos públicos encontrados pelo GDELT e mantém links para as páginas das fontes. O TUUDO não recebe a tarefa semanal do ChatGPT; este é um panorama independente.</p>
         </article>
+        {routineHistory.length > 0 && <article className="telegram-panel telegram-news-history"><h3>Histórico dos resumos automáticos</h3><p>Últimas entregas diárias, com horário, situação e uma explicação simples para falhas.</p><div className="telegram-news-history-list">{routineHistory.map(item => {
+          const status = item.status === 'sent' ? 'Enviado' : item.status === 'failed' ? 'Falhou' : 'Em andamento';
+          const errorLabel = item.error_code.includes('telegram_send_') ? 'O Telegram recusou a mensagem ou estava indisponível.' : item.error_code.includes('quote') ? 'Não consegui atualizar ou registrar as cotações.' : item.error_code.includes('google') ? 'A Agenda Google não respondeu.' : item.error_code ? 'O serviço encontrou um erro temporário.' : '';
+          return <details className="telegram-news-history-item" key={item.id}><summary><span><b>{item.type === 'morning' ? 'Resumo do dia' : 'Carteira de investimentos'}</b><small>{new Date(`${item.date}T12:00:00`).toLocaleDateString('pt-BR')} · {new Date(item.sent_at || item.started_at).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</small></span><span className={`telegram-news-status is-${item.status}`}>{status}</span></summary>{item.status === 'failed' && <p className="telegram-delivery-error">{errorLabel}</p>}{item.status === 'failed' && <button className="capture" type="button" disabled={newsLoading} onClick={() => void retryRoutineDelivery(item)}>{newsLoading ? 'Reenviando…' : 'Reenviar este resumo'}</button>}</details>;
+        })}</div></article>}
         {newsHistory.length > 0 && <article className="telegram-panel telegram-news-history"><h3>Histórico de envios</h3><div className="telegram-news-history-list">{newsHistory.map(item => {
           const sources = Array.isArray(item.source_links) ? item.source_links.filter((value): value is string => typeof value === 'string' && value.startsWith('https://')) : [];
           const status = item.status === 'sent' ? 'Enviado' : item.status === 'failed' ? 'Falhou' : 'Em andamento';
           const label = item.send_type === 'weekly' ? 'Panorama semanal' : 'Teste';
-          return <details className="telegram-news-history-item" key={item.id}><summary><span><b>{label}</b><small>Semana de {new Date(`${item.week_start}T12:00:00`).toLocaleDateString('pt-BR')} · {new Date(item.sent_at || item.started_at).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</small></span><span className={`telegram-news-status is-${item.status}`}>{status}</span></summary>{item.content && <pre>{item.content}</pre>}{sources.length > 0 && <div className="telegram-news-history-sources">{sources.map(source => <a href={source} target="_blank" rel="noreferrer" key={source}>Fonte ↗</a>)}</div>}</details>;
+          return <details className="telegram-news-history-item" key={item.id}><summary><span><b>{label}</b><small>Semana de {new Date(`${item.week_start}T12:00:00`).toLocaleDateString('pt-BR')} · {new Date(item.sent_at || item.started_at).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</small></span><span className={`telegram-news-status is-${item.status}`}>{status}</span></summary>{item.status === 'failed' && <button className="capture" type="button" disabled={newsLoading} onClick={() => void sendNewsTest()}>{newsLoading ? 'Reenviando…' : 'Reenviar panorama de teste'}</button>}{item.content && <pre>{item.content}</pre>}{sources.length > 0 && <div className="telegram-news-history-sources">{sources.map(source => <a href={source} target="_blank" rel="noreferrer" key={source}>Fonte ↗</a>)}</div>}</details>;
         })}</div></article>}
       </>}
       <article className="telegram-panel telegram-privacy"><h3>Privacidade e confirmação</h3><p>O bot funciona em conversas privadas. Antes de gravar despesas ou compromissos, ele mostra uma prévia e pede sua confirmação. O Telegram não oferece criptografia de ponta a ponta em conversas com bots; evite enviar senhas, números completos de cartão ou dados muito sensíveis.</p><p>O bot consulta apenas dados da sua conta TUUDO e pode ser desconectado a qualquer momento.</p></article>

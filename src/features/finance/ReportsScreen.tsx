@@ -36,6 +36,13 @@ export function ReportsScreen({ data, month: initialMonth, currency: initialCurr
   const net = current.income - current.expenses;
   const expenseChange = current.expenses - previous.expenses;
   const expenseChangePercent = previous.expenses ? Math.round(expenseChange / previous.expenses * 100) : null;
+  const previousCategoryValues = new Map(previous.byCategory);
+  const currentCategoryValues = new Map(current.byCategory);
+  const categoryChanges = [...new Set([...previousCategoryValues.keys(), ...currentCategoryValues.keys()])]
+    .map(category => ({ category, cents: (currentCategoryValues.get(category) || 0) - (previousCategoryValues.get(category) || 0) }))
+    .filter(item => item.cents !== 0)
+    .sort((a, b) => Math.abs(b.cents) - Math.abs(a.cents))
+    .slice(0, 3);
   const topCategory = current.byCategory[0];
   const categorySpend = current.byCategory.reduce((sum, [, value]) => sum + value, 0);
   const hasTransactions = current.income !== 0 || current.expenses !== 0 || current.investmentBuys !== 0 || current.investmentSales !== 0;
@@ -123,6 +130,7 @@ export function ReportsScreen({ data, month: initialMonth, currency: initialCurr
         <p>{expenseChangePercent === null ? 'Ainda não há despesas no mês anterior para comparar.' : `${Math.abs(expenseChangePercent)}% ${expenseChange > 0 ? 'a mais' : expenseChange < 0 ? 'a menos' : 'sem mudança'} que no mês anterior.`}</p>
         <div className="report-comparison-track" aria-hidden="true"><i style={{ width: `${Math.min(100, current.expenses / Math.max(1, current.expenses, previous.expenses) * 100)}%` }}/></div>
         <small>Atual: {money(current.expenses, currency)} · Anterior: {money(previous.expenses, currency)}</small>
+        {categoryChanges.length > 0 && <div className="report-category-changes"><h4>Maiores mudanças por categoria</h4>{categoryChanges.map(item => <div key={item.category}><span>{item.category}</span><b className={item.cents > 0 ? 'is-negative' : 'is-positive'}>{item.cents > 0 ? '+' : '−'}{money(Math.abs(item.cents), currency)}</b></div>)}<small>Diferença entre os valores registrados nos dois meses.</small></div>}
       </section>
 
       <section className="panel report-panel report-category-panel" aria-labelledby="report-category-title">

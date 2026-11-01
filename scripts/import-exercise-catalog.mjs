@@ -1,4 +1,4 @@
-import {readFileSync,writeFileSync} from 'node:fs';
+import {existsSync,readFileSync,writeFileSync} from 'node:fs';
 const original=JSON.parse(readFileSync('public/exercises/source.json','utf8'));
 const translations=JSON.parse(readFileSync('public/exercises/translations-ptbr.json','utf8'));
 const translated=new Map(translations.map(item=>[item.id,item]));
@@ -115,8 +115,12 @@ for(const item of original){const pt=translated.get(item.id);if(!pt||!pt.name||!
   name=name.replace(/Smith\s*Machine/gi,'Smith').replace(/Pulldown/gi,'Puxada').replace(/Crunch/gi,'Abdominal').replace(/Step\s*Up/gi,'Subida no banco').replace(/Windmill/gi,'Moinho');
   if(item.primaryMuscles[0]==='chest')name=name.replace(/\bPress\b/gi,'Supino').replace(/\bFlye?s?\b/gi,'Crucifixo');
   if(item.primaryMuscles[0]==='shoulders')name=name.replace(/\bPress\b/gi,'Desenvolvimento');
-  catalog.push({id:item.id,name,focus,category:item.category,level:item.level,equipment:equipment[item.equipment]||'Não especificado',primary:item.primaryMuscles.map(muscle=>muscles[muscle]||muscle).join(', '),secondary:item.secondaryMuscles.map(muscle=>muscles[muscle]||muscle).join(', ')||'Nenhum destacado no catálogo',secondaryRegions:[...new Set(item.secondaryMuscles.map(muscle=>regions[muscle]).filter(region=>region&&region!==focus))],instructions:pt.instructions,hasImages:false,sourceImagePaths:item.images||[],aliases:[...(item.id==='Air_Bike'?[]:[item.name]),...gymSearchAliases(item,name)]});
+  const sourceImagePaths=Array.isArray(item.images)?item.images:[];
+  const hasImages=sourceImagePaths.length>0&&sourceImagePaths.every(path=>existsSync(`public/exercises/${path}`));
+  catalog.push({id:item.id,name,focus,category:item.category,level:item.level,equipment:equipment[item.equipment]||'Não especificado',primary:item.primaryMuscles.map(muscle=>muscles[muscle]||muscle).join(', '),secondary:item.secondaryMuscles.map(muscle=>muscles[muscle]||muscle).join(', ')||'Nenhum destacado no catálogo',secondaryRegions:[...new Set(item.secondaryMuscles.map(muscle=>regions[muscle]).filter(region=>region&&region!==focus))],instructions:pt.instructions,hasImages,sourceImagePaths,aliases:[...(item.id==='Air_Bike'?[]:[item.name]),...gymSearchAliases(item,name)]});
 }
 writeFileSync('src/features/workouts/exercise-catalog.json',JSON.stringify(catalog));
-writeFileSync('public/exercises/import-report.json',JSON.stringify({sourceCount:original.length,translatedCount:catalog.length,missingTranslation:missing,sourceImageReferenceCount:catalog.filter(item=>item.sourceImagePaths.length).length,translationSource:'https://github.com/gugeldev/exercicios-bd-ptbr',translationLicense:'CC0-1.0',images:'Image file references are retained in the catalog, but additional files are not bundled or displayed until their individual rights are verified. Only the 13 previously imported exercises have local images.'},null,2));
-console.log(JSON.stringify({translated:catalog.length,missing,maxName:Math.max(...catalog.map(item=>item.name.length))}));
+const imageReferences=catalog.flatMap(item=>item.sourceImagePaths);
+const presentImageReferences=imageReferences.filter(path=>existsSync(`public/exercises/${path}`));
+writeFileSync('public/exercises/import-report.json',JSON.stringify({sourceCount:original.length,translatedCount:catalog.length,missingTranslation:missing,sourceImageReferenceCount:catalog.filter(item=>item.sourceImagePaths.length).length,imageReferenceCount:imageReferences.length,bundledImageCount:presentImageReferences.length,bundledImagePairs:catalog.filter(item=>item.hasImages).length,missingImageReferenceCount:imageReferences.length-presentImageReferences.length,translationSource:'https://github.com/gugeldev/exercicios-bd-ptbr',translationLicense:'CC0-1.0',imageSource:'https://github.com/yuhonas/free-exercise-db',imageRights:'The upstream maintainer has not confirmed the origin or licensing of the photos. Images were bundled at the user\'s explicit direction and risk acceptance; source attribution and risk are documented in public/exercises/README.md.'},null,2));
+console.log(JSON.stringify({translated:catalog.length,missing,maxName:Math.max(...catalog.map(item=>item.name.length)),bundledImages:presentImageReferences.length,bundledPairs:catalog.filter(item=>item.hasImages).length}));

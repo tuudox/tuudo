@@ -11,6 +11,8 @@ Importado em 19/10/2026.
 
 ## Imagens
 
-Somente 26 imagens dos 13 exercícios iniciais foram incorporadas. O usuário escolheu mantê-las enquanto verificamos seus direitos específicos, sem ampliar o conjunto. A fonte da tradução ressalva que sua licença CC0 não cobre fotografias. As licenças dos dados não bastam para confirmar a titularidade das imagens originais. Os caminhos de imagem do catálogo ficam registrados, mas os arquivos adicionais não são servidos até a verificação dos direitos.
+As imagens do catálogo original foram importadas para `public/exercises/<id>/<0|1>.jpg`, de modo que sejam servidas localmente e usadas pela PWA sem depender de links externos em tempo de execução. O importador é `scripts/import-exercise-images.mjs`; o catálogo recalcula `hasImages` a partir dos arquivos presentes quando `scripts/import-exercise-catalog.mjs` é executado. `import-report.json` registra quantos arquivos e pares foram incorporados; `image-download-report.json` registra o resultado da transferência.
+
+**Procedência e risco:** a fonte é o repositório [yuhonas/free-exercise-db](https://github.com/yuhonas/free-exercise-db). O mantenedor declarou que não sabe a origem das imagens nem se elas são livres de royalties ([issue #2](https://github.com/yuhonas/free-exercise-db/issues/2)). A licença Unlicense do catálogo de dados não confirma os direitos das fotografias. A importação foi feita com autorização expressa do proprietário do TUUDO, que aceita esse risco. Isso não é uma afirmação de que as imagens estejam livres de direitos autorais.
 
 Os demais exercícios exibem instruções, identificação muscular e aviso explícito de ausência de foto. Não são usados links externos de imagens em tempo de execução. As fichas geradas agora selecionam seus nomes diretamente do catálogo traduzido, priorizando os exercícios que têm fotos locais.

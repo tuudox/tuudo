@@ -83,6 +83,18 @@ export type Database = {
         Update: { status?: string; content?: string; source_links?: Json; started_at?: string; sent_at?: string | null; error_code?: string };
         Relationships: [];
       };
+      morning_agenda_summary_deliveries: {
+        Row: { user_id: string; summary_date: string; status: string; started_at: string; sent_at: string | null; error_code: string };
+        Insert: { user_id: string; summary_date: string; status: string; started_at?: string; sent_at?: string | null; error_code?: string };
+        Update: { status?: string; started_at?: string; sent_at?: string | null; error_code?: string };
+        Relationships: [];
+      };
+      investment_digest_deliveries: {
+        Row: { user_id: string; digest_date: string; status: string; started_at: string; sent_at: string | null; error_code: string };
+        Insert: { user_id: string; digest_date: string; status: string; started_at?: string; sent_at?: string | null; error_code?: string };
+        Update: { status?: string; started_at?: string; sent_at?: string | null; error_code?: string };
+        Relationships: [];
+      };
     };
     Views: { [_ in never]: never };
     Functions: {

@@ -42,9 +42,9 @@ async function sendTelegram(chatId: string, text: string) {
   if (!response.ok || !result.ok) throw new Error(`telegram_send_${response.status}`);
 }
 
-async function requestQuotes(symbols: string[], authorization: string) {
+async function requestQuotes(symbols: string[], authorization: string, userAuthorized = false) {
   const response = await fetch(`${supabaseUrl}/functions/v1/investment-quotes`, {
-    method: 'POST', headers: { authorization, 'content-type': 'application/json' },
+    method: 'POST', headers: { authorization, 'content-type': 'application/json', ...(userAuthorized ? { origin: 'https://tuudo-tuudox.vercel.app' } : {}) },
     body: JSON.stringify({ symbols }), signal: AbortSignal.timeout(150_000),
   });
   if (!response.ok) throw new Error(`quote_service_${response.status}`);
@@ -131,18 +131,32 @@ Deno.serve(async request => {
   const token = authorization.startsWith('Bearer ') ? authorization.slice(7) : '';
   if (!token) return new Response('Unauthorized', { status: 401 });
   const verification = await admin.rpc('verify_push_cron_token', { candidate: token });
-  if (verification.error || verification.data !== true) return new Response('Unauthorized', { status: 401 });
+  const cronAuthorized = !verification.error && verification.data === true;
+  let body: { action?: unknown; date?: unknown } = {};
+  try { body = await request.json() as typeof body; } catch { /* Invalid or empty body is rejected below. */ }
+  let requestedUserId = '';
+  if (!cronAuthorized) {
+    const { data: { user }, error: userError } = await admin.auth.getUser(token);
+    if (userError || !user || body.action !== 'retry') return new Response('Unauthorized', { status: 401 });
+    requestedUserId = user.id;
+  }
 
   let date: string;
   try {
-    const body = await request.json() as { date?: unknown };
     date = validDate(body.date) ? body.date : '';
   } catch { date = ''; }
   if (!date) return new Response(JSON.stringify({ error: 'invalid_date' }), { status: 400, headers: { 'content-type': 'application/json' } });
   const weekday = new Date(`${date}T12:00:00Z`).getUTCDay();
   if (weekday < 1 || weekday > 5) return new Response(JSON.stringify({ skipped: 'weekend' }), { headers: { 'content-type': 'application/json' } });
 
-  const connectionsResult = await admin.from('telegram_connections').select('user_id,chat_id');
+  if (requestedUserId) {
+    const previous = await admin.from('investment_digest_deliveries').select('status').eq('user_id', requestedUserId).eq('digest_date', date).maybeSingle();
+    if (previous.error || previous.data?.status !== 'failed') return Response.json({ error: 'delivery_not_retryable' }, { status: 409 });
+  }
+
+  let connectionQuery = admin.from('telegram_connections').select('user_id,chat_id');
+  if (requestedUserId) connectionQuery = connectionQuery.eq('user_id', requestedUserId);
+  const connectionsResult = await connectionQuery;
   if (connectionsResult.error) return new Response(JSON.stringify({ error: 'connections_unavailable' }), { status: 500 });
   const connections = connectionsResult.data || [];
   if (!connections.length) return new Response(JSON.stringify({ processed: 0 }), { headers: { 'content-type': 'application/json' } });
@@ -160,9 +174,9 @@ Deno.serve(async request => {
   const quoteResults: Array<{ quotes?: Array<Record<string, any>>; unavailable?: string[]; needsToken?: boolean; needsAlphaVantageToken?: boolean; providerLimitReached?: boolean }> = [];
   try {
     const firstBatch = [...brazilSymbols.slice(0, 16), ...allowedDollarSymbols];
-    if (firstBatch.length) quoteResults.push(await requestQuotes(firstBatch, requestAuthorization));
+    if (firstBatch.length) quoteResults.push(await requestQuotes(firstBatch, requestAuthorization, Boolean(requestedUserId)));
     for (let offset = 16; offset < brazilSymbols.length; offset += 40) {
-      quoteResults.push(await requestQuotes(brazilSymbols.slice(offset, offset + 40), requestAuthorization));
+      quoteResults.push(await requestQuotes(brazilSymbols.slice(offset, offset + 40), requestAuthorization, Boolean(requestedUserId)));
     }
   } catch (error) {
     console.error('investment_digest_quote_fetch_failed', { error: error instanceof Error ? error.message : 'unknown' });
@@ -262,5 +276,5 @@ Deno.serve(async request => {
       await admin.rpc('finish_investment_digest', { p_user_id: connection.user_id, p_digest_date: date, p_status: 'failed', p_error_code: error instanceof Error ? error.message : 'unknown' });
     }
   }
-  return new Response(JSON.stringify({ processed, quoted: freshQuotes.size, unavailable: [...unavailable] }), { headers: { 'content-type': 'application/json' } });
+  return new Response(JSON.stringify({ sent: requestedUserId ? processed === 1 : undefined, processed, date, quoted: freshQuotes.size, unavailable: [...unavailable] }), { headers: { 'content-type': 'application/json' } });
 });
