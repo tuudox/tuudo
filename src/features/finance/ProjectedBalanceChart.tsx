@@ -55,11 +55,11 @@ export function ProjectedBalanceChart({ data, month, currency, accountIds }: Pro
       <div><span className="eyebrow">PRÓXIMOS 6 MESES</span><h3 id="projection-chart-title">Movimento previsto</h3></div>
     </div>
     <div className="projection-chart-selected" aria-live="polite">
-      <div className="projection-chart-balance-summary"><span>Saldo projetado · {monthName(selected.month, true)}</span><strong className={selected.projected < 0 ? 'is-negative' : 'is-positive'}>{money(selected.projected, currency)}</strong></div>
+      <span className="projection-chart-selected-month">Valores de {monthName(selected.month, true)}</span>
       <div className="projection-chart-flow-summary"><span className="projection-value-income"><i className="income"/><small>Receitas</small><b>{money(selected.income, currency)}</b></span><span className="projection-value-expense"><i className="expense"/><small>Despesas</small><b>{money(selected.expense, currency)}</b></span></div>
     </div>
     <div className="projection-chart-legend" aria-label="Legenda do gráfico">
-      <span><i className="income"/>Receitas</span><span><i className="expense"/>Despesas</span><span><i className="balance"/>Saldo</span>
+      <span><i className="balance"/>Saldo projetado</span>
     </div>
     <div className="projection-chart-plot">
       <svg viewBox="0 0 360 242" role="img" aria-labelledby="projection-chart-title projection-chart-description">

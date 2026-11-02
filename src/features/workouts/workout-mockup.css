@@ -330,6 +330,8 @@
 
 .cardio-dashboard { display:grid; gap:16px; padding:18px; border:1px solid var(--wm-border); border-radius:18px; background:var(--wm-card); }
 .cardio-dashboard-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
+/* O estilo global de header define 84 px e comprime a descrição neste cabeçalho. */
+.workout-mockup .cardio-dashboard-heading { height:auto; min-height:0; padding:0; border:0; }
 .cardio-dashboard-heading>div { display:grid; gap:5px; }
 .cardio-dashboard-heading .eyebrow { color:var(--wm-accent); font-size:10px; font-weight:800; letter-spacing:.09em; }
 .cardio-dashboard-heading h2 { margin:0; font-size:22px; }

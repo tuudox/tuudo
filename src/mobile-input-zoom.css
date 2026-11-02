@@ -1,0 +1,9 @@
+/* O Safari do iPhone amplia a página ao focar controles de texto abaixo de 16 px. */
+@media (max-width: 767px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+  select,
+  textarea,
+  [contenteditable="true"] {
+    font-size: 16px !important;
+  }
+}

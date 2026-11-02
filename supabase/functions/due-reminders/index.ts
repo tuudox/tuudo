@@ -60,7 +60,7 @@ Deno.serve(async (request: Request) => {
         try {
           alerts = await claimTelegramBudgetAlerts(admin, connection.user_id, monthInSaoPaulo());
           if (!alerts.length) continue;
-          const text = `⚠️ <b>Orçamento perto do limite</b>\n\n${formatTelegramBudgetAlerts(alerts)}\n\nAbra Finanças no TUUDO para conferir.`;
+          const text = `⚠️ <b>Atenção aos limites de orçamento</b>\n\n${formatTelegramBudgetAlerts(alerts)}\n\nConfira os detalhes em Finanças no TUUDO.`;
           const response = await fetch(`https://api.telegram.org/bot${telegramBotToken}/sendMessage`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -137,8 +137,13 @@ Deno.serve(async (request: Request) => {
       for (const subscription of subscriptions) {
         try {
           const budgetAlert = eligibleBudget[0];
+          const categoryCount = eligibleBudget.length;
+          const budgetProgress = categoryCount === 1
+            ? "1 categoria atingiu"
+            : `${categoryCount} categorias atingiram`;
+          const limitPhrase = categoryCount === 1 ? "do limite mensal" : "dos respectivos limites mensais";
           const messages = [
-            ...(budgetAlert ? [{ title: "Orçamento perto do limite", body: `${eligibleBudget.length === 1 ? "Uma categoria" : `${eligibleBudget.length} categorias`} chegou${eligibleBudget.length === 1 ? "" : "ram"} a pelo menos ${preferences.budget_alert_threshold}% do limite mensal. Abra Finanças para conferir.`, url: "/financas?view=budget" }] : []),
+            ...(budgetAlert ? [{ title: "Atenção aos limites de orçamento", body: `${budgetProgress} ${preferences.budget_alert_threshold}% ou mais ${limitPhrase}. Toque para conferir.`, url: "/financas?view=budget" }] : []),
             ...(eligible.length ? [{ title: "Lembrete de vencimento", body: "Há contas ou faturas próximas do vencimento. Abra o TUUDO para conferir.", url: "/financas" }] : []),
           ];
           for (const message of messages) {

@@ -254,7 +254,7 @@ Deno.serve(async request => {
         }
         if (financeAlerts.length > 15) lines.push(`<i>Mais ${financeAlerts.length - 15} vencimento(s) próximo(s).</i>`);
       }
-      if (budgetNotices.length) lines.push('', `<b>Orçamento perto do limite</b>\n${formatTelegramBudgetAlerts(budgetNotices)}`);
+      if (budgetNotices.length) lines.push('', `<b>Atenção aos limites de orçamento</b>\n${formatTelegramBudgetAlerts(budgetNotices)}`);
       if (workout) lines.push('', `<b>${workout.active ? 'Treino em andamento' : 'Treino sugerido'}</b>\n${escapeHtml(workout.title)}${workout.active ? ' · retome de onde parou' : ` · ${workout.exerciseCount} exercícios${workout.focus ? ` · ${escapeHtml(workout.focus)}` : ''}${workout.ready ? '' : `\nAlguns grupos principais ainda estão na referência de descanso de 48h; essa sugestão é apenas para planejamento.`}`}`);
       if (waterEnabled) lines.push('', `<b>Água hoje</b>\n${waterTotal.toLocaleString('pt-BR')} de ${waterTarget.toLocaleString('pt-BR')} ml · ${Math.min(100, Math.round(waterTotal / Math.max(1, waterTarget) * 100))}% da meta`);
       if (googleUnavailable) lines.push('', '<i>Não consegui atualizar o Google Agenda agora. Confira a conexão no TUUDO.</i>');
