@@ -2,6 +2,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 import { inferExpenseCategory } from './expense-category.mjs';
 import { parseImageReceipt } from './media-recognition.mjs';
 import { removeAccountMention, resolveExpenseAccount } from './account-matching.mjs';
+import { claimTelegramBudgetAlerts, formatTelegramBudgetAlerts, releaseTelegramBudgetAlerts } from '../_shared/telegram-budget-alerts.mjs';
 
 const url = Deno.env.get('SUPABASE_URL') || '';
 const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
@@ -140,15 +141,35 @@ async function connection(chat: string) {
   if (error) throw error;
   return data;
 }
-async function queue(userId: string, chat: number, kind: string, payload: Record<string, unknown>, preview: string) {
+async function queue(userId: string, chat: number, kind: string, payload: Record<string, unknown>, preview: string, markup?: unknown) {
   const { data, error } = await db!.from('telegram_pending_actions').insert({ user_id: userId, kind, payload }).select('id').single();
   if (error) throw error;
-  return send(chat, `${preview}\n\nConfirma que devo salvar?`, { inline_keyboard: [[{ text: '✅ Confirmar e salvar', callback_data: `yes:${data.id}` }, { text: 'Cancelar', callback_data: `no:${data.id}` }]] });
+  const actionMarkup=markup||(kind==='expense'?expenseMarkup(data.id):{inline_keyboard:[[ {text:'✅ Confirmar e salvar',callback_data:`yes:${data.id}`},{text:'Cancelar',callback_data:`no:${data.id}`} ]]});
+  return send(chat, `${preview}\n\nConfirma que devo salvar?`, actionMarkup);
+}
+function categoryOptions(state:Record<string,any>, title:string){
+  const history=[...(Array.isArray(state.movements)?state.movements:[]),...(Array.isArray(state.charges)?state.charges:[])].sort((a:any,b:any)=>String(b.recordedAt||b.date||'').localeCompare(String(a.recordedAt||a.date||'')));
+  const categories=[...new Set([
+    ...history.map((item:any)=>String(item.category||'')),
+    'Alimentação','Transporte','Moradia','Saúde','Educação','Lazer','Animais','Outros',
+  ].map(value=>value.trim()).filter(Boolean))].slice(0,18);
+  const key=normalize(title);
+  const previous=[...(Array.isArray(state.movements)?state.movements:[]),...(Array.isArray(state.charges)?state.charges:[])]
+    .filter((item:any)=>normalize(String(item.title||''))===key&&!/^(outros?|sem categoria|sem classificacao)$/i.test(normalize(String(item.category||''))))
+    .sort((a:any,b:any)=>String(b.recordedAt||b.date||'').localeCompare(String(a.recordedAt||a.date||'')))[0];
+  return {categories, remembered:previous?.category?String(previous.category):''};
+}
+function expenseMarkup(id:string){return{inline_keyboard:[[{text:'✅ Confirmar e salvar',callback_data:`yes:${id}`},{text:'🏷️ Revisar categoria',callback_data:`reviewcat:${id}`}],[{text:'Cancelar',callback_data:`no:${id}`}]]};}
+function expensePreview(payload:Record<string,any>){
+  const amount=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format((Number(payload.cents)||0)/100);
+  return `<b>${payload.paymentMode==='card'?'Compra no cartão':'Despesa'}</b>\n${amount} · ${html(String(payload.title||'Despesa'))}\nCategoria sugerida: <b>${html(String(payload.category||'Outros'))}</b>${payload.categoryRemembered?' · lembrada de uma correção anterior':''}\nData: ${html(String(payload.date||''))}\n${payload.paymentMode==='card'?`Cartão: ${html(String(payload.cardName||'Cartão'))}\nFatura prevista: ${html(String(payload.month||''))}\nSituação: em aberto`:`Conta: ${html(String(payload.accountName||'Conta'))}\nSituação: ${payload.status==='pendente'?'pendente':'paga'}`}${payload.notes?`\nNota: ${html(String(payload.notes))}`:''}`;
 }
 async function queueImageExpense(userId: string, chat: number, expense: { title: string; cents: number; date: string; notes: string; status: 'pago' }, category: string) {
   const { data, error } = await db!.from('finance_snapshots').select('state').eq('user_id', userId).maybeSingle();
   if (error) throw error;
   const state = (data?.state || {}) as Record<string, any>;
+  const memory=categoryOptions(state,expense.title);
+  category=memory.remembered||category;
   const accounts = Array.isArray(state.accounts) ? state.accounts as Array<{ id: string; name?: string; currency?: string; archived?: boolean }> : [];
   const cards = Array.isArray(state.cards) ? state.cards as Array<{ id: string; name?: string; bank?: string; active?: boolean; closingDay?: number; dueDay?: number }> : [];
   const options = [
@@ -156,7 +177,7 @@ async function queueImageExpense(userId: string, chat: number, expense: { title:
     ...cards.filter(item => item.active !== false).slice(0, 8).map(item => ({ type: 'card', id: item.id, name: [item.name, item.bank].filter(Boolean).join(' · ') || 'Cartão', closingDay: item.closingDay, dueDay: item.dueDay })),
   ];
   if (!options.length) return send(chat, 'Li o recibo, mas não encontrei contas em reais nem cartões ativos no TUUDO. Cadastre a forma de pagamento e envie a imagem novamente.');
-  const { data: action, error: insertError } = await db!.from('telegram_pending_actions').insert({ user_id: userId, kind: 'expense_payment_choice', payload: { ...expense, category, options } }).select('id').single();
+  const { data: action, error: insertError } = await db!.from('telegram_pending_actions').insert({ user_id: userId, kind: 'expense_payment_choice', payload: { ...expense, category, categoryRemembered:Boolean(memory.remembered), categoryOptions:memory.categories, options } }).select('id').single();
   if (insertError) throw insertError;
   const amount = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(expense.cents / 100);
   const buttons = options.map((item, index) => ({ text: `${item.type === 'card' ? '💳' : '🏦'} ${item.name}`.slice(0, 60), callback_data: `pay:${action.id}:${index}` }));
@@ -183,7 +204,25 @@ async function budgetNotice(userId:string,month:string,onlyAlerts=false){
   const filtered=rows.filter(row=>row.limit>0&&(!onlyAlerts||row.spent/row.limit>=0.8));if(!filtered.length)return '';
   return filtered.sort((a,b)=>b.spent/Math.max(1,b.limit)-a.spent/Math.max(1,a.limit)).map(row=>{const percent=Math.round(row.spent/row.limit*100);const label=percent>=100?'🔴 acima do limite':percent>=80?'🟠 perto do limite':'🟢 dentro do limite';return `${label} · ${html(row.category)}: ${currencyAmount(row.spent,row.currency)} de ${currencyAmount(row.limit,row.currency)} (${percent}%)`;}).join('\n');
 }
+async function waterSummary(userId:string){
+  const date=today();
+  const nextDate=dateOffset(1);
+  const [preference,intakes]=await Promise.all([
+    db!.from('water_preferences').select('target_ml').eq('user_id',userId).maybeSingle(),
+    db!.from('water_intakes').select('amount_ml').eq('user_id',userId).gte('consumed_at',new Date(`${date}T00:00:00-03:00`).toISOString()).lt('consumed_at',new Date(`${nextDate}T00:00:00-03:00`).toISOString()),
+  ]);
+  if(preference.error||intakes.error)throw new Error('water_summary_read_failed');
+  const target=Number(preference.data?.target_ml)||2000;
+  const total=(intakes.data||[]).reduce((sum,item)=>sum+Number(item.amount_ml||0),0);
+  const percent=Math.min(100,Math.round(total/target*100));
+  return {target,total,percent,text:`<b>Água hoje</b>\n${total.toLocaleString('pt-BR')} de ${target.toLocaleString('pt-BR')} ml · ${percent}% da meta\n${total>=target?'Meta diária alcançada.':`Faltam ${(target-total).toLocaleString('pt-BR')} ml para a meta.`}`};
+}
+async function sendWaterSummary(userId:string,chat:number){
+  const progress=await waterSummary(userId);
+  return send(chat,progress.text,{inline_keyboard:[[{text:'💧 +250 ml',callback_data:'wa:250'},{text:'💧 +500 ml',callback_data:'wa:500'}],[{text:'Atualizar progresso',callback_data:'wa:refresh'}]]});
+}
 async function query(userId: string, chat: number, text: string) {
+  if(/^(?:\/agua(?:@\w+)?|agua(?: hoje)?|consumo de agua|bebi agua)$/i.test(normalize(text.trim())))return sendWaterSummary(userId,chat);
   if(/\b(or[cç]amento|limites?|estou perto do limite)\b/i.test(text)){
     const summary=await budgetNotice(userId,today().slice(0,7));
     return send(chat,summary?`<b>Orçamento deste mês</b>\n${summary}`:'Não encontrei limites de categoria cadastrados para este mês. Você pode defini-los em Finanças → Orçamento.');
@@ -225,7 +264,7 @@ async function query(userId: string, chat: number, text: string) {
     const money = (cents: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(cents / 100);
     return send(chat, `<b>Despesas deste mês:</b> ${money(totalCents)}${recent.length ? `\n${recent.map(item => `${html(item.date)} · ${html(item.title)} · ${money(item.cents)}${item.method ? ` · ${html(item.method)}` : ''}`).join('\n')}` : '\nNenhuma despesa encontrada.'}`);
   }
-  return send(chat, 'Posso consultar saldo, despesas, orçamento e compromissos de hoje ou amanhã. Também registro despesas e compromissos após sua confirmação. Envie /ajuda para ver exemplos.');
+  return send(chat, 'Posso consultar saldo, despesas, orçamento, consumo de água e compromissos de hoje ou amanhã. Também registro despesas e compromissos após sua confirmação. Envie /ajuda para ver exemplos.');
 }
 async function message(msg: Message) {
   const chat = msg.chat.id, audioFile = msg.voice || msg.audio;
@@ -280,7 +319,7 @@ async function message(msg: Message) {
     const category = inferExpenseCategory(expense.title, caption);
     return queueImageExpense(linked.user_id, chat, expense, category);
   }
-  if (/^\/(ajuda|help)(?:@\w+)?$/i.test(text)) return send(chat, '<b>Consultas</b>\n• saldo\n• despesas do mês\n• orçamento / limites\n• agenda hoje / agenda amanhã\n\n<b>Registros</b>\n• gastei 42,50 no almoço\n• gastei 64,16 de GNV no cartão Bradesco\n• despesa pendente de 80 reais na farmácia\n• marcar dentista amanhã às 14h\n• marcar reunião 25/10 às 10:30 obs: levar os exames\n• envie uma mensagem de voz para ditar uma despesa\n• envie uma foto nítida do recibo para extrair valor e estabelecimento\n\nPara ler voz e recibos, a mídia é enviada ao Google Gemini. No nível gratuito, a Google pode usar esses dados para melhorar seus produtos. O TUUDO sempre mostra uma prévia e só salva depois da sua confirmação.');
+  if (/^\/(ajuda|help)(?:@\w+)?$/i.test(text)) return send(chat, '<b>Consultas</b>\n• saldo\n• despesas do mês\n• orçamento / limites\n• água hoje (responda /agua)\n• agenda hoje / agenda amanhã\n\n<b>Registros</b>\n• gastei 42,50 no almoço\n• gastei 64,16 de GNV no cartão Bradesco\n• despesa pendente de 80 reais na farmácia\n• marcar dentista amanhã às 14h\n• marcar reunião 25/10 às 10:30 obs: levar os exames\n• revise a categoria sugerida antes de confirmar a despesa\n• envie uma mensagem de voz para ditar uma despesa\n• envie uma foto nítida do recibo para extrair valor e estabelecimento\n\nPara ler voz e recibos, a mídia é enviada ao Google Gemini. No nível gratuito, a Google pode usar esses dados para melhorar seus produtos. O TUUDO sempre mostra uma prévia e só salva depois da sua confirmação.');
   if (/^\/sair(?:@\w+)?$/i.test(text)) {
     const result = await db!.from('telegram_connections').delete().eq('user_id', linked.user_id).eq('chat_id', String(chat));
     return send(chat, result.error ? 'Não consegui desconectar agora.' : 'Telegram desconectado da sua conta TUUDO.');
@@ -311,9 +350,10 @@ async function message(msg: Message) {
       }
       if (!Number.isInteger(card.closingDay) || !Number.isInteger(card.dueDay)) return send(chat, 'O cadastro deste cartão está incompleto. Confira fechamento e vencimento em Finanças → Cartões.');
       const month = cardInvoiceMonth(state, card as { id: string; closingDay: number; dueDay: number }, expense.date);
-      const amount = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(expense.cents / 100);
-      const category = inferExpenseCategory(expense.title, text);
-      return queue(linked.user_id, chat, 'expense', { ...expense, paymentMode: 'card', cardId: card.id, cardName: card.name || card.bank || 'Cartão', month, category }, `<b>Compra no cartão</b>\n${amount} · ${html(expense.title)}\nCategoria: ${html(category)}\nData: ${expense.date}\nCartão: ${html(card.name || card.bank || 'Cartão')}\nFatura prevista: ${month}\nSituação: em aberto${expense.notes ? `\nNota: ${html(expense.notes)}` : ''}`);
+      const memory=categoryOptions(state,expense.title);
+      const category = memory.remembered || inferExpenseCategory(expense.title, text);
+      const payload={ ...expense, paymentMode: 'card', cardId: card.id, cardName: card.name || card.bank || 'Cartão', month, category, categoryRemembered:Boolean(memory.remembered), categoryOptions:memory.categories };
+      return queue(linked.user_id, chat, 'expense', payload, expensePreview(payload));
     }
     const accounts = Array.isArray(data?.state?.accounts) ? data.state.accounts as Array<{ id: string; name?: string; currency?: string; archived?: boolean }> : [];
     const resolution = resolveExpenseAccount(accounts, text);
@@ -327,9 +367,10 @@ async function message(msg: Message) {
     }
     if (!account) return send(chat, 'Cadastre uma conta ativa em reais em Finanças antes de registrar uma despesa.');
     const title = resolution.status === 'matched' ? removeAccountMention(expense.title, resolution.label) || 'Despesa pelo Telegram' : expense.title;
-    const amount = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(expense.cents / 100);
-    const category = inferExpenseCategory(title, text);
-    return queue(linked.user_id, chat, 'expense', { ...expense, title, accountId: account.id, accountName: account.name || 'Conta', category }, `<b>Despesa</b>\n${amount} · ${html(title)}\nCategoria: ${html(category)}\nData: ${expense.date}\nConta: ${html(account.name || 'Conta')}\nSituação: ${expense.status === 'pago' ? 'paga' : 'pendente'}${expense.notes ? `\nNota: ${html(expense.notes)}` : ''}`);
+    const memory=categoryOptions(data?.state||{},title);
+    const category = memory.remembered || inferExpenseCategory(title, text);
+    const payload={ ...expense, title, accountId: account.id, accountName: account.name || 'Conta', category, categoryRemembered:Boolean(memory.remembered), categoryOptions:memory.categories };
+    return queue(linked.user_id, chat, 'expense', payload, expensePreview(payload));
   }
   return query(linked.user_id, chat, text);
 }
@@ -338,6 +379,56 @@ async function callback(update: Update) {
   if (!msg || !cb.data) return;
   const linked = await connection(String(msg.chat.id));
   if (!linked) return call('answerCallbackQuery', { callback_query_id: cb.id, text: 'Conecte sua conta TUUDO primeiro.' });
+  const waterAction=cb.data.match(/^wa:(250|500|refresh)$/);
+  if(waterAction){
+    const [,action]=waterAction;
+    if(action==='refresh'){
+      const progress=await waterSummary(linked.user_id);
+      await call('answerCallbackQuery',{callback_query_id:cb.id,text:'Progresso atualizado.'});
+      return call('editMessageText',{chat_id:msg.chat.id,message_id:msg.message_id,text:progress.text,parse_mode:'HTML',reply_markup:{inline_keyboard:[[{text:'💧 +250 ml',callback_data:'wa:250'},{text:'💧 +500 ml',callback_data:'wa:500'}],[{text:'Atualizar progresso',callback_data:'wa:refresh'}]]}});
+    }
+    const claim=await db!.from('telegram_water_action_claims').insert({user_id:linked.user_id,callback_id:cb.id});
+    if(claim.error){
+      if(claim.error.code==='23505')return call('answerCallbackQuery',{callback_query_id:cb.id,text:'Esse registro já foi contabilizado.'});
+      throw claim.error;
+    }
+    const amount=Number(action);
+    const saved=await db!.from('water_intakes').insert({user_id:linked.user_id,amount_ml:amount});
+    if(saved.error){await db!.from('telegram_water_action_claims').delete().eq('user_id',linked.user_id).eq('callback_id',cb.id);throw saved.error;}
+    const progress=await waterSummary(linked.user_id);
+    await call('answerCallbackQuery',{callback_query_id:cb.id,text:`${amount} ml registrados.`});
+    return call('editMessageText',{chat_id:msg.chat.id,message_id:msg.message_id,text:`${progress.text}\n\n✅ ${amount} ml adicionados.`,parse_mode:'HTML',reply_markup:{inline_keyboard:[[{text:'💧 +250 ml',callback_data:'wa:250'},{text:'💧 +500 ml',callback_data:'wa:500'}],[{text:'Atualizar progresso',callback_data:'wa:refresh'}]]}});
+  }
+  const categoryReview=cb.data.match(/^(reviewcat|previewcat):([0-9a-f-]{36})$/i);
+  if(categoryReview){
+    const [,action,id]=categoryReview;
+    const pending=await db!.from('telegram_pending_actions').select('payload').eq('id',id).eq('user_id',linked.user_id).eq('kind','expense').eq('status','pending').gt('expires_at',new Date().toISOString()).maybeSingle();
+    if(pending.error||!pending.data)return call('answerCallbackQuery',{callback_query_id:cb.id,text:'Esta revisão expirou. Envie a despesa novamente.'});
+    const payload=pending.data.payload as Record<string,any>;
+    if(action==='previewcat'){
+      await call('answerCallbackQuery',{callback_query_id:cb.id,text:'Prévia da despesa.'});
+      return call('editMessageText',{chat_id:msg.chat.id,message_id:msg.message_id,text:`${expensePreview(payload)}\n\nConfirma que devo salvar?`,parse_mode:'HTML',reply_markup:expenseMarkup(id)});
+    }
+    const choices=Array.isArray(payload.categoryOptions)?payload.categoryOptions.filter((value:any)=>typeof value==='string'&&value.length<=120).slice(0,18):[];
+    if(!choices.length)return call('answerCallbackQuery',{callback_query_id:cb.id,text:'Não encontrei categorias para sugerir.'});
+    await call('answerCallbackQuery',{callback_query_id:cb.id,text:'Escolha uma categoria.'});
+    const buttons=choices.map((value:string,index:number)=>({text:value.slice(0,48),callback_data:`setcat:${id}:${index}`}));
+    return call('editMessageText',{chat_id:msg.chat.id,message_id:msg.message_id,text:`<b>Revisar categoria</b>\n${html(String(payload.title||'Despesa'))}\n\nEscolha uma categoria cadastrada ou usada anteriormente.`,parse_mode:'HTML',reply_markup:{inline_keyboard:[...Array.from({length:Math.ceil(buttons.length/2)},(_,index)=>buttons.slice(index*2,index*2+2)),[{text:'Voltar à prévia',callback_data:`previewcat:${id}`}]]}});
+  }
+  const categoryChoice=cb.data.match(/^setcat:([0-9a-f-]{36}):(\d{1,2})$/i);
+  if(categoryChoice){
+    const [,id,rawIndex]=categoryChoice;
+    const pending=await db!.from('telegram_pending_actions').select('payload').eq('id',id).eq('user_id',linked.user_id).eq('kind','expense').eq('status','pending').gt('expires_at',new Date().toISOString()).maybeSingle();
+    const payload=pending.data?.payload as Record<string,any>|undefined;
+    const choices=Array.isArray(payload?.categoryOptions)?payload.categoryOptions as string[]:[];
+    const category=choices[Number(rawIndex)];
+    if(pending.error||!payload||typeof category!=='string'||category.length>120)return call('answerCallbackQuery',{callback_query_id:cb.id,text:'Esta opção expirou. Envie a despesa novamente.'});
+    const updated=await db!.from('telegram_pending_actions').update({payload:{...payload,category,categoryRemembered:false}}).eq('id',id).eq('user_id',linked.user_id).eq('kind','expense').eq('status','pending');
+    if(updated.error)return call('answerCallbackQuery',{callback_query_id:cb.id,text:'Não consegui atualizar a categoria.'});
+    const next={...payload,category,categoryRemembered:false};
+    await call('answerCallbackQuery',{callback_query_id:cb.id,text:`Categoria: ${category}`});
+    return call('editMessageText',{chat_id:msg.chat.id,message_id:msg.message_id,text:`${expensePreview(next)}\n\nConfirma que devo salvar?`,parse_mode:'HTML',reply_markup:expenseMarkup(id)});
+  }
   const payment = cb.data.match(/^pay:([0-9a-f-]{36}):(\d{1,2})$/i);
   if (payment) {
     const [, id, rawIndex] = payment;
@@ -357,12 +448,8 @@ async function callback(update: Update) {
     delete next.options;
     const updated = await db!.from('telegram_pending_actions').update({ kind: 'expense', payload: next }).eq('id', id).eq('user_id', linked.user_id).eq('kind', 'expense_payment_choice').eq('status', 'pending');
     if (updated.error) throw updated.error;
-    const amount = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(next.cents) / 100);
-    const preview = option.type === 'card'
-      ? `<b>Compra no cartão</b>\n${amount} · ${html(String(next.title))}\nCategoria: ${html(String(next.category || 'Outros'))}\nData: ${html(String(next.date))}\nCartão: ${html(option.name)}\nFatura prevista: ${html(String(next.month))}\nSituação: em aberto`
-      : `<b>Despesa</b>\n${amount} · ${html(String(next.title))}\nCategoria: ${html(String(next.category || 'Outros'))}\nData: ${html(String(next.date))}\nConta: ${html(option.name)}\nSituação: paga`;
     await call('answerCallbackQuery', { callback_query_id: cb.id, text: 'Forma de pagamento selecionada.' });
-    return call('editMessageText', { chat_id: msg.chat.id, message_id: msg.message_id, text: `${preview}\n\nConfirma que devo salvar?`, parse_mode: 'HTML', reply_markup: { inline_keyboard: [[{ text: '✅ Confirmar e salvar', callback_data: `yes:${id}` }, { text: 'Cancelar', callback_data: `no:${id}` }]] } });
+    return call('editMessageText', { chat_id: msg.chat.id, message_id: msg.message_id, text: `${expensePreview(next)}\n\nConfirma que devo salvar?`, parse_mode: 'HTML', reply_markup: expenseMarkup(id) });
   }
   const match = cb.data.match(/^(yes|no):([0-9a-f-]{36})$/i);
   if (!match) return call('answerCallbackQuery', { callback_query_id: cb.id, text: 'Ação inválida.' });
@@ -415,8 +502,16 @@ async function callback(update: Update) {
     console.error('telegram_confirmation_ui_update_failed', { error: error instanceof Error ? error.message : String(error) });
   }
   if(result.data.kind==='expense'){
-    try{const payload=result.data.payload as {date?:string};const month=(payload.date||today()).slice(0,7);const notice=await budgetNotice(linked.user_id,month,true);if(notice)await send(msg.chat.id,`<b>Atenção ao orçamento de ${html(month)}</b>\n${notice}`);}
-    catch(error){console.error('telegram_budget_notice_failed',{code:error&&typeof error==='object'&&'code' in error?String(error.code):'unknown'});}
+    let alerts:Awaited<ReturnType<typeof claimTelegramBudgetAlerts>>=[];
+    try{
+      const payload=result.data.payload as {date?:string};
+      const month=(payload.date||today()).slice(0,7);
+      alerts=await claimTelegramBudgetAlerts(db!,linked.user_id,month);
+      if(alerts.length)await send(msg.chat.id,`<b>Atenção ao orçamento de ${html(month)}</b>\n${formatTelegramBudgetAlerts(alerts)}`);
+    }catch(error){
+      if(alerts.length)await releaseTelegramBudgetAlerts(db!,linked.user_id,alerts);
+      console.error('telegram_budget_notice_failed',{code:error&&typeof error==='object'&&'code' in error?String(error.code):'unknown'});
+    }
   }
 }
 

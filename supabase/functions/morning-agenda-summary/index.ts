@@ -1,6 +1,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { buildFinanceDueAlerts, formatDueDateStatus } from '../_shared/finance-due-alerts.mjs';
 import { formatOpenTasks } from './format-open-tasks.mjs';
+import { claimTelegramBudgetAlerts, formatTelegramBudgetAlerts, releaseTelegramBudgetAlerts } from '../_shared/telegram-budget-alerts.mjs';
 
 const url = Deno.env.get('SUPABASE_URL') || '';
 const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
@@ -97,10 +98,48 @@ function eventTime(event: CalendarEvent) {
   return new Intl.DateTimeFormat('pt-BR', { timeZone: zone, hour: '2-digit', minute: '2-digit' }).format(new Date(value));
 }
 function escapeHtml(value: string) { return value.replace(/[&<>]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[char] || char); }
-async function send(chatId: string, text: string) {
-  const response = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chat_id: chatId, text, parse_mode: 'HTML', disable_web_page_preview: true }), signal: AbortSignal.timeout(15_000) });
+async function send(chatId: string, text: string, replyMarkup?: unknown) {
+  const response = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chat_id: chatId, text, parse_mode: 'HTML', ...(replyMarkup ? { reply_markup: replyMarkup } : {}), disable_web_page_preview: true }), signal: AbortSignal.timeout(15_000) });
   const result = await response.json().catch(() => ({})) as { ok?: boolean };
   if (!response.ok || !result.ok) throw new Error(`telegram_send_${response.status}`);
+}
+
+const focusNames: Record<string, string> = { chest: 'Peito', back: 'Costas', shoulders: 'Ombros', arms: 'Braços', legs: 'Pernas', glutes: 'Glúteos', core: 'Abdômen e core' };
+function workoutSuggestion(state: Record<string, any> | null, now: Date) {
+  const days = Array.isArray(state?.days) ? state!.days.filter((day: any) => Array.isArray(day.exercises) && day.exercises.length > 0) : [];
+  if (!days.length || state?.cardioOnly) return null;
+  const sessions = Array.isArray(state?.sessions) ? state!.sessions : [];
+  const active = sessions.find((session: any) => !session.finishedAt);
+  if (active) return { title: String(active.title || 'Treino'), exerciseCount: Array.isArray(active.exercises) ? active.exercises.length : 0, focus: '', ready: true, waitingHours: 0, active: true };
+  const lastFocus = new Map<string, number>();
+  const lastUsed = new Map<number, number>();
+  for (const session of sessions) {
+    for (const set of Array.isArray(session.sets) ? session.sets : []) {
+      if (set.kind === 'warmup') continue;
+      const focus = session.exercises?.[set.exerciseIndex]?.focus;
+      const completed = Date.parse(set.completedAt);
+      if (focus && Number.isFinite(completed)) lastFocus.set(focus, Math.max(lastFocus.get(focus) || 0, completed));
+    }
+    if (session.finishedAt && session.sets?.some((set: any) => set.kind !== 'warmup')) {
+      const finished = Date.parse(session.finishedAt);
+      if (!Number.isFinite(finished)) continue;
+      const matched = days.filter((day: any) => day.title === session.title);
+      for (const day of matched.length ? matched : days.filter((item: any) => item.weekday === session.weekday)) lastUsed.set(day.weekday, Math.max(lastUsed.get(day.weekday) || 0, finished));
+    }
+  }
+  const ranked = days.map((day: any) => {
+    const groups = [...new Set((day.exercises || []).map((exercise: any) => exercise.focus).filter(Boolean))] as string[];
+    const measured = groups.map(focus => ({ focus, hours: lastFocus.has(focus) ? Math.max(0, (now.getTime() - lastFocus.get(focus)!) / 3_600_000) : undefined })).filter(item => item.hours !== undefined) as Array<{ focus: string; hours: number }>;
+    const least = measured.sort((a, b) => a.hours - b.hours)[0];
+    const score = least?.hours ?? Number.POSITIVE_INFINITY;
+    const ready = groups.every(focus => !lastFocus.has(focus) || now.getTime() - lastFocus.get(focus)! >= 48 * 3_600_000);
+    return { day, groups, score, ready, lastUsedAt: lastUsed.get(day.weekday) || 0 };
+  });
+  const ready = ranked.filter(item => item.ready).sort((a, b) => b.score - a.score || a.lastUsedAt - b.lastUsedAt)[0];
+  const choice = ready || ranked.slice().sort((a, b) => a.lastUsedAt - b.lastUsedAt || b.score - a.score)[0];
+  if (!choice) return null;
+  const waiting = Math.max(0, ...choice.groups.map(focus => lastFocus.has(focus) ? 48 - (now.getTime() - lastFocus.get(focus)!) / 3_600_000 : 0));
+  return { title: String(choice.day.title || 'Treino'), exerciseCount: choice.day.exercises.length, focus: [...new Set(choice.day.exercises.map((exercise: any) => focusNames[exercise.focus] || '').filter(Boolean))].join(' · '), ready: choice.ready, waitingHours: Math.ceil(waiting), active: false };
 }
 
 Deno.serve(async request => {
@@ -149,13 +188,17 @@ Deno.serve(async request => {
   });
   if (!dueConnections.length) return Response.json({ sent: 0, date, reason: 'outside_user_schedule' });
   const dueUserIds = dueConnections.map(connection => connection.user_id);
-  const [eventsResult, googleResult, financeResult, financePreferencesResult] = await Promise.all([
+  const [eventsResult, googleResult, financeResult, financePreferencesResult, trainingResult, waterPreferencesResult, telegramWaterResult, waterIntakesResult] = await Promise.all([
     admin.from('agenda_events').select('user_id,title,starts_at,notes').in('user_id', dueUserIds).gte('starts_at', dayBounds(date).min).lt('starts_at', dayBounds(date).max).order('starts_at').limit(1000),
     admin.from('google_calendar_connections').select('user_id,encrypted_refresh_token,encrypted_access_token,access_expires_at').in('user_id', dueUserIds),
     admin.from('finance_snapshots').select('user_id,state').in('user_id', dueUserIds),
     admin.from('finance_notification_preferences').select('user_id,days_ahead,excluded_account_ids,excluded_card_ids').in('user_id', dueUserIds),
+    admin.from('training_plans').select('user_id,state').in('user_id', dueUserIds),
+    admin.from('water_preferences').select('user_id,target_ml').in('user_id', dueUserIds),
+    admin.from('telegram_water_preferences').select('user_id,enabled').in('user_id', dueUserIds),
+    admin.from('water_intakes').select('user_id,amount_ml,consumed_at').in('user_id', dueUserIds).gte('consumed_at', dayBounds(date).min).lt('consumed_at', dayBounds(date).max),
   ]);
-  if (eventsResult.error || googleResult.error || financeResult.error || financePreferencesResult.error) return new Response('Agenda or finance data read failed', { status: 500 });
+  if (eventsResult.error || googleResult.error || financeResult.error || financePreferencesResult.error || trainingResult.error || waterPreferencesResult.error || telegramWaterResult.error || waterIntakesResult.error) return new Response('Agenda or finance data read failed', { status: 500 });
   const taskResults = await Promise.all(dueConnections.map(async connection => ({
     userId: connection.user_id,
     result: await admin!.from('tasks').select('title').eq('user_id', connection.user_id).eq('done', false).order('created_at').limit(1000),
@@ -167,11 +210,20 @@ Deno.serve(async request => {
   const googleByUser = new Map((googleResult.data || []).map(row => [row.user_id, row as GoogleConnection]));
   const financeByUser = new Map((financeResult.data || []).map(row => [row.user_id, row.state]));
   const financePreferencesByUser = new Map((financePreferencesResult.data || []).map(row => [row.user_id, row as { days_ahead: number; excluded_account_ids: string[]; excluded_card_ids: string[] }]));
+  const trainingByUser = new Map((trainingResult.data || []).map(row => [row.user_id, row.state as Record<string, any>]));
+  const waterTargetByUser = new Map((waterPreferencesResult.data || []).map(row => [row.user_id, row.target_ml]));
+  const telegramWaterUsers = new Set((telegramWaterResult.data || []).filter(row => row.enabled).map(row => row.user_id));
+  const waterTotalByUser = new Map<string, number>();
+  for (const row of waterIntakesResult.data || []) waterTotalByUser.set(row.user_id, (waterTotalByUser.get(row.user_id) || 0) + Number(row.amount_ml || 0));
   let sent = 0;
   for (const connection of dueConnections) {
     const tasks = tasksByUser.get(connection.user_id) || [];
     const personalEvents = eventsByUser.get(connection.user_id) || [];
     const financeAlerts = buildFinanceDueAlerts(financeByUser.get(connection.user_id), financePreferencesByUser.get(connection.user_id) || { days_ahead: 14, excluded_account_ids: [], excluded_card_ids: [] }, date);
+    const workout = workoutSuggestion(trainingByUser.get(connection.user_id) || null, new Date());
+    const waterTarget = Number(waterTargetByUser.get(connection.user_id)) || 2000;
+    const waterTotal = waterTotalByUser.get(connection.user_id) || 0;
+    const waterEnabled = telegramWaterUsers.has(connection.user_id);
     const googleConnection = googleByUser.get(connection.user_id);
     let remoteEvents: (CalendarEvent & { calendarName?: string })[] = [];
     let googleUnavailable = false;
@@ -179,9 +231,12 @@ Deno.serve(async request => {
       try { remoteEvents = await googleEvents(googleConnection, date); }
       catch (error) { googleUnavailable = true; console.error('morning_summary_google_failed', { user_id: connection.user_id, error: error instanceof Error ? error.message : 'unknown' }); }
     }
-    if (!tasks.length && !personalEvents.length && !remoteEvents.length && !financeAlerts.length) continue;
+    let budgetNotices: Awaited<ReturnType<typeof claimTelegramBudgetAlerts>> = [];
+    try { budgetNotices = await claimTelegramBudgetAlerts(admin, connection.user_id, date.slice(0, 7)); }
+    catch (error) { console.error('morning_summary_budget_check_failed', { user_id: connection.user_id, error: error instanceof Error ? error.message : 'unknown' }); }
+    if (!tasks.length && !personalEvents.length && !remoteEvents.length && !financeAlerts.length && !budgetNotices.length && !workout && !waterEnabled) continue;
     const claim = await admin.rpc('claim_morning_agenda_summary', { p_user_id: connection.user_id, p_summary_date: date });
-    if (claim.error || claim.data !== true) continue;
+    if (claim.error || claim.data !== true) { if (budgetNotices.length) await releaseTelegramBudgetAlerts(admin, connection.user_id, budgetNotices); continue; }
     try {
       const dayLabel = new Intl.DateTimeFormat('pt-BR', { timeZone: zone, weekday: 'long', day: '2-digit', month: 'long' }).format(new Date(`${date}T12:00:00-03:00`));
       const lines = [`<b>☀️ Seu dia · ${escapeHtml(dayLabel)}</b>`];
@@ -199,13 +254,18 @@ Deno.serve(async request => {
         }
         if (financeAlerts.length > 15) lines.push(`<i>Mais ${financeAlerts.length - 15} vencimento(s) próximo(s).</i>`);
       }
+      if (budgetNotices.length) lines.push('', `<b>Orçamento perto do limite</b>\n${formatTelegramBudgetAlerts(budgetNotices)}`);
+      if (workout) lines.push('', `<b>${workout.active ? 'Treino em andamento' : 'Treino sugerido'}</b>\n${escapeHtml(workout.title)}${workout.active ? ' · retome de onde parou' : ` · ${workout.exerciseCount} exercícios${workout.focus ? ` · ${escapeHtml(workout.focus)}` : ''}${workout.ready ? '' : `\nAlguns grupos principais ainda estão na referência de descanso de 48h; essa sugestão é apenas para planejamento.`}`}`);
+      if (waterEnabled) lines.push('', `<b>Água hoje</b>\n${waterTotal.toLocaleString('pt-BR')} de ${waterTarget.toLocaleString('pt-BR')} ml · ${Math.min(100, Math.round(waterTotal / Math.max(1, waterTarget) * 100))}% da meta`);
       if (googleUnavailable) lines.push('', '<i>Não consegui atualizar o Google Agenda agora. Confira a conexão no TUUDO.</i>');
-      await send(connection.chat_id, lines.join('\n').slice(0, 3900));
+      const keyboard = waterEnabled ? { inline_keyboard: [[{ text: '+250 ml', callback_data: 'wa:250' }, { text: '+500 ml', callback_data: 'wa:500' }], [{ text: 'Atualizar progresso da água', callback_data: 'wa:refresh' }]] } : undefined;
+      await send(connection.chat_id, lines.join('\n').slice(0, 3900), keyboard);
       const finish = await admin.rpc('finish_morning_agenda_summary', { p_user_id: connection.user_id, p_summary_date: date, p_status: 'sent', p_error_code: '' });
       if (finish.error) throw new Error('summary_status_update_failed');
       sent++;
     } catch (error) {
       console.error('morning_summary_send_failed', { user_id: connection.user_id, error: error instanceof Error ? error.message : 'unknown' });
+      if (budgetNotices.length) await releaseTelegramBudgetAlerts(admin, connection.user_id, budgetNotices);
       await admin.rpc('finish_morning_agenda_summary', { p_user_id: connection.user_id, p_summary_date: date, p_status: 'failed', p_error_code: error instanceof Error ? error.message : 'unknown' });
     }
   }

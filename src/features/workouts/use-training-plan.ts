@@ -54,7 +54,10 @@ export function useTrainingPlan(userId:string|undefined){
     }finally{syncingRef.current=false;}
   }
   async function load(){
-    if(readingRef.current)return;
+    // A leitura disparada por focus/visibility/online não deve comparar uma
+    // cópia local ainda em sincronização com a versão remota intermediária.
+    // Essa corrida criava conflitos falsos logo após reconectar.
+    if(readingRef.current||syncingRef.current)return;
     readingRef.current=true;setError('');
     try{
     if(!userId||!supabase){setLoading(false);return;}

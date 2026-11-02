@@ -47,6 +47,24 @@ export type Database = {
         Update: never;
         Relationships: [];
       };
+      telegram_water_preferences: {
+        Row: { user_id: string; enabled: boolean; updated_at: string };
+        Insert: { user_id: string; enabled?: boolean; updated_at?: string };
+        Update: { enabled?: boolean; updated_at?: string };
+        Relationships: [];
+      };
+      telegram_water_reminder_deliveries: {
+        Row: { user_id: string; local_date: string; slot_number: number; created_at: string };
+        Insert: { user_id: string; local_date: string; slot_number: number };
+        Update: never;
+        Relationships: [];
+      };
+      telegram_budget_alert_deliveries: {
+        Row: { user_id: string; month: string; currency: string; category: string; created_at: string };
+        Insert: { user_id: string; month: string; currency: string; category: string };
+        Update: never;
+        Relationships: [];
+      };
       finance_snapshots: {
         Row: { id: string; user_id: string; schema_version: number; state: Record<string, unknown>; created_at: string; updated_at: string };
         Insert: { id?: string; user_id: string; schema_version?: number; state: Record<string, unknown> };
@@ -60,9 +78,9 @@ export type Database = {
         Relationships: [];
       };
       finance_notification_preferences: {
-        Row: { user_id: string; days_ahead: number; excluded_account_ids: string[]; excluded_card_ids: string[]; updated_at: string };
-        Insert: { user_id: string; days_ahead?: number; excluded_account_ids?: string[]; excluded_card_ids?: string[]; updated_at?: string };
-        Update: { days_ahead?: number; excluded_account_ids?: string[]; excluded_card_ids?: string[]; updated_at?: string };
+        Row: { user_id: string; days_ahead: number; excluded_account_ids: string[]; excluded_card_ids: string[]; budget_alerts_enabled: boolean; budget_alert_threshold: number; budget_telegram_enabled: boolean; updated_at: string };
+        Insert: { user_id: string; days_ahead?: number; excluded_account_ids?: string[]; excluded_card_ids?: string[]; budget_alerts_enabled?: boolean; budget_alert_threshold?: number; budget_telegram_enabled?: boolean; updated_at?: string };
+        Update: { days_ahead?: number; excluded_account_ids?: string[]; excluded_card_ids?: string[]; budget_alerts_enabled?: boolean; budget_alert_threshold?: number; budget_telegram_enabled?: boolean; updated_at?: string };
         Relationships: [];
       };
       training_plans: {
@@ -123,6 +141,7 @@ export type Database = {
       allow_telegram_link_attempt: { Args: { p_chat_hash: string }; Returns: boolean };
       claim_telegram_news_delivery: { Args: { p_user_id: string; p_week_start: string; p_send_type: string }; Returns: string | null };
       finish_telegram_news_delivery: { Args: { p_id: string; p_status: string; p_content?: string; p_source_links?: Json; p_error_code?: string }; Returns: undefined };
+      replace_tuudo_budget_alert_preferences: { Args: { p_enabled: boolean; p_threshold: number; p_telegram_enabled?: boolean }; Returns: undefined };
     };
     Enums: { [_ in never]: never };
     CompositeTypes: { [_ in never]: never };

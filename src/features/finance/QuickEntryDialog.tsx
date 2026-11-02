@@ -32,7 +32,7 @@ export function QuickEntryDialog({ data, onChange, onClose, onManageAccounts }: 
     : data.movements.filter(item => item.type === kind).map(item => ({ title: item.title, category: item.category, cents: item.cents, recordedAt: item.recordedAt || item.date, accountId: item.accountId })), [data.charges, data.movements, kind]);
   const suggestions = useMemo(() => {
     const seen = new Set<string>();
-    return [...history].sort((a, b) => (b.recordedAt || '').localeCompare(a.recordedAt || '')).filter(item => {
+    return [...history].sort((a, b) => Number(normalize(b.title) === normalize(title.trim())) - Number(normalize(a.title) === normalize(title.trim())) || (b.recordedAt || '').localeCompare(a.recordedAt || '')).filter(item => {
       const key = normalize(item.title) + '|' + item.category;
       if (!title.trim() || !normalize(item.title).includes(normalize(title)) || seen.has(key)) return false;
       seen.add(key); return true;

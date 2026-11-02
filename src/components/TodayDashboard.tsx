@@ -28,6 +28,33 @@ export function TodayDashboard({ tasks, loading, error, taskList, calendar, demo
   const completed = tasks.filter(task => task.done).length;
   const available = !loading && !error;
   const auth = useAuth();
+  const [water, setWater] = useState<{ target: number; total: number; loading: boolean }>({ target: 2000, total: 0, loading: true });
+  const [waterNotice, setWaterNotice] = useState('');
+  useEffect(() => {
+    const userId = auth.session?.user.id;
+    if (!userId || !supabase) { setWater({ target: 2000, total: 0, loading: false }); return; }
+    let active = true;
+    const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    const start = new Date(`${date}T00:00:00-03:00`).toISOString();
+    const nextDate = new Date(`${date}T12:00:00Z`); nextDate.setUTCDate(nextDate.getUTCDate() + 1);
+    const endDate = nextDate.toISOString().slice(0, 10);
+    const end = new Date(`${endDate}T00:00:00-03:00`).toISOString();
+    void Promise.all([
+      supabase.from('water_preferences').select('target_ml').eq('user_id', userId).maybeSingle(),
+      supabase.from('water_intakes').select('amount_ml').eq('user_id', userId).gte('consumed_at', start).lt('consumed_at', end),
+    ]).then(([preference, intakes]) => {
+      if (active) setWater({ target: preference.data?.target_ml || 2000, total: (intakes.data || []).reduce((sum, item) => sum + item.amount_ml, 0), loading: false });
+    }).catch(() => active && setWater(current => ({ ...current, loading: false })));
+    return () => { active = false; };
+  }, [auth.session?.user.id]);
+  async function addWater(amount: number) {
+    const userId = auth.session?.user.id;
+    if (!userId || !supabase) return;
+    setWaterNotice('');
+    const { error: saveError } = await supabase.from('water_intakes').insert({ user_id: userId, amount_ml: amount });
+    if (saveError) setWaterNotice('Não foi possível registrar. Tente novamente.');
+    else { setWater(current => ({ ...current, total: current.total + amount })); setWaterNotice(`${amount} ml registrados.`); }
+  }
   const [financeData, setFinanceData] = useState<FinanceData | null>(null);
   const [financeBalance, setFinanceBalance] = useState<number | null>(null);
   const [financeBalanceLoading, setFinanceBalanceLoading] = useState(false);
@@ -110,7 +137,7 @@ export function TodayDashboard({ tasks, loading, error, taskList, calendar, demo
   });
   return <div className="today-screen">
     <DayOverview pending={tasks.length - completed} completed={completed} total={tasks.length} available={available} demo={demo} calendar={calendar} />
-    <NavLink className="today-water-link panel" to="/agua"><span><Droplets size={22}/></span><div><b>Registrar água</b><small>Veja seu progresso e registre o que bebeu hoje.</small></div><ArrowUpRight size={18}/></NavLink>
+    <section className="today-water-link panel" aria-label="Consumo de água"><span><Droplets size={22}/></span><div className="today-water-content"><b>Água hoje</b><small>{water.loading ? 'Carregando seu progresso…' : `${water.total.toLocaleString('pt-BR')} de ${water.target.toLocaleString('pt-BR')} ml · ${Math.min(100, Math.round(water.total / Math.max(1, water.target) * 100))}% da meta`}</small>{!water.loading && <progress max={water.target} value={Math.min(water.target, water.total)} aria-label={`${water.total} de ${water.target} ml`}/>}<div className="today-water-actions"><button type="button" onClick={() => void addWater(250)} disabled={water.loading}>+250 ml</button><button type="button" onClick={() => void addWater(500)} disabled={water.loading}>+500 ml</button><NavLink to="/agua">Ver registros</NavLink></div>{waterNotice && <small role="status">{waterNotice}</small>}</div><NavLink className="today-water-settings" to="/agua" aria-label="Abrir consumo de água"><ArrowUpRight size={18}/></NavLink></section>
     <div className="today-grid">
       <section className="panel today-finance" aria-labelledby="today-money-title">
         <div className="panel-heading"><h2 id="today-money-title">Seu dinheiro</h2><NavLink to="/financas">Ver finanças <ArrowUpRight size={16} /></NavLink></div>

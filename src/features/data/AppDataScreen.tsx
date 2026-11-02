@@ -53,7 +53,7 @@ export function AppDataScreen() {
           throw new Error('O número de limites ultrapassa o limite de uma cópia completa.');
         })(),
         supabase.from('finance_snapshots').select('schema_version,state,updated_at').eq('user_id', userId).maybeSingle(),
-        supabase.from('finance_notification_preferences').select('days_ahead,excluded_account_ids,excluded_card_ids,updated_at').eq('user_id', userId).maybeSingle(),
+        supabase.from('finance_notification_preferences').select('days_ahead,excluded_account_ids,excluded_card_ids,budget_alerts_enabled,budget_alert_threshold,budget_telegram_enabled,updated_at').eq('user_id', userId).maybeSingle(),
         supabase.from('training_plans').select('id,schema_version,state,created_at,updated_at').eq('user_id', userId).maybeSingle(),
         supabase.from('agenda_events').select('id,title,notes,starts_at,duration_minutes,reminder_minutes,created_at,updated_at').eq('user_id',userId).order('starts_at'),
         supabase.from('offshore_tracking').select('schema_version,state,updated_at').eq('user_id',userId).maybeSingle(),
@@ -65,6 +65,9 @@ export function AppDataScreen() {
         days_ahead: defaultDueAlertPreferences.daysAhead,
         excluded_account_ids: defaultDueAlertPreferences.excludedAccountIds,
         excluded_card_ids: defaultDueAlertPreferences.excludedCardIds,
+        budget_alerts_enabled: false,
+        budget_alert_threshold: 80,
+        budget_telegram_enabled: false,
         updated_at: new Date().toISOString(),
       };
       const payload: AppBackup = {
@@ -81,6 +84,9 @@ export function AppDataScreen() {
             days_ahead: preferences.days_ahead as 3 | 7 | 14 | 30,
             excluded_account_ids: preferences.excluded_account_ids,
             excluded_card_ids: preferences.excluded_card_ids,
+            budget_alerts_enabled: preferences.budget_alerts_enabled,
+            budget_alert_threshold: preferences.budget_alert_threshold as 80 | 90 | 100,
+            budget_telegram_enabled: preferences.budget_telegram_enabled,
             updated_at: preferences.updated_at,
           },
           training_plans: trainingResult.data ? [{id:trainingResult.data.id,schema_version:1,state:trainingResult.data.state as BackupTrainingPlan['state'],created_at:trainingResult.data.created_at,updated_at:trainingResult.data.updated_at}] : [],
@@ -152,6 +158,12 @@ export function AppDataScreen() {
       setWorking(true); setError('');
       const { error: restoreError } = await supabase.rpc('replace_tuudo_app_backup', { p_backup: backup as unknown as import('../../lib/database.types').Json });
       if (restoreError) throw restoreError;
+      const { error: budgetPreferenceError } = await supabase.rpc('replace_tuudo_budget_alert_preferences', {
+        p_enabled: backup.tables.finance_notification_preferences.budget_alerts_enabled,
+        p_threshold: backup.tables.finance_notification_preferences.budget_alert_threshold,
+        p_telegram_enabled: backup.tables.finance_notification_preferences.budget_telegram_enabled,
+      });
+      if (budgetPreferenceError) throw budgetPreferenceError;
       setBackup(null);
       setMessage('Todos os dados do arquivo foram restaurados para esta conta. Recarregue para atualizar as telas.');
       setReloadReady(true);

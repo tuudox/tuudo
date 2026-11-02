@@ -36,6 +36,9 @@ export function TelegramSettings() {
   const [morningPreference, setMorningPreference] = useState(defaultMorningPreference);
   const [morningLoading, setMorningLoading] = useState(false);
   const [routineHistory, setRoutineHistory] = useState<RoutineDelivery[]>([]);
+  const [waterTelegramEnabled, setWaterTelegramEnabled] = useState(false);
+  const [budgetTelegramEnabled, setBudgetTelegramEnabled] = useState(false);
+  const [automationLoading, setAutomationLoading] = useState(false);
 
   async function refreshNewsHistory() {
     if (!userId || !supabase) return;
@@ -67,6 +70,43 @@ export function TelegramSettings() {
     const timer = window.setInterval(check, 5000);
     return () => { active = false; window.clearInterval(timer); };
   }, [userId]);
+
+  useEffect(() => {
+    if (!userId || !supabase || !connected) { setWaterTelegramEnabled(false); setBudgetTelegramEnabled(false); return; }
+    let active = true;
+    void Promise.all([
+      supabase.from('telegram_water_preferences').select('enabled').eq('user_id', userId).maybeSingle(),
+      supabase.from('finance_notification_preferences').select('budget_telegram_enabled').eq('user_id', userId).maybeSingle(),
+    ]).then(([water, budget]) => {
+      if (!active) return;
+      if (!water.error) setWaterTelegramEnabled(Boolean(water.data?.enabled));
+      if (!budget.error) setBudgetTelegramEnabled(Boolean(budget.data?.budget_telegram_enabled));
+    });
+    return () => { active = false; };
+  }, [userId, connected]);
+
+  async function updateWaterTelegram(enabled: boolean) {
+    if (!userId || !supabase || !connected) return;
+    setAutomationLoading(true); setError(''); setMessage('');
+    if (enabled) {
+      const { error: defaultsError } = await supabase.from('water_preferences').upsert({ user_id: userId }, { onConflict: 'user_id', ignoreDuplicates: true });
+      if (defaultsError) { setAutomationLoading(false); setError('Não consegui preparar a meta de água. Tente novamente.'); return; }
+    }
+    const { error: saveError } = await supabase.from('telegram_water_preferences').upsert({ user_id: userId, enabled, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
+    setAutomationLoading(false);
+    if (saveError) setError('Não consegui atualizar os lembretes de água no Telegram.');
+    else { setWaterTelegramEnabled(enabled); setMessage(enabled ? 'Lembretes de água pelo Telegram ativados.' : 'Lembretes de água pelo Telegram desativados.'); }
+  }
+
+  async function updateBudgetTelegram(enabled: boolean) {
+    if (!userId || !supabase || !connected) return;
+    setAutomationLoading(true); setError(''); setMessage('');
+    const { data: current } = await supabase.from('finance_notification_preferences').select('days_ahead,excluded_account_ids,excluded_card_ids,budget_alerts_enabled,budget_alert_threshold').eq('user_id', userId).maybeSingle();
+    const { error: saveError } = await supabase.from('finance_notification_preferences').upsert({ user_id: userId, days_ahead: current?.days_ahead ?? 14, excluded_account_ids: current?.excluded_account_ids ?? [], excluded_card_ids: current?.excluded_card_ids ?? [], budget_alerts_enabled: current?.budget_alerts_enabled ?? false, budget_alert_threshold: current?.budget_alert_threshold ?? 80, budget_telegram_enabled: enabled }, { onConflict: 'user_id' });
+    setAutomationLoading(false);
+    if (saveError) setError('Não consegui atualizar os alertas de orçamento no Telegram.');
+    else { setBudgetTelegramEnabled(enabled); setMessage(enabled ? 'Alertas de orçamento pelo Telegram ativados.' : 'Alertas de orçamento pelo Telegram desativados.'); }
+  }
 
   useEffect(() => { void refreshRoutineHistory(); }, [refreshRoutineHistory]);
 
@@ -179,7 +219,12 @@ export function TelegramSettings() {
       </article>
       {connected && <>
         <article className="telegram-panel telegram-schedule-panel">
-          <div><span className="eyebrow">ROTINA DIÁRIA</span><h3>Resumo do dia</h3><p>Inclui agenda do TUUDO e Google Agenda, tarefas em aberto e avisos de contas. Horários no fuso de Brasília.</p></div>
+          <div><span className="eyebrow">AVISOS E REGISTROS</span><h3>Automatizações pelo Telegram</h3><p>Use os limites e horários configurados no TUUDO. Os avisos de orçamento respeitam o percentual escolhido em Finanças → Orçamento.</p></div>
+          <label className="telegram-news-toggle"><span><b>Lembretes de água</b><small>Receba lembretes nos horários da sua meta e registre 250 ml ou 500 ml com um toque.</small></span><input type="checkbox" checked={waterTelegramEnabled} disabled={automationLoading} onChange={event => void updateWaterTelegram(event.target.checked)}/></label>
+          <label className="telegram-news-toggle"><span><b>Alertas de orçamento</b><small>Uma notificação quando uma categoria atingir o limite escolhido, no máximo uma vez por categoria no mês.</small></span><input type="checkbox" checked={budgetTelegramEnabled} disabled={automationLoading} onChange={event => void updateBudgetTelegram(event.target.checked)}/></label>
+        </article>
+        <article className="telegram-panel telegram-schedule-panel">
+          <div><span className="eyebrow">ROTINA DIÁRIA</span><h3>Resumo do dia</h3><p>Inclui agenda, tarefas, contas próximas, treino sugerido e, se ativado, progresso da água com registro rápido. Horários no fuso de Brasília.</p></div>
           <label className="telegram-news-toggle"><span><b>Receber o resumo diário</b><small>Envio somente nos dias e horário escolhidos.</small></span><input type="checkbox" checked={morningPreference.enabled} disabled={morningLoading} onChange={event => void saveMorningPreference({ ...morningPreference, enabled: event.target.checked })}/></label>
           <fieldset className="telegram-schedule-days" disabled={morningLoading || !morningPreference.enabled}><legend>Dias da semana</legend><div>{weekdayOptions.map(day => <button type="button" key={day.value} aria-pressed={morningPreference.weekdays.includes(day.value)} onClick={() => { const weekdays = morningPreference.weekdays.includes(day.value) ? morningPreference.weekdays.filter(value => value !== day.value) : [...morningPreference.weekdays, day.value].sort((a,b) => a-b); if (weekdays.length) void saveMorningPreference({ ...morningPreference, weekdays }); }}>{day.label}</button>)}</div><small>Escolha ao menos um dia.</small></fieldset>
           <label className="telegram-schedule-time">Horário<select aria-label="Horário do resumo diário" value={`${morningPreference.delivery_hour}:${morningPreference.delivery_minute}`} disabled={morningLoading || !morningPreference.enabled} onChange={event => { const [hour, minute] = event.target.value.split(':').map(Number); void saveMorningPreference({ ...morningPreference, delivery_hour: hour, delivery_minute: minute }); }}>{Array.from({ length: 17 }, (_, index) => index + 6).flatMap(hour => [0,15,30,45].map(minute => <option key={`${hour}:${minute}`} value={`${hour}:${minute}`}>{String(hour).padStart(2,'0')}:{String(minute).padStart(2,'0')}</option>))}</select></label>

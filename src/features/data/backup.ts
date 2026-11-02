@@ -18,7 +18,7 @@ export type AppBackup = {
     tasks: BackupTask[];
     category_budgets: BackupBudget[];
     finance_snapshot: { schema_version: 1; state: FinanceData; updated_at: string } | null;
-    finance_notification_preferences: { days_ahead: 3 | 7 | 14 | 30; excluded_account_ids: string[]; excluded_card_ids: string[]; updated_at: string };
+    finance_notification_preferences: { days_ahead: 3 | 7 | 14 | 30; excluded_account_ids: string[]; excluded_card_ids: string[]; budget_alerts_enabled: boolean; budget_alert_threshold: 80 | 90 | 100; budget_telegram_enabled: boolean; updated_at: string };
     training_plans: BackupTrainingPlan[];
     agenda_events: BackupAgendaEvent[];
     offshore_snapshot?: BackupOffshoreTracking | null;
@@ -185,6 +185,10 @@ export function parseAppBackup(raw: string): AppBackup {
     : row(tables.finance_notification_preferences);
   const daysAhead = Number(rawPreferences?.days_ahead ?? defaultDueAlertPreferences.daysAhead);
   if (![3, 7, 14, 30].includes(daysAhead)) throw new Error('A antecedência dos lembretes é inválida.');
+  const budgetAlertsEnabled = rawPreferences?.budget_alerts_enabled === undefined ? false : rawPreferences.budget_alerts_enabled;
+  const budgetTelegramEnabled = rawPreferences?.budget_telegram_enabled === undefined ? false : rawPreferences.budget_telegram_enabled;
+  const budgetAlertThreshold = Number(rawPreferences?.budget_alert_threshold ?? 80);
+  if (typeof budgetAlertsEnabled !== 'boolean' || typeof budgetTelegramEnabled !== 'boolean' || ![80, 90, 100].includes(budgetAlertThreshold)) throw new Error('A configuração dos alertas de orçamento é inválida.');
   const idList = (value: unknown, field: string): string[] => {
     if (value === undefined) return [];
     if (!Array.isArray(value) || value.length > 50000 || value.some(item => typeof item !== 'string' || item.length > 200)) throw new Error(`A lista de ${field} dos lembretes é inválida.`);
@@ -194,6 +198,9 @@ export function parseAppBackup(raw: string): AppBackup {
     days_ahead: daysAhead as 3 | 7 | 14 | 30,
     excluded_account_ids: idList(rawPreferences?.excluded_account_ids, 'contas'),
     excluded_card_ids: idList(rawPreferences?.excluded_card_ids, 'cartões'),
+    budget_alerts_enabled: budgetAlertsEnabled,
+    budget_alert_threshold: budgetAlertThreshold as 80 | 90 | 100,
+    budget_telegram_enabled: budgetTelegramEnabled,
     updated_at: rawPreferences ? dateTime(rawPreferences.updated_at) : new Date().toISOString(),
   };
   const plansSource=tables.training_plans===undefined?[]:tables.training_plans;

@@ -21,7 +21,9 @@ self.addEventListener('push', event => {
     icon: '/icon-192.png',
     badge: '/icon-192.png',
     silent: false,
-    renotify: workout,
+    // O timer ativo já toca o alarme local. O push usa a mesma tag como
+    // contingência; reapitar ao substituir a notificação causava alerta duplo.
+    renotify: false,
     tag: (workout||agenda||water) && typeof payload.tag==='string' ? payload.tag : 'tuudo-due-reminder',
     data: { url: workout ? '/treinos' : water ? '/agua' : agenda && typeof payload.url==='string' ? payload.url : '/financas' },
   }));

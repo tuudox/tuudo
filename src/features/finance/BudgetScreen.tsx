@@ -16,6 +16,10 @@ export function BudgetScreen({ data, month, currency, userId, onMonthChange }: B
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
   const [newCategory, setNewCategory] = useState('');
+  const [budgetAlertsEnabled, setBudgetAlertsEnabled] = useState(false);
+  const [budgetAlertThreshold, setBudgetAlertThreshold] = useState(80);
+  const [budgetAlertSaving, setBudgetAlertSaving] = useState(false);
+  const [notificationBase, setNotificationBase] = useState({ days_ahead: 14, excluded_account_ids: [] as string[], excluded_card_ids: [] as string[] });
   const budgetKey = `${userId || 'demo'}:${month}:${currency}`;
   const budgets = budgetState[budgetKey] || emptyBudgetMap;
   const loadingBudgets = Boolean(userId && !loadedBudgetKeys.has(budgetKey));
@@ -36,6 +40,28 @@ export function BudgetScreen({ data, month, currency, userId, onMonthChange }: B
       .finally(() => active && setLoadedBudgetKeys(current=>new Set(current).add(budgetKey)));
     return () => { active = false; };
   }, [budgetKey, currency, month, userId]);
+
+  useEffect(() => {
+    let active = true;
+    if (!userId || !supabase) return () => { active = false; };
+    void supabase.from('finance_notification_preferences').select('days_ahead,excluded_account_ids,excluded_card_ids,budget_alerts_enabled,budget_alert_threshold').eq('user_id', userId).maybeSingle().then(({ data }) => {
+      if (!active || !data) return;
+      setNotificationBase({ days_ahead: data.days_ahead, excluded_account_ids: data.excluded_account_ids, excluded_card_ids: data.excluded_card_ids });
+      setBudgetAlertsEnabled(data.budget_alerts_enabled);
+      setBudgetAlertThreshold(data.budget_alert_threshold);
+    });
+    return () => { active = false; };
+  }, [userId]);
+
+  async function saveBudgetAlertPreferences(enabled: boolean, threshold = budgetAlertThreshold) {
+    if (!userId || !supabase) return;
+    setBudgetAlertSaving(true);
+    const { error } = await supabase.from('finance_notification_preferences').upsert({ user_id: userId, ...notificationBase, budget_alerts_enabled: enabled, budget_alert_threshold: threshold }, { onConflict: 'user_id' });
+    setBudgetAlertSaving(false);
+    if (error) { setSyncErrorState({ key: budgetKey, message: 'Não foi possível salvar os alertas de orçamento.' }); return; }
+    setSyncErrorState({ key: budgetKey, message: '' });
+    setBudgetAlertsEnabled(enabled); setBudgetAlertThreshold(threshold);
+  }
 
   const rows = useMemo(() => {
     const spending = budgetSpendingByCategory(data, month, currency);
@@ -88,6 +114,7 @@ export function BudgetScreen({ data, month, currency, userId, onMonthChange }: B
     <div className="budget-overview"><div><span>Planejado</span><strong>{money(totalLimit, currency)}</strong></div><div><span>Comprometido</span><strong>{money(totalSpent, currency)}</strong></div><div><span>Disponível</span><strong className={totalLimit - totalSpent < 0 ? 'budget-negative' : ''}>{money(totalLimit - totalSpent, currency)}</strong></div></div>
     <div className="budget-head"><div><h3>Limites por categoria</h3><p>Cartão e conta entram juntos para você não contar o mesmo gasto duas vezes.</p></div><label className="budget-add"><input aria-label="Nova categoria" placeholder="Nova categoria" value={newCategory} onChange={e => setNewCategory(e.target.value)} onKeyDown={e => e.key === 'Enter' && addCategory()}/><button type="button" onClick={addCategory} aria-label="Adicionar categoria"><Plus size={18}/></button></label></div>
     <div className="budget-list">{rows.map(row => <article className={`budget-row${row.limit>0&&row.percent>=100?' budget-over-limit':row.limit>0&&row.percent>=80?' budget-near-limit':''}`} key={row.category}><div className="budget-row-top"><div><h4>{row.category}</h4><span>{row.limit ? `${money(row.spent, currency)} de ${money(row.limit, currency)}` : 'Defina um limite para acompanhar'}</span></div>{editing === row.category ? <div className="budget-edit"><label><span className="sr-only">Limite de {row.category}</span><input autoFocus inputMode="decimal" value={draft} onChange={e => setDraft(e.target.value)} onKeyDown={e => e.key === 'Enter' && save(row.category)} placeholder="0,00"/></label><button type="button" onClick={() => save(row.category)} aria-label={`Salvar limite de ${row.category}`}><Check size={16}/></button></div> : <button type="button" className="budget-pencil" onClick={() => { setEditing(row.category); setDraft(row.limit ? (row.limit / 100).toFixed(2).replace('.', ',') : ''); }} aria-label={`Editar limite de ${row.category}`}><Pencil size={16}/></button>}</div><div className="budget-track" aria-label={`${row.percent}% utilizado`}><span className={row.percent >= 100 ? 'over' : row.percent >= 80 ? 'near' : ''} style={{ width: `${row.percent}%` }}/></div><div className="budget-row-bottom"><span>{row.limit === 0 ? 'Sem limite' : row.remaining < 0 ? `Acima em ${money(Math.abs(row.remaining), currency)}` : `Restam ${money(row.remaining, currency)}`}</span><b>{row.limit>=0?`${row.percent}%`:''}</b></div>{row.limit>0&&row.percent>=100?<span className="budget-status">Limite ultrapassado</span>:row.limit>0&&row.percent>=80?<span className="budget-status">Quase no limite</span>:null}</article>)}</div>
+    {userId && <section className="budget-push-settings" aria-label="Alertas de orçamento"><div><h3>Avisar quando chegar perto do limite</h3><p>Receba um aviso no aparelho quando uma categoria atingir o percentual escolhido. Um aviso por categoria a cada mês.</p></div><label className="budget-alert-toggle"><input type="checkbox" checked={budgetAlertsEnabled} disabled={budgetAlertSaving} onChange={event => void saveBudgetAlertPreferences(event.target.checked)}/><span>{budgetAlertsEnabled ? 'Ativado' : 'Desativado'}</span></label><label className="budget-alert-threshold">Avisar em<select value={budgetAlertThreshold} disabled={budgetAlertSaving} onChange={event => void saveBudgetAlertPreferences(budgetAlertsEnabled, Number(event.target.value))}><option value={80}>80% do limite</option><option value={90}>90% do limite</option><option value={100}>100% do limite</option></select></label></section>}
     {syncError && <p className="budget-sync-error" role="alert">{syncError}</p>}
     <p className="budget-note"><Target size={16}/> {userId ? (syncing ? 'Salvando seus limites…' : loadingBudgets ? 'Carregando seus limites…' : 'Seus limites ficam salvos na sua conta TUUDO.') : 'Entre na sua conta para manter seus limites salvos.'} O orçamento não altera lançamentos, faturas ou saldos.</p>
   </section>;

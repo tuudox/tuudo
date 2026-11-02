@@ -11,7 +11,11 @@ Deno.serve(async request=>{
   if(request.method!=='POST')return new Response('Method not allowed',{status:405});
   if(!url||!secret)return new Response('Unavailable',{status:503});
   const admin=createClient(url,secret,{auth:{persistSession:false,autoRefreshToken:false}});
-  const token=(request.headers.get('Authorization')||'').replace(/^Bearer\s+/i,'');
+  // Avoid regex escaping differences when this function is deployed through
+  // the Supabase API. The cron sends `Bearer <secret>`; preserve the secret
+  // exactly and remove only the standard scheme prefix.
+  const authorization=(request.headers.get('Authorization')||'').trim();
+  const token=authorization.toLowerCase().startsWith('bearer ')?authorization.slice(7).trim():authorization;
   const auth=await admin.rpc('verify_push_cron_token',{candidate:token});
   if(auth.error||auth.data!==true)return new Response('Unauthorized',{status:401});
   if(!vapid)return Response.json({sent:0,reason:'push_not_configured'});

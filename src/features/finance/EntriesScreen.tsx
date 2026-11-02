@@ -24,7 +24,11 @@ function EntryForm({data,entry,onClose,onSave,onSaveCard}:{data:FinanceData;entr
   const normalize=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR');
   const history=type==='cartao'?data.charges.filter(c=>c.cents>0&&!c.refundOf):type==='transferencia'?[]:data.movements.filter(m=>m.type===type);
   const seen=new Set<string>();
-  const suggestions=history.toSorted((a,b)=>(b.recordedAt||b.date).localeCompare(a.recordedAt||a.date)).filter(m=>{const key=normalize(m.title)+'|'+m.category;if(seen.has(key))return false;seen.add(key);return title.trim().length>=2&&normalize(m.title).includes(normalize(title));}).slice(0,6);
+  const normalizedTitle=normalize(title.trim());
+  const suggestions=history.toSorted((a,b)=>{
+    const exactA=normalize(a.title)===normalizedTitle, exactB=normalize(b.title)===normalizedTitle;
+    return Number(exactB)-Number(exactA)||(b.recordedAt||b.date).localeCompare(a.recordedAt||a.date);
+  }).filter(m=>{const key=normalize(m.title)+'|'+m.category;if(seen.has(key))return false;seen.add(key);return title.trim().length>=2&&normalize(m.title).includes(normalizedTitle);}).slice(0,6);
   const categories=[...new Set([...data.movements.map(m=>m.category),...data.charges.map(c=>c.category),'Alimentação','Moradia','Trabalho','Saúde','Transporte','Lazer'])].sort();
   return <dialog className="modal entry-modal" ref={ref} aria-labelledby="entry-title" onCancel={onClose}><form onSubmit={e=>{
     e.preventDefault();setError('');
