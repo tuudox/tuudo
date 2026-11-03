@@ -306,6 +306,29 @@ test('recovery recommendation follows the most recovered split regardless of cal
   expect(recommendation?.date).toEqual(now);
 });
 
+test('when multiple splits have rested, recommend the split performed longest ago', () => {
+  const now = new Date('2026-10-22T18:00:00Z');
+  const chest = { name: 'Supino', focus: 'chest' as const, sets: 3, reps: '8–12', restSeconds: 90 };
+  const legs = { name: 'Leg press', focus: 'legs' as const, sets: 3, reps: '8–12', restSeconds: 90 };
+  const days = [
+    { weekday: 1, title: 'Treino A · Peito', focus: ['chest' as const], exercises: [chest] },
+    { weekday: 2, title: 'Treino B · Pernas', focus: ['legs' as const], exercises: [legs] },
+  ];
+  const makeSession = (id: string, weekday: number, title: string, exercise: typeof chest | typeof legs, daysAgo: number) => {
+    const completedAt = new Date(now.getTime() - daysAgo * 24 * 60 * 60 * 1000).toISOString();
+    return { id, weekday, title, exercises: [exercise], startedAt: completedAt, finishedAt: completedAt,
+      sets: [{ exerciseIndex: 0, setIndex: 0, value: 10, unit: 'reps' as const, loadKg: 20, completedAt }] };
+  };
+  const recommendation = nextRecoveryReadyWorkout(days, [
+    makeSession('older-split', 1, days[0].title, chest, 10),
+    makeSession('newer-split', 2, days[1].title, legs, 5),
+    makeSession('unplanned', 4, 'Treino avulso', chest, 3),
+  ], now);
+
+  expect(recommendation?.mostRecoveredNow?.ready).toBe(true);
+  expect(recommendation?.day.title).toBe('Treino A · Peito');
+});
+
 test('starts the six-week plan review window with the first session and marks the review due', () => {
   const plan = createTrainingPlan({ goal: 'hypertrophy', frequency: 3, weekdays: [1, 3, 5], setup: 'full_gym', focus: [], experience: 'beginner' }, '2026-10-01T00:00:00Z');
   plan.sessions = [{ id: 'cycle-start', weekday: 0, title: 'Treino A', exercises: [plan.days[0].exercises[0]], startedAt: '2026-10-02T12:00:00Z', finishedAt: '2026-10-02T13:00:00Z', sets: [{ exerciseIndex: 0, setIndex: 0, value: 10, unit: 'reps', loadKg: 20, completedAt: '2026-10-02T12:30:00Z' }] }];

@@ -145,13 +145,16 @@ export function nextRecoveryReadyWorkout(
       lastUsedAt: lastSplitUsedAt.get(day.weekday) || 0,
     };
   });
-  const readyDay = rankedDays.filter(item => item.ready)
-    .sort((a, b) => b.score - a.score || a.lastUsedAt - b.lastUsedAt)[0];
+  // Once a split is recovered, prioritize the workout that has gone longest
+  // without being performed. Muscle-group freshness is only a tie-breaker;
+  // otherwise a recently used split can outrank an older untouched split.
+  const oldestSplitFirst = (a: typeof rankedDays[number], b: typeof rankedDays[number]) =>
+    a.lastUsedAt - b.lastUsedAt || b.score - a.score;
+  const readyDay = rankedDays.filter(item => item.ready).sort(oldestSplitFirst)[0];
   // If no split is fully recovered, honor the user's fallback rule: choose
   // the split that has gone longest without a completed session, rather than
   // the split whose least-recovered muscle happens to have a larger score.
-  const mostRecoveredNow = readyDay || rankedDays.slice()
-    .sort((a, b) => a.lastUsedAt - b.lastUsedAt || b.score - a.score)[0];
+  const mostRecoveredNow = readyDay || rankedDays.slice().sort(oldestSplitFirst)[0];
   if (!mostRecoveredNow) return undefined;
   if (mostRecoveredNow.ready) return { day: mostRecoveredNow.day, date: now, ...(mostRecoveredNow ? { mostRecoveredNow } : {}) };
 
