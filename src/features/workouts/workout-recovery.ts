@@ -117,6 +117,10 @@ export function nextRecoveryReadyWorkout(
     if (!session.finishedAt || !session.sets.some(set => set.kind !== 'warmup')) continue;
     const finishedAt = Date.parse(session.finishedAt);
     if (!Number.isFinite(finishedAt)) continue;
+    // Quick workouts use the current calendar weekday, which can coincide
+    // with a planned split by chance. They count toward muscle recovery above,
+    // but must not mark that planned split as completed.
+    if (session.title.trim().toLocaleLowerCase('pt-BR').startsWith('treino avulso')) continue;
     // Titles identify split slots independently of the calendar date. The
     // weekday field remains a fallback for sessions created before titles
     // were persisted consistently.
