@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowUpRight, LockKeyhole } from "lucide-react";
+import { ArrowUpRight, Eye, EyeOff, LockKeyhole } from "lucide-react";
 import { BrandMark } from "../../components/DayOverview";
 import { supabase } from "../../lib/supabase";
 import { useAuth } from "./auth-state";
@@ -23,6 +23,7 @@ export function AuthScreen() {
   const auth = useAuth();
   const [mode, setMode] = useState<Mode>(auth.recovery ? (auth.session ? "update" : "reset") : "login");
   const [busy, setBusy] = useState(false);
+  const [showPasswords, setShowPasswords] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const titles = {
@@ -158,33 +159,57 @@ export function AuthScreen() {
             {mode !== "reset" && (
               <>
                 <label htmlFor="password">Senha</label>
-                <input
-                  id="password"
-                  name="password"
-                  type="password"
-                  autoComplete={
-                    mode === "login" ? "current-password" : "new-password"
-                  }
-                  minLength={mode === "login" ? 1 : 8}
-                  maxLength={128}
-                  required
-                  disabled={busy}
-                />
+                <div className="auth-password-field">
+                  <input
+                    id="password"
+                    name="password"
+                    type={showPasswords ? "text" : "password"}
+                    autoComplete={
+                      mode === "login" ? "current-password" : "new-password"
+                    }
+                    minLength={mode === "login" ? 1 : 8}
+                    maxLength={128}
+                    required
+                    disabled={busy}
+                  />
+                  <button
+                    type="button"
+                    className="auth-password-toggle"
+                    aria-label={showPasswords ? "Ocultar senha" : "Mostrar senha"}
+                    aria-pressed={showPasswords}
+                    onClick={() => setShowPasswords(value => !value)}
+                    disabled={busy}
+                  >
+                    {showPasswords ? <EyeOff size={19} /> : <Eye size={19} />}
+                  </button>
+                </div>
               </>
             )}
             {(mode === "signup" || mode === "update") && (
               <>
                 <label htmlFor="confirmation">Repita a senha</label>
-                <input
-                  id="confirmation"
-                  name="confirmation"
-                  type="password"
-                  autoComplete="new-password"
-                  required
-                  minLength={8}
-                  maxLength={128}
-                  disabled={busy}
-                />
+                <div className="auth-password-field">
+                  <input
+                    id="confirmation"
+                    name="confirmation"
+                    type={showPasswords ? "text" : "password"}
+                    autoComplete="new-password"
+                    required
+                    minLength={8}
+                    maxLength={128}
+                    disabled={busy}
+                  />
+                  <button
+                    type="button"
+                    className="auth-password-toggle"
+                    aria-label={showPasswords ? "Ocultar senhas" : "Mostrar senhas"}
+                    aria-pressed={showPasswords}
+                    onClick={() => setShowPasswords(value => !value)}
+                    disabled={busy}
+                  >
+                    {showPasswords ? <EyeOff size={19} /> : <Eye size={19} />}
+                  </button>
+                </div>
               </>
             )}
             {error && (

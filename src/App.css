@@ -1409,6 +1409,35 @@ footer {
 .auth-form-wrap input::placeholder {
   color: var(--muted);
 }
+.auth-password-field {
+  position: relative;
+}
+.auth-password-field input {
+  padding-right: 52px;
+}
+.auth-password-toggle {
+  position: absolute;
+  top: 50%;
+  right: 5px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  transform: translateY(-50%);
+}
+.auth-password-toggle:hover:not(:disabled) {
+  background: var(--surface-soft);
+  color: var(--ink);
+}
+.auth-password-toggle:focus-visible {
+  outline: 2px solid var(--mineral);
+  outline-offset: 1px;
+}
 .auth-form-wrap form > .primary {
   width: 100%;
   justify-content: space-between;
