@@ -1,11 +1,11 @@
 export type ShiftProfile={id:string;name:string;color:string};
 export type ShiftType={id:string;profileId:string;name:string;color:string};
-export type ShiftPhase={typeId:string;days:number};
+export type ShiftPhase={typeId:string;days:number;calendarLabel?:string;showOnCalendar?:boolean};
 export type ShiftRule={id:string;profileId:string;name:string;startsOn:string;endsOn:string|null;phases:ShiftPhase[]};
 export type ShiftEntry={id:string;profileId:string;typeId:string;date:string;notes:string};
 export type ShiftOverride={id:string;ruleId:string;date:string;typeId:string|null;notes:string;cancelled:boolean};
 export type ShiftPlannerData={profiles:ShiftProfile[];types:ShiftType[];rules:ShiftRule[];events:ShiftEntry[];overrides:ShiftOverride[]};
-export type GeneratedShift={id:string;profileId:string;typeId:string;date:string;notes:string;source:'rule'|'manual';ruleId?:string};
+export type GeneratedShift={id:string;profileId:string;typeId:string;date:string;notes:string;source:'rule'|'manual';ruleId?:string;calendarLabel?:string;showOnCalendar?:boolean};
 
 const colors=['#54C6A5','#F5AA4A','#67BDEB','#D49CEB','#EF827A','#8DB8F4','#D5BE65'];
 const id=()=>crypto.randomUUID();
@@ -30,7 +30,7 @@ export function generateShifts(data:ShiftPlannerData,from:string,to:string,profi
   const result:GeneratedShift[]=[];
   for(const rule of data.rules){
     if(profileId&&rule.profileId!==profileId)continue;
-    const sequence=rule.phases.flatMap((phase,index)=>Array.from({length:phase.days},()=>({typeId:phase.typeId,index})));
+    const sequence=rule.phases.flatMap((phase,index)=>Array.from({length:phase.days},()=>({phase,index})));
     if(!sequence.length)continue;
     const start=new Date(`${rule.startsOn}T12:00:00`),end=rule.endsOn?new Date(`${rule.endsOn}T12:00:00`):new Date(`${to}T12:00:00`);
     const lower=new Date(`${from}T12:00:00`),upper=new Date(`${to}T12:00:00`);
@@ -41,8 +41,10 @@ export function generateShifts(data:ShiftPlannerData,from:string,to:string,profi
       const dayIndex=(value:string)=>{const [y,m,d]=value.split('-').map(Number);return Date.UTC(y,m-1,d)/86400000;};
       const delta=dayIndex(date)-dayIndex(rule.startsOn),phase=sequence[((delta%sequence.length)+sequence.length)%sequence.length];
       if(!override?.cancelled){
-        const typeId=override?.typeId||phase.typeId;
-        result.push({id:`${rule.id}:${date}`,profileId:rule.profileId,typeId,date,notes:override?.notes||'',source:'rule',ruleId:rule.id});
+        const typeId=override?.typeId||phase.phase.typeId,type=data.types.find(item=>item.id===typeId);
+        const isOffDay=/folga|descanso/i.test(type?.name||'');
+        const ruleLabel=/^escala(?:\s|$)/i.test(rule.name.trim())?type?.name||rule.name:rule.name;
+        result.push({id:`${rule.id}:${date}`,profileId:rule.profileId,typeId,date,notes:override?.notes||'',source:'rule',ruleId:rule.id,calendarLabel:phase.phase.calendarLabel?.trim()||ruleLabel,showOnCalendar:phase.phase.showOnCalendar??!isOffDay});
       }
       cursor.setDate(cursor.getDate()+1);
     }
