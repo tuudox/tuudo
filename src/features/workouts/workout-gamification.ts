@@ -29,8 +29,15 @@ export function workoutGamification(sessions: WorkoutSession[], cardio: CardioEn
     { id: 'first-workout', title: 'Primeiro treino', value: completed.length, target: 1, unit: 'treino' },
     { id: 'five-workouts', title: 'Ritmo constante', value: completed.length, target: 5, unit: 'treinos' },
     { id: 'ten-workouts', title: '10 treinos completos', value: completed.length, target: 10, unit: 'treinos' },
+    { id: 'twenty-five-workouts', title: '25 treinos completos', value: completed.length, target: 25, unit: 'treinos' },
+    { id: 'fifty-workouts', title: '50 treinos completos', value: completed.length, target: 50, unit: 'treinos' },
+    { id: 'hundred-workouts', title: '100 treinos completos', value: completed.length, target: 100, unit: 'treinos' },
     { id: 'cardio-hour', title: 'Uma hora de cardio', value: cardioMinutes, target: 60, unit: 'min' },
+    { id: 'five-cardio-hours', title: '5 horas de cardio', value: cardioMinutes, target: 300, unit: 'min' },
+    { id: 'ten-cardio-hours', title: '10 horas de cardio', value: cardioMinutes, target: 600, unit: 'min' },
     { id: 'hundred-sets', title: '100 séries de trabalho', value: workSets, target: 100, unit: 'séries' },
+    { id: 'two-hundred-fifty-sets', title: '250 séries de trabalho', value: workSets, target: 250, unit: 'séries' },
+    { id: 'five-hundred-sets', title: '500 séries de trabalho', value: workSets, target: 500, unit: 'séries' },
   ].map(badge => ({ ...badge, progress: Math.min(badge.value, badge.target), unlocked: badge.value >= badge.target }));
   return { xp, level, levelXp, levelProgress: Math.round(levelXp / xpPerLevel * 100), weeklyTarget: Math.max(1, weeklyTarget), weeklyWorkouts, weeklyCardioMinutes, completedCount: completed.length, workSets, cardioMinutes, badges };
 }

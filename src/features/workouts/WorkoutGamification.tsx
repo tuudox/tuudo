@@ -4,10 +4,16 @@ import { workoutGamification, xpPerLevel } from './workout-gamification';
 
 export function WorkoutGamification({ plan }: { plan: TrainingPlan }) {
   const progress = workoutGamification(plan.sessions || [], plan.cardio || [], plan.profile.frequency);
-  const nextWorkout = progress.badges.find(badge => badge.id === 'five-workouts' && !badge.unlocked)
-    || progress.badges.find(badge => badge.id === 'ten-workouts' && !badge.unlocked)
-    || progress.badges.find(badge => badge.id === 'ten-workouts');
-  const featured = [progress.badges[0], nextWorkout, progress.badges.find(badge => badge.id === 'cardio-hour')].filter((badge): badge is NonNullable<typeof badge> => Boolean(badge));
+  const nextBadge = (ids: string[]) => {
+    const milestones = ids.map(id => progress.badges.find(badge => badge.id === id)).filter((badge): badge is typeof progress.badges[number] => Boolean(badge));
+    return milestones.find(badge => !badge.unlocked) || milestones.at(-1);
+  };
+  const featured = [
+    progress.badges.find(badge => badge.id === 'first-workout'),
+    nextBadge(['five-workouts', 'ten-workouts', 'twenty-five-workouts', 'fifty-workouts', 'hundred-workouts']),
+    nextBadge(['hundred-sets', 'two-hundred-fifty-sets', 'five-hundred-sets']),
+    nextBadge(['cardio-hour', 'five-cardio-hours', 'ten-cardio-hours']),
+  ].filter((badge): badge is NonNullable<typeof badge> => Boolean(badge));
   const challengeDone = progress.weeklyWorkouts >= progress.weeklyTarget;
   return <section className="wm-gamification" aria-label="Incentivos de treino">
     <header className="wm-game-heading"><span className="wm-game-icon"><Sparkles size={20}/></span><div><small>SUA JORNADA</small><h2>Um passo de cada vez</h2></div><span className="wm-level">Nível {progress.level}</span></header>
