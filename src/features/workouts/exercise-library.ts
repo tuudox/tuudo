@@ -26,10 +26,17 @@ export let exerciseLibrary:LibraryExercise[]=[...curatedExercises];
 let catalogPromise:Promise<LibraryExercise[]>|undefined;
 export async function loadExerciseLibrary(){
   catalogPromise ||= Promise.all([
-    import('./exercise-catalog.json',{with:{type:'json'}}),
+    import('./catalog/exercise-catalog-core.json',{with:{type:'json'}}),
+    import('./catalog/exercise-catalog-legs.json',{with:{type:'json'}}),
+    import('./catalog/exercise-catalog-arms.json',{with:{type:'json'}}),
+    import('./catalog/exercise-catalog-shoulders.json',{with:{type:'json'}}),
+    import('./catalog/exercise-catalog-chest.json',{with:{type:'json'}}),
+    import('./catalog/exercise-catalog-back.json',{with:{type:'json'}}),
+    import('./catalog/exercise-catalog-glutes.json',{with:{type:'json'}}),
     import('./wger-exercise-catalog.json',{with:{type:'json'}}),
-  ]).then(([catalog,wgerCatalog])=>{
-    exerciseLibrary=[...curatedExercises,...(catalog.default as LibraryExercise[]).filter(item=>!curatedExercises.some(curated=>curated.id===item.id)),...(wgerCatalog.default as LibraryExercise[])];
+  ]).then(([core,legs,arms,shoulders,chest,back,glutes,wgerCatalog])=>{
+    const catalog=[core,legs,arms,shoulders,chest,back,glutes].flatMap(chunk=>chunk.default as LibraryExercise[]);
+    exerciseLibrary=[...curatedExercises,...catalog.filter(item=>!curatedExercises.some(curated=>curated.id===item.id)),...(wgerCatalog.default as LibraryExercise[])];
     return exerciseLibrary;
   });
   await catalogPromise;

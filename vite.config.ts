@@ -36,6 +36,15 @@ export default defineConfig({
         globPatterns: ["**/*.{js,css,html,png,jpg,woff2,svg}"],
         globIgnores: ["**/exercises/**", "**/workouts/muscle-atlas-pair.png", "**/assets/exercise-catalog-*.js", "**/assets/wger-exercise-catalog-*.js"],
       },
+      integration: {
+        configureCustomSWViteBuild(options) {
+          const output = options.build?.rollupOptions?.output;
+          if (output && !Array.isArray(output)) {
+            delete output.inlineDynamicImports;
+            Object.assign(output, { codeSplitting: false });
+          }
+        },
+      },
     }),
   ],
 });

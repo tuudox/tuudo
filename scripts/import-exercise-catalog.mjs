@@ -1,4 +1,4 @@
-import {existsSync,readFileSync,writeFileSync} from 'node:fs';
+import {existsSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs';
 const original=JSON.parse(readFileSync('public/exercises/source.json','utf8'));
 const translations=JSON.parse(readFileSync('public/exercises/translations-ptbr.json','utf8'));
 const translated=new Map(translations.map(item=>[item.id,item]));
@@ -120,6 +120,11 @@ for(const item of original){const pt=translated.get(item.id);if(!pt||!pt.name||!
   catalog.push({id:item.id,name,focus,category:item.category,level:item.level,equipment:equipment[item.equipment]||'Não especificado',primary:item.primaryMuscles.map(muscle=>muscles[muscle]||muscle).join(', '),secondary:item.secondaryMuscles.map(muscle=>muscles[muscle]||muscle).join(', ')||'Nenhum destacado no catálogo',secondaryRegions:[...new Set(item.secondaryMuscles.map(muscle=>regions[muscle]).filter(region=>region&&region!==focus))],instructions:pt.instructions,hasImages,sourceImagePaths,aliases:[...(item.id==='Air_Bike'?[]:[item.name]),...gymSearchAliases(item,name)]});
 }
 writeFileSync('src/features/workouts/exercise-catalog.json',JSON.stringify(catalog));
+const catalogDirectory='src/features/workouts/catalog';
+mkdirSync(catalogDirectory,{recursive:true});
+for(const focus of ['core','legs','arms','shoulders','chest','back','glutes']){
+  writeFileSync(`${catalogDirectory}/exercise-catalog-${focus}.json`,JSON.stringify(catalog.filter(item=>item.focus===focus)));
+}
 const imageReferences=catalog.flatMap(item=>item.sourceImagePaths);
 const presentImageReferences=imageReferences.filter(path=>existsSync(`public/exercises/${path}`));
 writeFileSync('public/exercises/import-report.json',JSON.stringify({sourceCount:original.length,translatedCount:catalog.length,missingTranslation:missing,sourceImageReferenceCount:catalog.filter(item=>item.sourceImagePaths.length).length,imageReferenceCount:imageReferences.length,bundledImageCount:presentImageReferences.length,bundledImagePairs:catalog.filter(item=>item.hasImages).length,missingImageReferenceCount:imageReferences.length-presentImageReferences.length,translationSource:'https://github.com/gugeldev/exercicios-bd-ptbr',translationLicense:'CC0-1.0',imageSource:'https://github.com/yuhonas/free-exercise-db',imageRights:'The upstream maintainer has not confirmed the origin or licensing of the photos. Images were bundled at the user\'s explicit direction and risk acceptance; source attribution and risk are documented in public/exercises/README.md.'},null,2));
