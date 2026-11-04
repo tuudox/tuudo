@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ArrowUpRight, CalendarDays, Check, ChevronRight, Droplets, Dumbbell, Plus, SlidersHorizontal, Sparkles, Wallet } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
 import { DayOverview } from './DayOverview';
@@ -39,6 +39,8 @@ export function TodayDashboard({ tasks, loading, error, taskList, calendar, demo
   const available = !loading && !error;
   const auth = useAuth();
   const [water, setWater] = useState<{ target: number; total: number; loading: boolean; currentWeek: number; previousWeek: number; daily: number[] }>({ target: 2000, total: 0, loading: true, currentWeek: 0, previousWeek: 0, daily: Array(7).fill(0) });
+  const [savingWater, setSavingWater] = useState(false);
+  const savingWaterRef = useRef(false);
   const [visibleSections, setVisibleSections] = useState<TodaySections>(readTodaySections);
   const [waterNotice, setWaterNotice] = useState('');
   useEffect(() => {
@@ -90,11 +92,16 @@ export function TodayDashboard({ tasks, loading, error, taskList, calendar, demo
   }, [auth.session?.user.id]);
   async function addWater(amount: number) {
     const userId = auth.session?.user.id;
-    if (!userId || !supabase) return;
+    if (!userId || !supabase || savingWaterRef.current) return;
+    savingWaterRef.current = true;
+    setSavingWater(true);
     setWaterNotice('');
-    const { error: saveError } = await supabase.from('water_intakes').insert({ user_id: userId, amount_ml: amount });
-    if (saveError) setWaterNotice('Não foi possível registrar. Tente novamente.');
-    else { setWater(current => ({ ...current, total: current.total + amount, currentWeek: current.currentWeek + amount, daily: current.daily.map((value, index) => index === 6 ? value + amount : value) })); setWaterNotice(`${amount} ml registrados.`); }
+    try {
+      const { error: saveError } = await supabase.from('water_intakes').insert({ user_id: userId, amount_ml: amount });
+      if (saveError) setWaterNotice('Não foi possível registrar. Tente novamente.');
+      else { setWater(current => ({ ...current, total: current.total + amount, currentWeek: current.currentWeek + amount, daily: current.daily.map((value, index) => index === 6 ? value + amount : value) })); setWaterNotice(`${amount} ml registrados.`); }
+    } catch { setWaterNotice('Não foi possível registrar. Tente novamente.'); }
+    finally { savingWaterRef.current = false; setSavingWater(false); }
   }
   const [financeData, setFinanceData] = useState<FinanceData | null>(null);
   const [financeBalance, setFinanceBalance] = useState<number | null>(null);
@@ -196,7 +203,7 @@ export function TodayDashboard({ tasks, loading, error, taskList, calendar, demo
   return <div className="today-screen">
     <DayOverview pending={tasks.length - completed} completed={completed} total={tasks.length} available={available} demo={demo} calendar={calendar} />
     <details className="today-customize"><summary><SlidersHorizontal size={16}/> Personalizar o que aparece em Hoje</summary><div role="group" aria-label="Blocos visíveis em Hoje">{todaySections.map(section => <label key={section.id}><input type="checkbox" checked={visibleSections[section.id]} onChange={() => toggleSection(section.id)}/><span>{section.label}</span></label>)}</div></details>
-    {visibleSections.water && <section className="today-water-link panel" aria-label="Consumo de água"><span><Droplets size={22}/></span><div className="today-water-content"><b>Água hoje</b><small>{water.loading ? 'Carregando seu progresso…' : `${water.total.toLocaleString('pt-BR')} de ${water.target.toLocaleString('pt-BR')} ml · ${Math.min(100, Math.round(water.total / Math.max(1, water.target) * 100))}% da meta`}</small>{!water.loading && <progress max={water.target} value={Math.min(water.target, water.total)} aria-label={`${water.total} de ${water.target} ml`}/>}<div className="today-water-actions"><button type="button" onClick={() => void addWater(250)} disabled={water.loading}>+250 ml</button><button type="button" onClick={() => void addWater(500)} disabled={water.loading}>+500 ml</button><NavLink to="/agua">Ver registros</NavLink></div>{waterNotice && <small role="status">{waterNotice}</small>}</div><NavLink className="today-water-settings" to="/agua" aria-label="Abrir consumo de água"><ArrowUpRight size={18}/></NavLink></section>}
+    {visibleSections.water && <section className="today-water-link panel" aria-label="Consumo de água"><span><Droplets size={22}/></span><div className="today-water-content"><b>Água hoje</b><small>{water.loading ? 'Carregando seu progresso…' : `${water.total.toLocaleString('pt-BR')} de ${water.target.toLocaleString('pt-BR')} ml · ${Math.min(100, Math.round(water.total / Math.max(1, water.target) * 100))}% da meta`}</small>{!water.loading && <progress max={water.target} value={Math.min(water.target, water.total)} aria-label={`${water.total} de ${water.target} ml`}/>}<div className="today-water-actions"><button type="button" onClick={() => void addWater(250)} disabled={water.loading || savingWater}>+250 ml</button><button type="button" onClick={() => void addWater(500)} disabled={water.loading || savingWater}>+500 ml</button><NavLink to="/agua">Ver registros</NavLink></div>{waterNotice && <small role="status">{waterNotice}</small>}</div><NavLink className="today-water-settings" to="/agua" aria-label="Abrir consumo de água"><ArrowUpRight size={18}/></NavLink></section>}
     <div className="today-grid">
       {visibleSections.finance && <section className="panel today-finance" aria-labelledby="today-money-title">
         <div className="panel-heading"><h2 id="today-money-title">Seu dinheiro</h2><NavLink to="/financas">Ver finanças <ArrowUpRight size={16} /></NavLink></div>

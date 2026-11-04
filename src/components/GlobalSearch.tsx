@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CalendarDays, CreditCard, Droplets, Dumbbell, Plus, Search, Wallet, X } from 'lucide-react';
 import { useAuth } from '../features/auth/auth-state';
@@ -24,6 +24,8 @@ export function GlobalSearch({ open, onClose, tasks, googleEvents = [] }: { open
   const [finance, setFinance] = useState<FinanceData | null>(null);
   const [query, setQuery] = useState('');
   const [feedback, setFeedback] = useState('');
+  const [savingWater, setSavingWater] = useState(false);
+  const savingWaterRef = useRef(false);
 
   useEffect(() => {
     if (!open || !userId || !supabase) return;
@@ -94,16 +96,22 @@ export function GlobalSearch({ open, onClose, tasks, googleEvents = [] }: { open
     }
     const amount = result.action === 'water250' ? 250 : 500;
     if (!userId || !supabase) { navigate('/agua'); onClose(); return; }
-    const { error } = await supabase.from('water_intakes').insert({ user_id: userId, amount_ml: amount });
-    if (error) setFeedback('Não consegui registrar a água. Tente novamente.');
-    else { window.dispatchEvent(new CustomEvent('tuudo:water-registered', { detail: { amount } })); setFeedback(`${amount} ml registrados.`); }
+    if (savingWaterRef.current) return;
+    savingWaterRef.current = true;
+    setSavingWater(true);
+    try {
+      const { error } = await supabase.from('water_intakes').insert({ user_id: userId, amount_ml: amount });
+      if (error) setFeedback('Não consegui registrar a água. Tente novamente.');
+      else { window.dispatchEvent(new CustomEvent('tuudo:water-registered', { detail: { amount } })); setFeedback(`${amount} ml registrados.`); }
+    } catch { setFeedback('Não consegui registrar a água. Tente novamente.'); }
+    finally { savingWaterRef.current = false; setSavingWater(false); }
   }
   return <div className="global-search-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
     <section className="global-search" role="dialog" aria-modal="true" aria-labelledby="global-search-title">
       <h2 id="global-search-title" className="visually-hidden">Buscar no TUUDO</h2>
       <div className="global-search-input"><Search size={20}/><input autoFocus value={query} onChange={event => setQuery(event.target.value)} placeholder="Buscar tarefas, compromissos, contas, exercícios…" aria-label="Buscar em todo o TUUDO"/><kbd>Esc</kbd><button type="button" aria-label="Fechar busca" onClick={onClose}><X size={19}/></button></div>
       {feedback && <p className="global-search-feedback" role="status">{feedback}</p>}
-      <div className="global-search-results" aria-live="polite">{results.length ? results.map((result, index) => <button type="button" key={`${result.group}-${result.title}-${index}`} onClick={() => void selectResult(result)}><span>{result.group === 'Ações rápidas' && result.title.includes('água') ? <Droplets size={17}/> : iconFor(result.group)}</span><span><b>{result.title}</b><small>{result.detail}</small></span><em>{result.group}</em></button>) : <p>Nenhum resultado para “{query}”.</p>}</div>
+      <div className="global-search-results" aria-live="polite">{results.length ? results.map((result, index) => <button type="button" key={`${result.group}-${result.title}-${index}`} disabled={savingWater && Boolean(result.action)} onClick={() => void selectResult(result)}><span>{result.group === 'Ações rápidas' && result.title.includes('água') ? <Droplets size={17}/> : iconFor(result.group)}</span><span><b>{result.title}</b><small>{result.detail}</small></span><em>{result.group}</em></button>) : <p>Nenhum resultado para "{query}".</p>}</div>
       <footer>Busca sem distinção entre maiúsculas e acentos <span>Ctrl K</span></footer>
     </section>
   </div>;
