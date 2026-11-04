@@ -156,4 +156,9 @@ html[data-theme] .water-screen .water-goal-ring { box-shadow:0 0 0 5px color-mix
 .today-weekly-summary-grid .today-summary-chart::before { content:"";position:absolute;right:3px;bottom:16px;left:3px;border-top:1px solid color-mix(in srgb,var(--summary-color) 38%,var(--line)); }
 .today-weekly-summary-grid .today-summary-bar-column { position:relative;z-index:1; }
 .today-weekly-summary-grid .today-summary-bar-column i { width:min(18px,66%);border-radius:4px 4px 1px 1px;background:var(--summary-color);box-shadow:none; }
+.today-workout-week { display:grid;grid-template-columns:repeat(7,minmax(0,1fr));align-items:start;gap:5px;margin:10px 0 8px; }
+.today-workout-week>span { display:grid;justify-items:center;gap:5px;color:var(--muted); }
+.today-workout-week i { display:grid;width:25px;height:25px;place-items:center;border:1px solid color-mix(in srgb,var(--tuudo-amber) 28%,var(--line));border-radius:50%;background:color-mix(in srgb,var(--tuudo-amber) 7%,var(--canvas));color:var(--tuudo-amber);font-size:.7rem;font-style:normal;font-weight:750;font-variant-numeric:tabular-nums; }
+.today-workout-week i.is-trained { border-color:color-mix(in srgb,var(--tuudo-amber) 65%,var(--line));background:color-mix(in srgb,var(--tuudo-amber) 23%,var(--canvas)); }
+.today-workout-week small { font-size:.62rem;line-height:1; }
 @media(max-width:560px){.today-weekly-summary-grid .today-summary-chart{height:64px;margin:5px 0 2px;padding-inline:5px}.today-weekly-summary-grid .today-summary-chart::before{bottom:16px}.today-weekly-summary-grid .today-summary-bar-column i{width:min(21px,60%)}}
