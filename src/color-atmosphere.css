@@ -126,9 +126,6 @@ html[data-theme="dark"] .today-spending-day.level-4 { background:#ff9289;color:#
 .projection-value-expense { color:var(--tuudo-coral); }
 .finance-screen .finance-result { background:linear-gradient(140deg,color-mix(in srgb,var(--tuudo-mint) 17%,var(--surface)),var(--surface) 70%);border-color:color-mix(in srgb,var(--tuudo-mint) 45%,var(--line)); }
 .finance-screen .finance-pending { background:linear-gradient(140deg,color-mix(in srgb,var(--tuudo-coral) 15%,var(--surface)),var(--surface) 70%);border-color:color-mix(in srgb,var(--tuudo-coral) 40%,var(--line)); }
-.workout-analysis-totals>div { background:linear-gradient(145deg,color-mix(in srgb,var(--tuudo-violet) 18%,var(--surface)),var(--surface) 78%);border-color:color-mix(in srgb,var(--tuudo-violet) 38%,var(--line)); }
-.workout-region-bars meter { accent-color:var(--tuudo-coral); }
-.workout-region-bars meter::-webkit-meter-optimum-value,.workout-region-bars meter::-moz-meter-bar { background:linear-gradient(90deg,var(--tuudo-violet),var(--tuudo-coral),var(--tuudo-amber));border-radius:999px; }
 
 /* Loaded feature stylesheets arrive after the app shell; this specificity keeps the palette in place. */
 html[data-theme] .agenda-screen .agenda-overview { background:radial-gradient(ellipse at 98% 2%,color-mix(in srgb,var(--tuudo-violet) 28%,transparent),transparent 43%),linear-gradient(120deg,color-mix(in srgb,var(--tuudo-violet) 10%,var(--surface)),var(--surface) 72%);border-color:color-mix(in srgb,var(--tuudo-violet) 38%,var(--line)); }
