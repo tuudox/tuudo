@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ArrowUpRight, CalendarDays, Check, ChevronRight, Droplets, Dumbbell, Plus, SlidersHorizontal, Sparkles, Wallet } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
-import { DayOverview } from './DayOverview';
+import { DayOverview, type WeekShiftMarker } from './DayOverview';
 import { CalendarPanel } from '../features/calendar/CalendarPanel';
 import type { GoogleCalendarState } from '../features/calendar/useGoogleCalendar';
 import { useAgendaEvents } from '../features/calendar/useAgendaEvents';
+import { generateShifts, isShiftPlannerData, type ShiftPlannerData } from '../features/calendar/shift-schedule';
 import { useAuth } from '../features/auth/auth-state';
 import { useTrainingPlan } from '../features/workouts/use-training-plan';
 import { completedWorkoutSessions, workoutGamification } from '../features/workouts/workout-gamification';
@@ -27,6 +28,7 @@ type Props = {
 type WaterSummary = { target: number; total: number; loading: boolean; currentWeek: number; previousWeek: number; daily: number[] };
 const EMPTY_WATER: WaterSummary = { target: 2000, total: 0, loading: false, currentWeek: 0, previousWeek: 0, daily: Array(7).fill(0) };
 const EMPTY_WATER_LOADING: WaterSummary = { ...EMPTY_WATER, loading: true };
+const readDemoShiftPlanner=():ShiftPlannerData|null=>{try{const value=JSON.parse(localStorage.getItem('tuudo.demo.shift-planner.v1')||'null');return isShiftPlannerData(value)?value:null;}catch{return null;}};
 
 function WeekBars({ values, labels, label, format }: { values: number[]; labels: string[]; label: string; format: (value: number) => string }) {
   const maximum = Math.max(1, ...values);
@@ -42,6 +44,29 @@ export function TodayDashboard({ tasks, loading, error, taskList, calendar, demo
   const available = !loading && !error;
   const auth = useAuth();
   const userId = auth.session?.user.id;
+  const shiftOwner=userId||'demo';
+  const [demoShiftData]=useState<ShiftPlannerData|null>(readDemoShiftPlanner);
+  const [shiftRecord,setShiftRecord]=useState<{owner:string;data:ShiftPlannerData|null}>(()=>({owner:shiftOwner,data:userId?null:demoShiftData}));
+  const shiftData=userId?(shiftRecord.owner===shiftOwner?shiftRecord.data:null):demoShiftData;
+  useEffect(()=>{
+    let active=true;
+    if(!userId||!supabase)return;
+    void Promise.resolve(supabase.from('shift_planner_state').select('state').eq('user_id',userId).maybeSingle()).then(({data,error})=>{
+      if(active&&!error)setShiftRecord({owner:userId,data:isShiftPlannerData(data?.state)?data.state:null});
+    }).catch(()=>{});
+    return()=>{active=false;};
+  },[userId]);
+  const weekShifts=useMemo<WeekShiftMarker[]>(()=>{
+    if(!shiftData)return[];
+    const start=new Date(`${calendar.date}T12:00:00Z`),offset=(start.getUTCDay()+6)%7;
+    start.setUTCDate(start.getUTCDate()-offset);
+    const end=new Date(start);end.setUTCDate(end.getUTCDate()+6);
+    const from=start.toISOString().slice(0,10),to=end.toISOString().slice(0,10);
+    return generateShifts(shiftData,from,to).filter(item=>item.showOnCalendar!==false).map(item=>{
+      const type=shiftData.types.find(entry=>entry.id===item.typeId);
+      return{date:item.date,label:item.calendarLabel?.trim()||type?.name||'Escala',color:type?.color||'#67BDEB'};
+    });
+  },[calendar.date,shiftData]);
   const [waterRecord, setWaterRecord] = useState<{ userId?: string; value: WaterSummary }>({ userId, value: EMPTY_WATER_LOADING });
   const water = waterRecord.userId === userId ? waterRecord.value : userId ? EMPTY_WATER_LOADING : EMPTY_WATER;
   const setWater = useCallback((update: WaterSummary | ((current: WaterSummary) => WaterSummary)) => setWaterRecord(current => ({ userId, value: typeof update === 'function' ? update(current.userId === userId ? current.value : EMPTY_WATER) : update })), [userId]);
@@ -197,7 +222,7 @@ export function TodayDashboard({ tasks, loading, error, taskList, calendar, demo
     return date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth() && date.getDate() === now.getDate();
   });
   return <div className="today-screen">
-    <DayOverview pending={tasks.length - completed} completed={completed} total={tasks.length} available={available} demo={demo} calendar={calendar} />
+    <DayOverview pending={tasks.length - completed} completed={completed} total={tasks.length} available={available} demo={demo} calendar={calendar} shifts={weekShifts} />
     <details className="today-customize"><summary><SlidersHorizontal size={16}/> Personalizar o que aparece em Hoje</summary><div role="group" aria-label="Blocos visíveis em Hoje">{todaySections.map(section => <label key={section.id}><input type="checkbox" checked={visibleSections[section.id]} onChange={() => toggleSection(section.id)}/><span>{section.label}</span></label>)}</div></details>
     {visibleSections.water && <section className="today-water-link panel" aria-label="Consumo de água"><span><Droplets size={22}/></span><div className="today-water-content"><b>Água hoje</b><small>{water.loading ? 'Carregando seu progresso…' : `${water.total.toLocaleString('pt-BR')} de ${water.target.toLocaleString('pt-BR')} ml · ${Math.min(100, Math.round(water.total / Math.max(1, water.target) * 100))}% da meta`}</small>{!water.loading && <progress max={water.target} value={Math.min(water.target, water.total)} aria-label={`${water.total} de ${water.target} ml`}/>}<div className="today-water-actions"><button type="button" onClick={() => void addWater(250)} disabled={water.loading || savingWater}>+250 ml</button><button type="button" onClick={() => void addWater(500)} disabled={water.loading || savingWater}>+500 ml</button><NavLink to="/agua">Ver registros</NavLink></div>{waterNotice && <small role="status">{waterNotice}</small>}</div><NavLink className="today-water-settings" to="/agua" aria-label="Abrir consumo de água"><ArrowUpRight size={18}/></NavLink></section>}
     <div className="today-grid">
