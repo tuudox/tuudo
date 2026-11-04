@@ -48,7 +48,6 @@ export function ProjectedBalanceChart({ data, month, currency, accountIds }: Pro
   const centers = points.map((_, index) => 30 + index * 60);
   const balanceY = (value: number) => 224 - ((value - minBalance) / balanceRange) * 43;
   const line = points.map((point, index) => `${index ? 'L' : 'M'} ${centers[index]} ${balanceY(point.projected)}`).join(' ');
-  const area = `${line} L ${centers.at(-1)} 231 L ${centers[0]} 231 Z`;
 
   return <section className="projection-chart panel" aria-labelledby="projection-chart-title">
     <div className="projection-chart-heading">
@@ -70,14 +69,13 @@ export function ProjectedBalanceChart({ data, month, currency, accountIds }: Pro
           const incomeHeight = point.income / maxFlow * 100;
           const expenseHeight = point.expense / maxFlow * 100;
           return <g key={point.month}>
-            {index === selectedMonth && <rect className="projection-chart-selection" x={x - 27} y="18" width="54" height="120" rx="13"/>}
-            <rect className="projection-chart-income" x={x - 19} y={132 - incomeHeight} width="17" height={Math.max(2, incomeHeight)} rx="5"><title>{monthName(point.month, true)} · receitas previstas: {money(point.income, currency)}</title></rect>
-            <rect className="projection-chart-expense" x={x + 3} y={132 - expenseHeight} width="17" height={Math.max(2, expenseHeight)} rx="5"><title>{monthName(point.month, true)} · despesas previstas: {money(point.expense, currency)}</title></rect>
+            <rect className="projection-chart-income" x={x - 20} y={132 - incomeHeight} width="18" height={Math.max(2, incomeHeight)} rx="4"><title>{monthName(point.month, true)} · receitas previstas: {money(point.income, currency)}</title></rect>
+            <rect className="projection-chart-expense" x={x + 3} y={132 - expenseHeight} width="18" height={Math.max(2, expenseHeight)} rx="4"><title>{monthName(point.month, true)} · despesas previstas: {money(point.expense, currency)}</title></rect>
           </g>;
         })}
         <line className="projection-chart-balance-guide" x1="8" y1="231" x2="352" y2="231"/>
-        <path className="projection-chart-area" d={area}/><path className="projection-chart-line" d={line}/>
-        {points.map((point, index) => <g key={point.month}><circle className={`projection-chart-point${index === selectedMonth ? ' selected' : ''}`} cx={centers[index]} cy={balanceY(point.projected)} r={index === selectedMonth ? 7 : 5}><title>{monthName(point.month, true)} · saldo projetado: {money(point.projected, currency)}</title></circle></g>)}
+        <path className="projection-chart-line" d={line}/>
+        {points.map((point, index) => <g key={point.month}><circle className={`projection-chart-point${index === selectedMonth ? ' selected' : ''}`} cx={centers[index]} cy={balanceY(point.projected)} r={index === selectedMonth ? 6 : 4}><title>{monthName(point.month, true)} · saldo projetado: {money(point.projected, currency)}</title></circle></g>)}
       </svg>
     </div>
     <div className="projection-chart-months" role="group" aria-label="Selecione um mês para consultar os valores">{points.map((point,index)=><button type="button" key={point.month} aria-pressed={index===selectedMonth} aria-label={`Ver ${monthName(point.month,true)}`} onClick={()=>setSelectedMonth(index)}>{monthName(point.month)}</button>)}</div>

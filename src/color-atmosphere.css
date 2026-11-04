@@ -74,7 +74,6 @@ html[data-theme="dark"] {
 .projection-chart-expense,.projection-chart-legend .expense,.projection-chart-flow-summary .expense { fill: var(--tuudo-coral); background: var(--tuudo-coral); }
 .projection-chart-line,.projection-chart-point { stroke: var(--tuudo-amber); }
 .projection-chart-point { fill: var(--tuudo-amber); }
-.projection-chart-area { fill: color-mix(in srgb, var(--tuudo-amber) 12%, transparent); }
 .investments-screen .investment-history-chart { color: var(--tuudo-violet); }
 
 /* Focus rings and icon buttons share the area's brighter signal without changing layout. */
@@ -122,7 +121,6 @@ html[data-theme="dark"] .today-spending-day.level-4 { background:#ff9289;color:#
 .projection-chart-expense { fill:#ff827b; }
 .projection-chart-line,.projection-chart-point { stroke:#ffc15f; }
 .projection-chart-point { fill:#ffc15f; }
-.projection-chart-area { fill:#ffc15f;opacity:.2; }
 .projection-chart-legend i.balance { background:#ffc15f; }
 .projection-value-income { color:var(--tuudo-mint); }
 .projection-value-expense { color:var(--tuudo-coral); }
@@ -144,9 +142,8 @@ html[data-theme] .finance-screen .finance-result { background:radial-gradient(el
 html[data-theme] .finance-screen .finance-pending { background:radial-gradient(ellipse at 100% 0%,color-mix(in srgb,var(--tuudo-coral) 23%,transparent),transparent 54%),linear-gradient(130deg,color-mix(in srgb,var(--tuudo-coral) 12%,var(--surface)),var(--surface) 78%);border-color:color-mix(in srgb,var(--tuudo-coral) 48%,var(--line)); }
 html[data-theme] .projection-chart .projection-chart-income { fill:var(--tuudo-mint); }
 html[data-theme] .projection-chart .projection-chart-expense { fill:var(--tuudo-coral); }
-html[data-theme] .projection-chart .projection-chart-line { stroke:var(--tuudo-amber);stroke-width:4; }
+html[data-theme] .projection-chart .projection-chart-line { stroke:var(--tuudo-amber);stroke-width:2.5; }
 html[data-theme] .projection-chart .projection-chart-point { fill:var(--tuudo-amber); }
-html[data-theme] .projection-chart .projection-chart-area { fill:color-mix(in srgb,var(--tuudo-amber) 28%,transparent);opacity:.55; }
 html[data-theme] .water-screen .water-progress { border-color:color-mix(in srgb,var(--tuudo-aqua) 42%,var(--line));background:radial-gradient(ellipse at 98% 2%,color-mix(in srgb,var(--tuudo-aqua) 23%,transparent),transparent 48%),var(--surface); }
 html[data-theme] .water-screen .water-goal-ring { box-shadow:0 0 0 5px color-mix(in srgb,var(--tuudo-aqua) 12%,transparent),0 0 30px color-mix(in srgb,var(--tuudo-aqua) 26%,transparent); }
 
