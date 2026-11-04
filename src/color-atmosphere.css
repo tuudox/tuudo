@@ -1,0 +1,91 @@
+/* TUUDO color system: preserve the mineral canvas, give each life area a clear signal. */
+:root {
+  --tuudo-mint: #55d6a8;
+  --tuudo-coral: #ff827b;
+  --tuudo-aqua: #5bcce1;
+  --tuudo-violet: #b6a0ff;
+  --tuudo-amber: #ffb45f;
+}
+
+html[data-theme="dark"] {
+  --tuudo-mint: #65ddb2;
+  --tuudo-coral: #ff9289;
+  --tuudo-aqua: #69d5e9;
+  --tuudo-violet: #c0afff;
+  --tuudo-amber: #ffc174;
+}
+
+/* Navigation: color identifies the destination before reading its label. */
+.sidebar nav a[href="/" ] svg { color: var(--tuudo-amber); }
+.sidebar nav a[href="/financas"] svg { color: var(--tuudo-mint); }
+.sidebar nav a[href="/treinos"] svg { color: var(--tuudo-coral); }
+.sidebar nav a[href="/agenda"] svg { color: var(--tuudo-violet); }
+.sidebar nav a[href="/mais"] svg { color: var(--tuudo-aqua); }
+.sidebar nav a.active svg { filter: saturate(1.1); }
+
+/* Today: one restrained accent for each kind of progress. */
+.today-water-link>span,
+.today-water-settings { color: var(--tuudo-aqua); }
+.today-water-link>span { background: color-mix(in srgb, var(--tuudo-aqua) 15%, var(--surface)); }
+.today-finance .today-tile-icon { color: var(--tuudo-mint); background: color-mix(in srgb, var(--tuudo-mint) 15%, var(--surface)); }
+.today-tasks .today-count { color: var(--tuudo-violet); border-color: color-mix(in srgb, var(--tuudo-violet) 38%, var(--line)); background: color-mix(in srgb, var(--tuudo-violet) 10%, var(--surface)); }
+.today-movement .today-movement-status,
+.today-movement .today-movement-link { color: var(--tuudo-coral); }
+.today-movement-progress progress { accent-color: var(--tuudo-coral); }
+.today-movement-progress progress::-webkit-progress-value { background: linear-gradient(90deg, var(--tuudo-coral), var(--tuudo-amber)); }
+.today-movement-progress progress::-moz-progress-bar { background: linear-gradient(90deg, var(--tuudo-coral), var(--tuudo-amber)); }
+.today-calendar-empty>svg { color: var(--tuudo-violet); }
+.today-spending-day.level-1 { background: color-mix(in srgb, var(--tuudo-coral) 10%, var(--surface)); color: var(--ink); border-color: color-mix(in srgb, var(--tuudo-coral) 25%, var(--line)); }
+.today-spending-day.level-2 { background: color-mix(in srgb, var(--tuudo-coral) 24%, var(--surface)); color: var(--ink); border-color: color-mix(in srgb, var(--tuudo-coral) 40%, var(--line)); }
+.today-spending-day.level-3 { background: color-mix(in srgb, var(--tuudo-coral) 55%, var(--surface)); color: var(--ink); border-color: var(--tuudo-coral); }
+.today-spending-day.level-4 { background: var(--tuudo-coral); color: #241315; border-color: var(--tuudo-coral); }
+
+/* Water: aqua progress and seven-day columns make hydration easy to scan. */
+.water-hero { background: radial-gradient(ellipse at 92% 8%, color-mix(in srgb, var(--tuudo-aqua) 16%, transparent), transparent 40%); }
+.water-hero-icon { color: var(--tuudo-aqua); background: color-mix(in srgb, var(--tuudo-aqua) 19%, var(--surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tuudo-aqua) 24%, transparent); }
+.water-progress-head>strong { color: var(--tuudo-aqua); }
+.water-progress-track span { background: linear-gradient(90deg, #36a9c6, var(--tuudo-aqua), #8ce4d2); }
+.water-quick-add button:hover { border-color: var(--tuudo-aqua); color: #278ca5; }
+.water-section-heading>span { color: var(--tuudo-aqua); background: color-mix(in srgb, var(--tuudo-aqua) 15%, var(--surface)); }
+.water-history-bar span { background: linear-gradient(180deg, #9be8d2, var(--tuudo-aqua) 48%, #368daf); box-shadow: 0 0 12px color-mix(in srgb, var(--tuudo-aqua) 28%, transparent); }
+
+/* Training: energetic coral with amber as the secondary cue. */
+.workout-hero { background: radial-gradient(ellipse at 92% 12%, #ffb45f66, transparent 32%), linear-gradient(115deg, #174e69 0%, #245d72 62%, #315a62 100%); }
+.workout-hero>svg { color: var(--tuudo-amber); filter: drop-shadow(0 4px 10px #ffb45f44); }
+.workout-welcome-icon,.workout-start-ai .workout-start-icon { color: #bf581a; background: color-mix(in srgb, var(--tuudo-amber) 22%, var(--surface)); }
+.workout-status { color: #137a5c; border-color: color-mix(in srgb, var(--tuudo-mint) 45%, var(--line)); background: color-mix(in srgb, var(--tuudo-mint) 12%, var(--surface)); }
+.workout-screen progress { accent-color: var(--tuudo-coral); }
+.workout-screen progress::-webkit-progress-value { background: linear-gradient(90deg, var(--tuudo-coral), var(--tuudo-amber)); }
+
+/* Agenda: lilac marks time, while event type colors keep different activities distinct. */
+.agenda-overview { background: radial-gradient(ellipse at 96% 0%, color-mix(in srgb, var(--tuudo-violet) 15%, transparent), transparent 36%), var(--surface); }
+.agenda-title-row>svg { color: var(--tuudo-violet); filter: drop-shadow(0 3px 8px color-mix(in srgb, var(--tuudo-violet) 30%, transparent)); }
+.agenda-day.selected { border-color: var(--tuudo-violet); background: color-mix(in srgb, var(--tuudo-violet) 18%, var(--surface)); }
+.agenda-day.selected strong { color: var(--tuudo-violet); }
+.agenda-day.has-activity i { background: var(--tuudo-violet); box-shadow: 0 0 0 3px color-mix(in srgb, var(--tuudo-violet) 18%, transparent); }
+.agenda-item-workout .agenda-item-icon { color: var(--tuudo-coral); background: color-mix(in srgb, var(--tuudo-coral) 16%, var(--surface)); }
+.agenda-item-cardio .agenda-item-icon { color: var(--tuudo-mint); background: color-mix(in srgb, var(--tuudo-mint) 16%, var(--surface)); }
+.agenda-item-personal .agenda-item-icon { color: var(--tuudo-violet); background: color-mix(in srgb, var(--tuudo-violet) 16%, var(--surface)); }
+
+/* Finance: retain green income and coral expenses across the existing charts. */
+.finance-screen .finance-result .finance-flow-bar { background: var(--tuudo-mint); }
+.finance-screen .finance-result .finance-flow-bar.expense { background: var(--tuudo-coral); }
+.projection-chart-income,.projection-chart-legend .income,.projection-chart-flow-summary .income { fill: var(--tuudo-mint); background: var(--tuudo-mint); }
+.projection-chart-expense,.projection-chart-legend .expense,.projection-chart-flow-summary .expense { fill: var(--tuudo-coral); background: var(--tuudo-coral); }
+.projection-chart-line,.projection-chart-point { stroke: var(--tuudo-amber); }
+.projection-chart-point { fill: var(--tuudo-amber); }
+.projection-chart-area { fill: color-mix(in srgb, var(--tuudo-amber) 12%, transparent); }
+.investments-screen .investment-history-chart { color: var(--tuudo-violet); }
+
+/* Focus rings and icon buttons share the area's brighter signal without changing layout. */
+.today-screen :is(a,button):focus-visible,
+.water-screen :is(a,button):focus-visible,
+.workout-screen :is(a,button):focus-visible,
+.agenda-screen :is(a,button):focus-visible,
+.finance-screen :is(a,button):focus-visible { outline-color: var(--tuudo-aqua); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .water-progress-track span,.water-history-bar span { transition: height .35s ease, width .35s ease; }
+  .agenda-day,.today-spending-day { transition: background-color .18s ease, border-color .18s ease, transform .18s ease; }
+  .today-spending-day:hover { transform: translateY(-2px); }
+}
