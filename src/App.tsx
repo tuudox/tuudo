@@ -31,6 +31,7 @@ import { useGoogleCalendar } from "./features/calendar/useGoogleCalendar";
 import { BrandMark } from "./components/DayOverview";
 import { TodayDashboard } from "./components/TodayDashboard";
 const AgendaScreen = lazy(() => import("./features/calendar/AgendaScreen").then(m => ({ default: m.AgendaScreen })));
+const ShiftScheduleScreen = lazy(() => import("./features/calendar/ShiftScheduleScreen").then(m => ({ default: m.ShiftScheduleScreen })));
 const OffshoreScreen = lazy(() => import("./features/offshore/OffshoreScreen").then(m => ({ default: m.OffshoreScreen })));
 import { AuthProvider } from "./features/auth/AuthContext";
 import { useAuth } from "./features/auth/auth-state";
@@ -335,6 +336,7 @@ function AppContent() {
               <NavLink className="more-destination-secondary" to="/metas"><Target size={26}/><div><h2>Metas</h2><p>Acompanhe seus objetivos e próximos passos.</p></div><ArrowUpRight/></NavLink>
               <NavLink to="/mais/agua"><Droplets size={26}/><div><h2>Meta e lembretes de água</h2><p>Ajuste a meta diária e o intervalo dos avisos.</p></div><ArrowUpRight/></NavLink>
               <NavLink to="/agenda"><CalendarDays size={26}/><div><h2>Agenda e calendários</h2><p>Planeje compromissos, tarefas e atividades da semana.</p></div><ArrowUpRight/></NavLink>
+              <NavLink to="/escalas"><CalendarDays size={26}/><div><h2>Escalas pessoais</h2><p>Organize embarques, folgas e ciclos de trabalho privados.</p></div><ArrowUpRight/></NavLink>
               <NavLink to="/embarques"><Ship size={26}/><div><h2>Embarques e cursos</h2><p>Controle ciclos offshore, plataformas, cursos e vencimentos.</p></div><ArrowUpRight/></NavLink>
               <NavLink to="/telegram"><Sparkles size={26}/><div><h2>TUUDO no Telegram</h2><p>Consulte informações e registre compromissos pelo chat.</p></div><ArrowUpRight/></NavLink>
               <NavLink to="/notificacoes"><CalendarDays size={26}/><div><h2>Notificações</h2><p>Revise lembretes e permissões deste aparelho.</p></div><ArrowUpRight/></NavLink>
@@ -352,6 +354,7 @@ function AppContent() {
                 <AgendaScreen key={auth.session?.user.id||'demo'} calendar={calendar} demo={!auth.session} userId={auth.session?.user.id} tasks={tasks} tasksLoading={loading} tasksBusy={busy} onToggleTask={toggle} onAddTask={add} onEnter={()=>auth.setDemo(false)} onDateChange={date=>navigate(`/agenda?date=${date}`,{replace:true})}/>
               </Suspense>}
             />
+            <Route path="/escalas" element={<Suspense fallback={<p role="status" className="task-feedback">Abrindo suas escalas…</p>}><ShiftScheduleScreen key={auth.session?.user.id||'demo'} userId={auth.session?.user.id} demo={!auth.session}/></Suspense>}/>
             <Route path="/embarques" element={<Suspense fallback={<p role="status" className="task-feedback">Abrindo Embarques…</p>}><OffshoreScreen key={auth.session?.user.id||'demo'} userId={auth.session?.user.id}/></Suspense>}/>
             <Route
               path="/treinos"
@@ -406,7 +409,7 @@ function AppContent() {
         />
       )}
       {searchOpen && <GlobalSearch open onClose={() => setSearchOpen(false)} tasks={tasks} googleEvents={calendar.events}/>}
-      {!capture && currentPath!=="/treinos" && currentPath!=="/financas" && currentPath!=="/agenda" && <button className="quick-entry-fab" type="button" aria-label="Fazer lançamento rápido" onClick={() => { navigate("/financas?view=quick"); window.dispatchEvent(new Event("tuudo:open-quick-entry")); }}><Plus size={21}/><span>Lançar</span></button>}
+      {!capture && currentPath!=="/treinos" && currentPath!=="/financas" && currentPath!=="/agenda" && currentPath!=="/escalas" && <button className="quick-entry-fab" type="button" aria-label="Fazer lançamento rápido" onClick={() => { navigate("/financas?view=quick"); window.dispatchEvent(new Event("tuudo:open-quick-entry")); }}><Plus size={21}/><span>Lançar</span></button>}
       <PwaStatus />
     </>
   );

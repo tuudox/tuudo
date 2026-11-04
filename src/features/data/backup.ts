@@ -2,6 +2,7 @@ import type { FinanceData } from '../finance/finance-data';
 import { defaultDueAlertPreferences } from '../finance/due-alert-preferences';
 import { validateTrainingPlan, type TrainingPlan } from '../workouts/workout-plan';
 import { normalizeOffshoreTracking, type OffshoreTracking } from '../offshore/offshore-data';
+import { isShiftPlannerData, type ShiftPlannerData } from '../calendar/shift-schedule';
 
 export type BackupTask = { id: string; title: string; done: boolean; version: number; created_at: string; updated_at: string };
 export type BackupBudget = { id: string; month: string; currency: 'BRL' | 'USD'; category: string; limit_cents: number; created_at: string; updated_at: string };
@@ -10,6 +11,7 @@ export type BackupAgendaEvent = { id: string; title: string; notes: string; star
 export type BackupOffshoreTracking = { schema_version: 1; state: OffshoreTracking; updated_at: string };
 export type BackupWaterPreference = { enabled:boolean;target_ml:number;interval_minutes:number;start_time:string;end_time:string;updated_at:string };
 export type BackupWaterIntake = { id:string;amount_ml:number;consumed_at:string;created_at:string };
+export type BackupShiftPlanner = { state: ShiftPlannerData; updated_at: string };
 export type AppBackup = {
   format: 'tuudo.app.backup';
   version: 1;
@@ -24,6 +26,7 @@ export type AppBackup = {
     offshore_snapshot?: BackupOffshoreTracking | null;
     water_preferences?: BackupWaterPreference | null;
     water_intakes?: BackupWaterIntake[];
+    shift_planner_state?: BackupShiftPlanner | null;
   };
 };
 
@@ -232,5 +235,7 @@ export function parseAppBackup(raw: string): AppBackup {
   let water_preferences:BackupWaterPreference|null=null;
   if(tables.water_preferences!==undefined&&tables.water_preferences!==null){const item=row(tables.water_preferences);const target_ml=Number(item.target_ml),interval_minutes=Number(item.interval_minutes);const start_time=text(item.start_time,8),end_time=text(item.end_time,8);if(typeof item.enabled!=='boolean'||!Number.isInteger(target_ml)||target_ml<250||target_ml>10000||![30,45,60,90,120,180].includes(interval_minutes)||!/^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(start_time)||!/^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(end_time)||start_time>=end_time)throw new Error('As preferências de água do arquivo são inválidas.');water_preferences={enabled:item.enabled,target_ml,interval_minutes,start_time:start_time.slice(0,5),end_time:end_time.slice(0,5),updated_at:dateTime(item.updated_at)};}
   const waterIntakesSource=tables.water_intakes===undefined?[]:tables.water_intakes;if(!Array.isArray(waterIntakesSource)||waterIntakesSource.length>50000)throw new Error('A lista de consumos de água ultrapassa o limite permitido.');const water_intakes=waterIntakesSource.map(value=>{const item=row(value),amount_ml=Number(item.amount_ml);if(!Number.isInteger(amount_ml)||amount_ml<50||amount_ml>2000)throw new Error('Há um registro de água com volume inválido.');return{id:uuid(item.id),amount_ml,consumed_at:dateTime(item.consumed_at),created_at:dateTime(item.created_at)};});if(new Set(water_intakes.map(item=>item.id)).size!==water_intakes.length)throw new Error('Há identificadores de consumo de água duplicados.');
-  return { format: 'tuudo.app.backup', version: 1, exported_at: dateTime(root.exported_at), tables: { tasks, category_budgets: budgets, finance_snapshot, finance_notification_preferences, training_plans, agenda_events, offshore_snapshot,water_preferences,water_intakes } };
+  let shift_planner_state:BackupShiftPlanner|null=null;
+  if(tables.shift_planner_state!==undefined&&tables.shift_planner_state!==null){const item=row(tables.shift_planner_state);if(!isShiftPlannerData(item.state))throw new Error('Os dados de escalas estão incompletos.');const state=item.state;const ids=(values:{id:string}[])=>new Set(values.map(value=>value.id));const profileIds=ids(state.profiles),typeIds=ids(state.types),ruleIds=ids(state.rules);if(state.profiles.length>30||state.types.length>100||state.rules.length>100||state.events.length>20000||state.overrides.length>20000)throw new Error('O arquivo contém dados de escala acima do limite.');for(const profile of state.profiles)if(typeof profile.id!=='string'||!profile.id||text(profile.name,50).trim()===''||!/^#[0-9a-f]{6}$/i.test(profile.color))throw new Error('Há calendários de escala inválidos.');for(const type of state.types)if(typeof type.id!=='string'||!type.id||!profileIds.has(type.profileId)||text(type.name,40).trim()===''||!/^#[0-9a-f]{6}$/i.test(type.color))throw new Error('Há tipos de escala inválidos.');for(const rule of state.rules)if(typeof rule.id!=='string'||!rule.id||!profileIds.has(rule.profileId)||text(rule.name,80).trim()===''||!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(rule.startsOn)||rule.endsOn!==null&&(!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(rule.endsOn)||rule.endsOn<rule.startsOn)||!Array.isArray(rule.phases)||!rule.phases.length||rule.phases.length>30||rule.phases.some(phase=>!typeIds.has(phase.typeId)||!Number.isInteger(phase.days)||phase.days<1||phase.days>90))throw new Error('Há regras de escala inválidas.');for(const event of state.events)if(typeof event.id!=='string'||!profileIds.has(event.profileId)||!typeIds.has(event.typeId)||!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(event.date)||typeof event.notes!=='string'||event.notes.length>200)throw new Error('Há eventos de escala inválidos.');for(const entry of state.overrides)if(typeof entry.id!=='string'||!ruleIds.has(entry.ruleId)||!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(entry.date)||entry.typeId!==null&&!typeIds.has(entry.typeId)||typeof entry.notes!=='string'||typeof entry.cancelled!=='boolean')throw new Error('Há exceções de escala inválidas.');shift_planner_state={state,updated_at:dateTime(item.updated_at)};}
+  return { format: 'tuudo.app.backup', version: 1, exported_at: dateTime(root.exported_at), tables: { tasks, category_budgets: budgets, finance_snapshot, finance_notification_preferences, training_plans, agenda_events, offshore_snapshot,water_preferences,water_intakes,shift_planner_state } };
 }

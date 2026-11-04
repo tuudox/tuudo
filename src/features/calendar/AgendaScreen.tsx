@@ -1,6 +1,6 @@
 import {useMemo,useState,type FormEvent} from 'react';
 import {Bell,CalendarDays,ChevronLeft,ChevronRight,Dumbbell,Footprints,Plus,Trash2,X} from 'lucide-react';
-import {useNavigate} from 'react-router-dom';
+import {NavLink,useNavigate} from 'react-router-dom';
 import {useTrainingPlan} from '../workouts/use-training-plan';
 import {focusLabel,weekdayLabel} from '../workouts/workout-plan';
 import {supabase} from '../../lib/supabase';
@@ -72,7 +72,7 @@ export function AgendaScreen({calendar,demo,userId,tasks,tasksLoading,tasksBusy,
   async function addTask(event:FormEvent<HTMLFormElement>){event.preventDefault();setTaskStatus('');const saved=await onAddTask(taskTitle);if(saved){setTaskTitle('');setTaskStatus('Tarefa adicionada.');}else setTaskStatus('Não foi possível adicionar. Entre na conta ou tente novamente.');}
   return <div className="agenda-screen">
     <section className="agenda-overview panel" aria-labelledby="agenda-title">
-      <div className="agenda-title-row"><div><span className="eyebrow">SEU PLANEJAMENTO</span><h2 id="agenda-title">Agenda</h2><p>Compromissos, tarefas e movimento no mesmo lugar.</p></div><CalendarDays size={30}/></div>
+      <div className="agenda-title-row"><div><span className="eyebrow">SEU PLANEJAMENTO</span><h2 id="agenda-title">Agenda</h2><p>Compromissos, tarefas e movimento no mesmo lugar.</p></div><NavLink className="capture agenda-shifts-link" to="/escalas"><CalendarDays size={18}/> Minhas escalas</NavLink></div>
       <div className="agenda-week-nav"><button className="capture agenda-icon-button" aria-label="Semana anterior" onClick={()=>onDateChange(shift(selectedDate,-7))}><ChevronLeft size={20}/></button><strong>{weekLabel}</strong><button className="capture agenda-icon-button" aria-label="Próxima semana" onClick={()=>onDateChange(shift(selectedDate,7))}><ChevronRight size={20}/></button><button className="capture agenda-today-button" disabled={isToday} onClick={()=>onDateChange(calendar.todayDate)}>Hoje</button></div>
       <div className="agenda-week-strip" role="group" aria-label="Escolha um dia">
         {days.map(day=><button type="button" key={day} className={`agenda-day ${day===selectedDate?'selected':''} ${day===calendar.todayDate?'is-today':''} ${hasActivity(day)?'has-activity':''}`} aria-pressed={day===selectedDate} onClick={()=>onDateChange(day)}><span>{shortDay(day)}</span><strong>{dateObject(day).getDate()}</strong><i aria-hidden="true"/></button>)}

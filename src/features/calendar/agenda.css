@@ -1,4 +1,5 @@
 .agenda-screen{display:grid;gap:20px;min-width:0}
+.agenda-shifts-link{display:inline-flex;align-items:center;gap:7px;min-height:42px;white-space:nowrap}
 .agenda-screen>.panel{min-width:0}
 .agenda-overview{padding:24px!important}
 .agenda-title-row{display:flex;align-items:center;justify-content:space-between;gap:16px}

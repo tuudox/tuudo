@@ -23,6 +23,12 @@ export type Database = {
         Update: { title?: string; notes?: string; starts_at?: string; duration_minutes?: number; reminder_minutes?: number | null };
         Relationships: [];
       };
+      shift_planner_state: {
+        Row: { user_id: string; version: number; state: Json; created_at: string; updated_at: string };
+        Insert: { user_id: string; version?: number; state?: Json; updated_at?: string };
+        Update: { version?: number; state?: Json; updated_at?: string };
+        Relationships: [];
+      };
       category_budgets: {
         Row: { id: string; user_id: string; month: string; currency: string; category: string; limit_cents: number; created_at: string; updated_at: string };
         Insert: { id?: string; user_id: string; month: string; currency?: string; category: string; limit_cents: number };
