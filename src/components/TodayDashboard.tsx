@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { ArrowUpRight, CalendarDays, Check, ChevronRight, Droplets, Dumbbell, Plus, Sparkles, Wallet } from 'lucide-react';
+import { ArrowUpRight, CalendarDays, Check, ChevronRight, Droplets, Dumbbell, Plus, SlidersHorizontal, Sparkles, Wallet } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
 import { DayOverview } from './DayOverview';
 import { CalendarPanel } from '../features/calendar/CalendarPanel';
@@ -16,6 +16,7 @@ import { buildDueAlerts } from '../features/finance/due-alerts';
 import { validateFinanceSnapshot } from '../features/data/backup';
 import { supabase } from '../lib/supabase';
 import { areValuesHidden } from '../preferences/ui-preferences';
+import { readTodaySections, saveTodaySections, todaySections, type TodaySectionId, type TodaySections } from '../preferences/today-dashboard';
 import type { Task } from '../features/tasks/useTasks';
 
 type Props = {
@@ -29,7 +30,19 @@ export function TodayDashboard({ tasks, loading, error, taskList, calendar, demo
   const available = !loading && !error;
   const auth = useAuth();
   const [water, setWater] = useState<{ target: number; total: number; loading: boolean }>({ target: 2000, total: 0, loading: true });
+  const [visibleSections, setVisibleSections] = useState<TodaySections>(readTodaySections);
   const [waterNotice, setWaterNotice] = useState('');
+  useEffect(() => {
+    const refresh = () => setVisibleSections(readTodaySections());
+    window.addEventListener('tuudo:today-sections', refresh);
+    window.addEventListener('storage', refresh);
+    return () => { window.removeEventListener('tuudo:today-sections', refresh); window.removeEventListener('storage', refresh); };
+  }, []);
+  function toggleSection(id: TodaySectionId) {
+    const next = { ...visibleSections, [id]: !visibleSections[id] };
+    setVisibleSections(next);
+    saveTodaySections(next);
+  }
   useEffect(() => {
     const userId = auth.session?.user.id;
     if (!userId || !supabase) { setWater({ target: 2000, total: 0, loading: false }); return; }
@@ -137,9 +150,10 @@ export function TodayDashboard({ tasks, loading, error, taskList, calendar, demo
   });
   return <div className="today-screen">
     <DayOverview pending={tasks.length - completed} completed={completed} total={tasks.length} available={available} demo={demo} calendar={calendar} />
-    <section className="today-water-link panel" aria-label="Consumo de água"><span><Droplets size={22}/></span><div className="today-water-content"><b>Água hoje</b><small>{water.loading ? 'Carregando seu progresso…' : `${water.total.toLocaleString('pt-BR')} de ${water.target.toLocaleString('pt-BR')} ml · ${Math.min(100, Math.round(water.total / Math.max(1, water.target) * 100))}% da meta`}</small>{!water.loading && <progress max={water.target} value={Math.min(water.target, water.total)} aria-label={`${water.total} de ${water.target} ml`}/>}<div className="today-water-actions"><button type="button" onClick={() => void addWater(250)} disabled={water.loading}>+250 ml</button><button type="button" onClick={() => void addWater(500)} disabled={water.loading}>+500 ml</button><NavLink to="/agua">Ver registros</NavLink></div>{waterNotice && <small role="status">{waterNotice}</small>}</div><NavLink className="today-water-settings" to="/agua" aria-label="Abrir consumo de água"><ArrowUpRight size={18}/></NavLink></section>
+    <details className="today-customize"><summary><SlidersHorizontal size={16}/> Personalizar o que aparece em Hoje</summary><div role="group" aria-label="Blocos visíveis em Hoje">{todaySections.map(section => <label key={section.id}><input type="checkbox" checked={visibleSections[section.id]} onChange={() => toggleSection(section.id)}/><span>{section.label}</span></label>)}</div></details>
+    {visibleSections.water && <section className="today-water-link panel" aria-label="Consumo de água"><span><Droplets size={22}/></span><div className="today-water-content"><b>Água hoje</b><small>{water.loading ? 'Carregando seu progresso…' : `${water.total.toLocaleString('pt-BR')} de ${water.target.toLocaleString('pt-BR')} ml · ${Math.min(100, Math.round(water.total / Math.max(1, water.target) * 100))}% da meta`}</small>{!water.loading && <progress max={water.target} value={Math.min(water.target, water.total)} aria-label={`${water.total} de ${water.target} ml`}/>}<div className="today-water-actions"><button type="button" onClick={() => void addWater(250)} disabled={water.loading}>+250 ml</button><button type="button" onClick={() => void addWater(500)} disabled={water.loading}>+500 ml</button><NavLink to="/agua">Ver registros</NavLink></div>{waterNotice && <small role="status">{waterNotice}</small>}</div><NavLink className="today-water-settings" to="/agua" aria-label="Abrir consumo de água"><ArrowUpRight size={18}/></NavLink></section>}
     <div className="today-grid">
-      <section className="panel today-finance" aria-labelledby="today-money-title">
+      {visibleSections.finance && <section className="panel today-finance" aria-labelledby="today-money-title">
         <div className="panel-heading"><h2 id="today-money-title">Seu dinheiro</h2><NavLink to="/financas">Ver finanças <ArrowUpRight size={16} /></NavLink></div>
         <div className="today-balance-body"><span className="today-tile-icon"><Wallet size={24} /></span><p>Saldo cadastrado em reais</p>{financeBalanceLoading ? <p className="amount-unavailable" role="status">Consultando suas finanças…</p> : financeBalance === null ? <div className="today-empty-balance"><h3>Suas contas, em um lugar.</h3><p>Nenhum saldo registrado em Finanças.</p></div> : <strong className="amount">{money(financeBalance)}</strong>}</div>
         <details className="today-balance-note"><summary>Sobre este saldo</summary><p>Soma dos saldos cadastrados nas contas em reais. Consulte Finanças para distinguir contas do dia a dia e caixa de investimentos. Pode diferir do saldo atualizado pela instituição.</p></details>
@@ -159,15 +173,15 @@ export function TodayDashboard({ tasks, loading, error, taskList, calendar, demo
             {selectedExpenseDay && <div className="today-spending-detail" aria-live="polite"><strong>{new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'America/Sao_Paulo' }).format(new Date(`${selectedExpenseDay.date}T12:00:00Z`))} · {money(selectedExpenseDay.cents)}</strong>{selectedExpenseDay.entries.length ? <ul>{selectedExpenseDay.entries.map(entry => <li key={entry.id}><span>{entry.title}<small>{entry.category} · {entry.source}</small></span><b>{entry.cents < 0 ? '− ' : ''}{money(Math.abs(entry.cents))}</b></li>)}</ul> : <p>Nenhum gasto registrado neste dia.</p>}</div>}
           </>}
         </section>
-      </section>
-      <section className="panel today-tasks" id="today-tasks" tabIndex={-1} aria-labelledby="today-tasks-title">
+      </section>}
+      {visibleSections.tasks && <section className="panel today-tasks" id="today-tasks" tabIndex={-1} aria-labelledby="today-tasks-title">
         <div className="panel-heading"><h2 id="today-tasks-title">Foco de hoje</h2><span className="today-count" aria-label={`${completed} de ${tasks.length} tarefas concluídas`}>{available ? `${completed}/${tasks.length}` : '—'}</span></div>{taskList}
         <button className="today-add-task" onClick={onCapture} disabled={loading || Boolean(error)}><Plus size={16} /> Adicionar tarefa</button>
-      </section>
-      <CalendarPanel calendar={calendar} demo={demo} agendaEvents={agenda.events} agendaLoading={agenda.loading} onEnter={onEnter} />
-      <section className="panel today-upcoming-bills" aria-labelledby="today-upcoming-bills-title"><div className="panel-heading"><div><h2 id="today-upcoming-bills-title">Contas nos próximos 7 dias</h2><p>Vencimentos e faturas pendentes para você se organizar.</p></div><NavLink to="/financas">Abrir Finanças <ArrowUpRight size={16}/></NavLink></div>{financeBalanceLoading ? <p role="status">Consultando contas e faturas…</p> : upcomingBills.length ? <ul>{upcomingBills.map(item => <li key={item.id}><span><b>{item.title}</b><small>{item.detail} · {item.daysUntilDue < 0 ? `vencida há ${Math.abs(item.daysUntilDue)}d` : item.daysUntilDue === 0 ? 'vence hoje' : `vence em ${item.daysUntilDue}d`}</small></span><strong>{money(item.cents, item.currency)}</strong></li>)}</ul> : <p>{financeData ? 'Nenhuma conta ou fatura pendente nos próximos 7 dias.' : 'Cadastre suas contas em Finanças para ver os próximos vencimentos.'}</p>}</section>
-      {financeReviewCount > 0 && <NavLink className="today-review-link" to="/financas?view=review"><span><Wallet size={19}/><span><b>Conferir {financeReviewCount} lançamento(s)</b><small>Há itens em “Outros” ou sem categoria.</small></span></span><ArrowUpRight size={18}/></NavLink>}
-      <section className="panel today-movement" aria-labelledby="today-movement-title">
+      </section>}
+      {visibleSections.agenda && <CalendarPanel calendar={calendar} demo={demo} agendaEvents={agenda.events} agendaLoading={agenda.loading} onEnter={onEnter} />}
+      {visibleSections.bills && <section className="panel today-upcoming-bills" aria-labelledby="today-upcoming-bills-title"><div className="panel-heading"><div><h2 id="today-upcoming-bills-title">Contas nos próximos 7 dias</h2><p>Vencimentos e faturas pendentes para você se organizar.</p></div><NavLink to="/financas">Abrir Finanças <ArrowUpRight size={16}/></NavLink></div>{financeBalanceLoading ? <p role="status">Consultando contas e faturas…</p> : upcomingBills.length ? <ul>{upcomingBills.map(item => <li key={item.id}><span><b>{item.title}</b><small>{item.detail} · {item.daysUntilDue < 0 ? `vencida há ${Math.abs(item.daysUntilDue)}d` : item.daysUntilDue === 0 ? 'vence hoje' : `vence em ${item.daysUntilDue}d`}</small></span><strong>{money(item.cents, item.currency)}</strong></li>)}</ul> : <p>{financeData ? 'Nenhuma conta ou fatura pendente nos próximos 7 dias.' : 'Cadastre suas contas em Finanças para ver os próximos vencimentos.'}</p>}</section>}
+      {visibleSections.review && financeReviewCount > 0 && <NavLink className="today-review-link" to="/financas?view=review"><span><Wallet size={19}/><span><b>Conferir {financeReviewCount} lançamento(s)</b><small>Há itens em “Outros” ou sem categoria.</small></span></span><ArrowUpRight size={18}/></NavLink>}
+      {visibleSections.movement && <section className="panel today-movement" aria-labelledby="today-movement-title">
         <div className="panel-heading"><h2 id="today-movement-title">Seu movimento</h2><Dumbbell size={21} /></div>
         <div className="today-movement-content">
           <div className="today-movement-plan">
@@ -176,6 +190,7 @@ export function TodayDashboard({ tasks, loading, error, taskList, calendar, demo
               <span className="today-movement-status">{activeSession ? 'Treino em andamento' : nextWorkout ? 'Próximo treino recomendado' : completedToday ? 'Treino concluído hoje' : cardioTodayMinutes ? 'Cardio registrado hoje' : 'Movimento da semana'}</span>
               <h3>{activeSession?.title || nextWorkout?.title || (completedToday ? 'Bom trabalho. Treino concluído!' : cardioTodayMinutes ? `${cardioTodayMinutes} min de cardio` : plan ? 'Hoje também pode ser dia de descanso.' : 'Comece no seu ritmo.')}</h3>
               <p>{activeSession ? 'Você pode continuar de onde parou.' : nextWorkout ? `${nextWorkout.exercises.length} exercícios · ${nextWorkout.focus.map(focusLabel).join(' · ')}${completedToday ? ' · Você já concluiu um treino hoje; esta é a próxima recomendação.' : ''}${recoveryRecommendation?.deferredBy?.length ? ` · Mais descanso recomendado: ${recoveryRecommendation.deferredBy.map(item => `${focusLabel(item.focus)} (${item.remainingHours}h)`).join(' · ')}.` : ''}` : completedToday ? 'Você concluiu uma atividade e avançou na sua meta semanal.' : cardioTodayMinutes ? cardioTodayModes : plan ? 'Confira seu progresso e escolha quando voltar a treinar.' : 'Crie sua ficha ou registre um cardio na área de Treinos.'}</p>
+              {!activeSession && nextWorkout && <small className="today-recovery-reason">{recoveryRecommendation?.mostRecoveredNow?.lastPerformedAt ? `Indicada porque foi a ficha recuperada há mais tempo sem treino. Última vez: ${new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'short', timeZone: 'America/Sao_Paulo' }).format(new Date(recoveryRecommendation.mostRecoveredNow.lastPerformedAt))}.` : 'Indicada porque ainda não há treino concluído desta ficha.'}</small>}
             </div>
           </div>
           {doneThisWeek && <div className="today-movement-progress">
@@ -185,9 +200,9 @@ export function TodayDashboard({ tasks, loading, error, taskList, calendar, demo
           </div>}
         </div>
         <NavLink to="/treinos" className="today-movement-link">{activeSession ? 'Retomar treino' : nextWorkout ? 'Ver próximo treino' : 'Abrir Treinos'} <ChevronRight size={18} /></NavLink>
-      </section>
+      </section>}
     </div>
-    <NavLink className="today-assistant" to="/assistente"><span className="today-tile-icon"><Sparkles size={20} /></span><span>Um próximo passo, de cada vez.</span><b>Organizar minhas ideias</b><ArrowUpRight size={18} /></NavLink>
+    {visibleSections.assistant && <NavLink className="today-assistant" to="/assistente"><span className="today-tile-icon"><Sparkles size={20} /></span><span>Um próximo passo, de cada vez.</span><b>Organizar minhas ideias</b><ArrowUpRight size={18} /></NavLink>}
     <div className="today-data-note"><Check size={14}/><span>{demo ? 'Demonstração · tarefas de exemplo neste dispositivo' : 'Seu espaço pessoal · dados da sua conta'}</span><CalendarDays size={14}/><span>{calendar.connected ? 'Google Agenda conectado' : 'Agenda não conectada'}</span></div>
   </div>;
 }

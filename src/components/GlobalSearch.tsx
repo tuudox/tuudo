@@ -54,6 +54,13 @@ export function GlobalSearch({ open, onClose, tasks, googleEvents = [] }: { open
       all.push({ title: day.title, detail: `Ficha · ${day.exercises.length} exercícios`, path: '/treinos?tab=plan', group: 'Treinos' });
       day.exercises.forEach(exercise => all.push({ title: exercise.name, detail: `Exercício · ${day.title}`, path: '/treinos?tab=plan', group: 'Treinos' }));
     });
+    plan?.sessions?.forEach(session => {
+      const date = new Date(session.startedAt).toLocaleDateString('pt-BR');
+      if (session.finishedAt || session.sets.length) {
+        all.push({ title: session.title, detail: `Treino registrado · ${date} · ${session.sets.length} séries`, path: '/treinos?tab=progress', group: 'Treinos' });
+        session.exercises.forEach(exercise => all.push({ title: exercise.name, detail: `Exercício em ${session.title} · ${date}`, path: '/treinos?tab=progress', group: 'Treinos' }));
+      }
+    });
     finance?.accounts.forEach(account => all.push({ title: account.name, detail: `Conta · ${account.currency}`, path: '/financas', group: 'Finanças' }));
     finance?.movements.forEach(item => all.push({ title: item.title, detail: `${item.type === 'despesa' ? 'Despesa' : 'Receita'} · ${item.category} · ${item.date}`, path: `/financas?view=entries&q=${encodeURIComponent(item.title)}&month=${item.date.slice(0,7)}`, group: 'Finanças' }));
     finance?.cards.forEach(card => all.push({ title: card.name, detail: `Cartão · ${card.bank}`, path: `/financas?view=cards&card=${encodeURIComponent(card.id)}`, group: 'Cartões' }));

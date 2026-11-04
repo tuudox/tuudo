@@ -25,6 +25,7 @@ export type MostRecoveredWorkout = {
   hoursSinceLastWork?: number;
   remainingHours: number;
   ready: boolean;
+  lastPerformedAt?: string;
 };
 export type RecoveryRecommendation = {
   day: PlannedWorkoutDay;
@@ -160,7 +161,11 @@ export function nextRecoveryReadyWorkout(
   // the split whose least-recovered muscle happens to have a larger score.
   const mostRecoveredNow = readyDay || rankedDays.slice().sort(oldestSplitFirst)[0];
   if (!mostRecoveredNow) return undefined;
-  if (mostRecoveredNow.ready) return { day: mostRecoveredNow.day, date: now, ...(mostRecoveredNow ? { mostRecoveredNow } : {}) };
+  const recommendation = {
+    ...mostRecoveredNow,
+    ...(mostRecoveredNow.lastUsedAt ? { lastPerformedAt: new Date(mostRecoveredNow.lastUsedAt).toISOString() } : {}),
+  };
+  if (mostRecoveredNow.ready) return { day: mostRecoveredNow.day, date: now, mostRecoveredNow: recommendation };
 
   const remainingMs = Math.max(0, ...workoutFocusGroups(mostRecoveredNow.day.exercises).map(focus => {
     const last = lastWorkByFocus.get(focus);
@@ -172,5 +177,5 @@ export function nextRecoveryReadyWorkout(
     const hours = Math.ceil((recoveryMs - (now.getTime() - last)) / (60 * 60 * 1000));
     return hours > 0 ? [{ focus, remainingHours: hours }] : [];
   });
-  return { day: mostRecoveredNow.day, date: new Date(now.getTime() + remainingMs), deferredBy, mostRecoveredNow };
+  return { day: mostRecoveredNow.day, date: new Date(now.getTime() + remainingMs), deferredBy, mostRecoveredNow: recommendation };
 }
