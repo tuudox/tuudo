@@ -89,3 +89,63 @@ html[data-theme="dark"] {
   .agenda-day,.today-spending-day { transition: background-color .18s ease, border-color .18s ease, transform .18s ease; }
   .today-spending-day:hover { transform: translateY(-2px); }
 }
+
+/* Make the expense signal coral in both themes. */
+html[data-theme="dark"] .today-spending-day.level-1 { background:#4d3034;color:#ffe5e2;border-color:#684047; }
+html[data-theme="dark"] .today-spending-day.level-2 { background:#7d4145;color:#fff;border-color:#a9575c; }
+html[data-theme="dark"] .today-spending-day.level-3 { background:#bd5b5d;color:#fff;border-color:#df7475; }
+html[data-theme="dark"] .today-spending-day.level-4 { background:#ff9289;color:#281314;border-color:#ffaaa2; }
+.today-water-link { background:radial-gradient(ellipse at 100% 0%,color-mix(in srgb,var(--tuudo-aqua) 20%,transparent),transparent 44%),var(--surface);border-color:color-mix(in srgb,var(--tuudo-aqua) 42%,var(--line)); }
+
+/* Three live mini charts turn the weekly summary into a fast visual scan. */
+.today-weekly-summary { background:radial-gradient(ellipse at 100% 0%,color-mix(in srgb,var(--tuudo-violet) 14%,transparent),transparent 44%),var(--surface); }
+.today-weekly-summary-grid article { min-height:190px;align-content:start;background:var(--canvas);border-color:color-mix(in srgb,var(--summary-color) 38%,var(--line)); }
+.today-weekly-summary-grid article>span { color:var(--summary-color);font-weight:750;letter-spacing:.025em; }
+.today-weekly-summary-grid article>strong { font:650 1.32rem Sora,sans-serif;color:var(--ink); }
+.today-weekly-summary-grid .summary-expense { --summary-color:var(--tuudo-coral);background:linear-gradient(155deg,color-mix(in srgb,var(--tuudo-coral) 16%,var(--surface)),var(--surface) 72%); }
+.today-weekly-summary-grid .summary-workout { --summary-color:var(--tuudo-amber);background:linear-gradient(155deg,color-mix(in srgb,var(--tuudo-amber) 18%,var(--surface)),var(--surface) 72%); }
+.today-weekly-summary-grid .summary-water { --summary-color:var(--tuudo-aqua);background:linear-gradient(155deg,color-mix(in srgb,var(--tuudo-aqua) 17%,var(--surface)),var(--surface) 72%); }
+.today-summary-chart { display:flex;align-items:stretch;justify-content:space-between;gap:6px;height:76px;margin:5px 0 2px;padding:8px 8px 4px;border:1px solid color-mix(in srgb,var(--summary-color) 28%,var(--line));border-radius:12px;background:color-mix(in srgb,var(--summary-color) 7%,var(--canvas)); }
+.today-summary-bar-column { display:flex;flex:1;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;min-width:0; }
+.today-summary-bar-column i { display:block;width:min(17px,72%);min-height:3px;border-radius:5px 5px 2px 2px;background:linear-gradient(180deg,color-mix(in srgb,var(--summary-color) 65%,white),var(--summary-color));box-shadow:0 0 10px color-mix(in srgb,var(--summary-color) 28%,transparent); }
+.today-summary-bar-column small { color:var(--muted);font-size:.58rem;line-height:1; }
+.today-weekly-summary-grid article>small { font-size:.72rem; }
+@media(max-width:560px){.today-weekly-summary-grid{grid-template-columns:1fr;gap:9px}.today-weekly-summary-grid article{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;min-height:0;padding:12px}.today-weekly-summary-grid article>span{font-size:.78rem}.today-weekly-summary-grid article>strong{grid-column:2;grid-row:1;font-size:1.05rem}.today-summary-chart{grid-column:1/-1;gap:8px;height:65px;margin:7px 0 4px;padding:7px 9px 4px}.today-summary-bar-column small{font-size:.62rem}.today-weekly-summary-grid article>small{grid-column:1/-1;font-size:.72rem;line-height:1.35}}
+
+/* Stronger contextual color reaches the working data, not only navigation. */
+.water-goal-ring { display:grid;place-items:center;flex:0 0 78px;width:78px;height:78px;border-radius:50%;position:relative;filter:drop-shadow(0 5px 12px color-mix(in srgb,var(--tuudo-aqua) 24%,transparent)); }
+.water-goal-ring::before { content:"";position:absolute;inset:7px;border-radius:50%;background:var(--surface); }
+.water-goal-ring span { position:relative;z-index:1;color:var(--tuudo-aqua);font:650 1.1rem Sora,sans-serif;font-variant-numeric:tabular-nums; }
+.water-progress-head { min-height:84px; }
+.water-history-bar span { box-shadow:0 0 14px color-mix(in srgb,var(--tuudo-aqua) 38%,transparent); }
+.projection-chart-income { fill:#55d6a8; }
+.projection-chart-expense { fill:#ff827b; }
+.projection-chart-line,.projection-chart-point { stroke:#ffc15f; }
+.projection-chart-point { fill:#ffc15f; }
+.projection-chart-area { fill:#ffc15f;opacity:.2; }
+.projection-chart-legend i.balance { background:#ffc15f; }
+.projection-value-income { color:var(--tuudo-mint); }
+.projection-value-expense { color:var(--tuudo-coral); }
+.finance-screen .finance-result { background:linear-gradient(140deg,color-mix(in srgb,var(--tuudo-mint) 17%,var(--surface)),var(--surface) 70%);border-color:color-mix(in srgb,var(--tuudo-mint) 45%,var(--line)); }
+.finance-screen .finance-pending { background:linear-gradient(140deg,color-mix(in srgb,var(--tuudo-coral) 15%,var(--surface)),var(--surface) 70%);border-color:color-mix(in srgb,var(--tuudo-coral) 40%,var(--line)); }
+.workout-analysis-totals>div { background:linear-gradient(145deg,color-mix(in srgb,var(--tuudo-violet) 18%,var(--surface)),var(--surface) 78%);border-color:color-mix(in srgb,var(--tuudo-violet) 38%,var(--line)); }
+.workout-region-bars meter { accent-color:var(--tuudo-coral); }
+.workout-region-bars meter::-webkit-meter-optimum-value,.workout-region-bars meter::-moz-meter-bar { background:linear-gradient(90deg,var(--tuudo-violet),var(--tuudo-coral),var(--tuudo-amber));border-radius:999px; }
+
+/* Loaded feature stylesheets arrive after the app shell; this specificity keeps the palette in place. */
+html[data-theme] .agenda-screen .agenda-overview { background:radial-gradient(ellipse at 98% 2%,color-mix(in srgb,var(--tuudo-violet) 28%,transparent),transparent 43%),linear-gradient(120deg,color-mix(in srgb,var(--tuudo-violet) 10%,var(--surface)),var(--surface) 72%);border-color:color-mix(in srgb,var(--tuudo-violet) 38%,var(--line)); }
+html[data-theme] .agenda-screen .agenda-title-row>svg { color:var(--tuudo-violet);filter:drop-shadow(0 4px 12px color-mix(in srgb,var(--tuudo-violet) 55%,transparent)); }
+html[data-theme] .agenda-screen .agenda-day.selected { border-color:var(--tuudo-violet);background:color-mix(in srgb,var(--tuudo-violet) 24%,var(--surface)); }
+html[data-theme] .agenda-screen .agenda-day.selected strong { color:var(--tuudo-violet); }
+html[data-theme] .workout-screen .workout-hero { background:radial-gradient(ellipse at 92% 10%,#ffc17499,transparent 35%),linear-gradient(115deg,#174e69 0%,#245d72 58%,#50446c 100%); }
+html[data-theme] .workout-screen .workout-welcome { background:radial-gradient(ellipse at 100% 0%,color-mix(in srgb,var(--tuudo-amber) 22%,transparent),transparent 42%),linear-gradient(145deg,color-mix(in srgb,var(--tuudo-coral) 8%,var(--surface)),var(--surface) 62%);border-color:color-mix(in srgb,var(--tuudo-amber) 38%,var(--line)); }
+html[data-theme] .workout-screen .workout-day { background:linear-gradient(145deg,color-mix(in srgb,var(--tuudo-coral) 8%,var(--surface)),var(--surface) 52%); }
+html[data-theme] .finance-screen .finance-result { background:radial-gradient(ellipse at 100% 0%,color-mix(in srgb,var(--tuudo-mint) 24%,transparent),transparent 54%),linear-gradient(130deg,color-mix(in srgb,var(--tuudo-mint) 14%,var(--surface)),var(--surface) 78%);border-color:color-mix(in srgb,var(--tuudo-mint) 55%,var(--line)); }
+html[data-theme] .finance-screen .finance-pending { background:radial-gradient(ellipse at 100% 0%,color-mix(in srgb,var(--tuudo-coral) 23%,transparent),transparent 54%),linear-gradient(130deg,color-mix(in srgb,var(--tuudo-coral) 12%,var(--surface)),var(--surface) 78%);border-color:color-mix(in srgb,var(--tuudo-coral) 48%,var(--line)); }
+html[data-theme] .projection-chart .projection-chart-income { fill:var(--tuudo-mint); }
+html[data-theme] .projection-chart .projection-chart-expense { fill:var(--tuudo-coral); }
+html[data-theme] .projection-chart .projection-chart-line { stroke:var(--tuudo-amber);stroke-width:4; }
+html[data-theme] .projection-chart .projection-chart-point { fill:var(--tuudo-amber); }
+html[data-theme] .projection-chart .projection-chart-area { fill:color-mix(in srgb,var(--tuudo-amber) 28%,transparent);opacity:.55; }
+html[data-theme] .water-screen .water-progress { border-color:color-mix(in srgb,var(--tuudo-aqua) 42%,var(--line));background:radial-gradient(ellipse at 98% 2%,color-mix(in srgb,var(--tuudo-aqua) 23%,transparent),transparent 48%),var(--surface); }
+html[data-theme] .water-screen .water-goal-ring { box-shadow:0 0 0 5px color-mix(in srgb,var(--tuudo-aqua) 12%,transparent),0 0 30px color-mix(in srgb,var(--tuudo-aqua) 26%,transparent); }

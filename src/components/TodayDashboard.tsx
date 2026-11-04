@@ -25,11 +25,20 @@ type Props = {
   onCapture: () => void; onEnter: () => void;
 };
 
+function WeekBars({ values, labels, label, format }: { values: number[]; labels: string[]; label: string; format: (value: number) => string }) {
+  const maximum = Math.max(1, ...values);
+  return <div className="today-summary-chart" role="img" aria-label={label}>
+    {values.map((value, index) => <span className="today-summary-bar-column" key={`${labels[index]}-${index}`} title={`${labels[index]}: ${format(value)}`}>
+      <i style={{ height: `${value > 0 ? Math.max(10, value / maximum * 100) : 5}%` }}/><small>{labels[index]}</small>
+    </span>)}
+  </div>;
+}
+
 export function TodayDashboard({ tasks, loading, error, taskList, calendar, demo, onCapture, onEnter }: Props) {
   const completed = tasks.filter(task => task.done).length;
   const available = !loading && !error;
   const auth = useAuth();
-  const [water, setWater] = useState<{ target: number; total: number; loading: boolean; currentWeek: number; previousWeek: number }>({ target: 2000, total: 0, loading: true, currentWeek: 0, previousWeek: 0 });
+  const [water, setWater] = useState<{ target: number; total: number; loading: boolean; currentWeek: number; previousWeek: number; daily: number[] }>({ target: 2000, total: 0, loading: true, currentWeek: 0, previousWeek: 0, daily: Array(7).fill(0) });
   const [visibleSections, setVisibleSections] = useState<TodaySections>(readTodaySections);
   const [waterNotice, setWaterNotice] = useState('');
   useEffect(() => {
@@ -42,7 +51,7 @@ export function TodayDashboard({ tasks, loading, error, taskList, calendar, demo
     const onWaterRegistered = (event: Event) => {
       const amount = (event as CustomEvent<{ amount?: number }>).detail?.amount;
       if (!Number.isInteger(amount) || !amount || amount < 50 || amount > 2000) return;
-      setWater(current => ({ ...current, total: current.total + amount, currentWeek: current.currentWeek + amount }));
+      setWater(current => ({ ...current, total: current.total + amount, currentWeek: current.currentWeek + amount, daily: current.daily.map((value, index) => index === 6 ? value + amount : value) }));
       setWaterNotice(`${amount} ml registrados.`);
     };
     window.addEventListener('tuudo:water-registered', onWaterRegistered);
@@ -55,7 +64,7 @@ export function TodayDashboard({ tasks, loading, error, taskList, calendar, demo
   }
   useEffect(() => {
     const userId = auth.session?.user.id;
-    if (!userId || !supabase) { setWater({ target: 2000, total: 0, loading: false, currentWeek: 0, previousWeek: 0 }); return; }
+    if (!userId || !supabase) { setWater({ target: 2000, total: 0, loading: false, currentWeek: 0, previousWeek: 0, daily: Array(7).fill(0) }); return; }
     let active = true;
     const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
     const startDate = new Date(`${date}T12:00:00Z`); startDate.setUTCDate(startDate.getUTCDate() - 13);
@@ -73,7 +82,7 @@ export function TodayDashboard({ tasks, loading, error, taskList, calendar, demo
         for (const item of intakes.data || []) { const key = dateKey(item.consumed_at); totals.set(key, (totals.get(key) || 0) + item.amount_ml); }
         const currentDates = Array.from({ length: 7 }, (_, index) => { const day = new Date(`${date}T12:00:00Z`); day.setUTCDate(day.getUTCDate() - index); return day.toISOString().slice(0, 10); });
         const previousDates = currentDates.map(item => { const day = new Date(`${item}T12:00:00Z`); day.setUTCDate(day.getUTCDate() - 7); return day.toISOString().slice(0, 10); });
-        setWater({ target: preference.data?.target_ml || 2000, total: totals.get(date) || 0, loading: false, currentWeek: currentDates.reduce((sum, key) => sum + (totals.get(key) || 0), 0), previousWeek: previousDates.reduce((sum, key) => sum + (totals.get(key) || 0), 0) });
+        setWater({ target: preference.data?.target_ml || 2000, total: totals.get(date) || 0, loading: false, currentWeek: currentDates.reduce((sum, key) => sum + (totals.get(key) || 0), 0), previousWeek: previousDates.reduce((sum, key) => sum + (totals.get(key) || 0), 0), daily: currentDates.map(key => totals.get(key) || 0) });
       }
     }).catch(() => active && setWater(current => ({ ...current, loading: false })));
     return () => { active = false; };
@@ -84,7 +93,7 @@ export function TodayDashboard({ tasks, loading, error, taskList, calendar, demo
     setWaterNotice('');
     const { error: saveError } = await supabase.from('water_intakes').insert({ user_id: userId, amount_ml: amount });
     if (saveError) setWaterNotice('Não foi possível registrar. Tente novamente.');
-    else { setWater(current => ({ ...current, total: current.total + amount, currentWeek: current.currentWeek + amount })); setWaterNotice(`${amount} ml registrados.`); }
+    else { setWater(current => ({ ...current, total: current.total + amount, currentWeek: current.currentWeek + amount, daily: current.daily.map((value, index) => index === 6 ? value + amount : value) })); setWaterNotice(`${amount} ml registrados.`); }
   }
   const [financeData, setFinanceData] = useState<FinanceData | null>(null);
   const [financeBalance, setFinanceBalance] = useState<number | null>(null);
@@ -166,6 +175,7 @@ export function TodayDashboard({ tasks, loading, error, taskList, calendar, demo
   const maxDailySpend = Math.max(0, ...lastSevenExpenses.map(day => day.cents));
   const abbreviateMoney = (cents: number) => areValuesHidden() ? '•••' : new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 1 }).format(Math.abs(cents) / 100);
   const weekdayShort = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+  const weeklyDayLabels = lastSevenDates.map(date => weekdayShort[new Date(`${date}T12:00:00Z`).getUTCDay()]);
   const cardioToday = (plan?.cardio || []).filter(entry => entry.date === todayKey);
   const cardioTodayMinutes = cardioToday.reduce((total, entry) => total + entry.minutes, 0);
   const cardioTodayModes = [...new Set(cardioToday.map(entry => entry.mode))].join(' · ');
@@ -173,6 +183,7 @@ export function TodayDashboard({ tasks, loading, error, taskList, calendar, demo
   const completedSessions = completedWorkoutSessions(sessions);
   const sessionDate = (value: string) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(value));
   const currentWorkoutCount = completedSessions.filter(session => session.finishedAt && lastSevenDates.includes(sessionDate(session.finishedAt))).length;
+  const currentWorkoutsByDay = lastSevenDates.map(date => completedSessions.filter(session => session.finishedAt && sessionDate(session.finishedAt) === date).length);
   const previousWorkoutCount = completedSessions.filter(session => session.finishedAt && previousSevenDates.includes(sessionDate(session.finishedAt))).length;
   const currentWeeklyExpenses = lastSevenExpenses.reduce((sum, day) => sum + day.cents, 0);
   const previousWeeklyExpenses = previousSevenExpenses.reduce((sum, day) => sum + day.cents, 0);
@@ -235,7 +246,11 @@ export function TodayDashboard({ tasks, loading, error, taskList, calendar, demo
         <NavLink to="/treinos" className="today-movement-link">{activeSession ? 'Retomar treino' : nextWorkout ? 'Ver próximo treino' : 'Abrir Treinos'} <ChevronRight size={18} /></NavLink>
       </section>}
     </div>
-    <section className="panel today-weekly-summary" aria-labelledby="today-weekly-summary-title"><div className="panel-heading"><div><h2 id="today-weekly-summary-title">Resumo dos últimos 7 dias</h2><p>Comparado aos 7 dias anteriores.</p></div><NavLink to="/financas?view=reports">Ver análises <ArrowUpRight size={16}/></NavLink></div><div className="today-weekly-summary-grid"><article><span>Despesas</span><strong>{financeData ? money(currentWeeklyExpenses) : '—'}</strong><small>{financeData ? weekDelta(currentWeeklyExpenses, previousWeeklyExpenses, value => money(value)) : 'Cadastre lançamentos em Finanças'}</small></article><article><span>Treinos concluídos</span><strong>{currentWorkoutCount}</strong><small>{weekDelta(currentWorkoutCount, previousWorkoutCount, value => `${value} ${value === 1 ? 'treino' : 'treinos'}`)}</small></article><article><span>Água registrada</span><strong>{water.loading ? '—' : `${(water.currentWeek / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} L`}</strong><small>{water.loading ? 'Carregando registros' : weekDelta(water.currentWeek, water.previousWeek, value => `${(value / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} L`)}</small></article></div></section>
+    <section className="panel today-weekly-summary" aria-labelledby="today-weekly-summary-title"><div className="panel-heading"><div><h2 id="today-weekly-summary-title">Resumo dos últimos 7 dias</h2><p>Compare seus hábitos e gastos de um olhar.</p></div><NavLink to="/financas?view=reports">Ver análises <ArrowUpRight size={16}/></NavLink></div><div className="today-weekly-summary-grid">
+      <article className="summary-expense"><span>Despesas</span><strong>{financeData ? money(currentWeeklyExpenses) : '—'}</strong><WeekBars values={lastSevenExpenses.map(day => Math.max(0, day.cents))} labels={weeklyDayLabels} label="Despesas de cada um dos últimos sete dias" format={value => money(value)}/><small>{financeData ? weekDelta(currentWeeklyExpenses, previousWeeklyExpenses, value => money(value)) : 'Cadastre lançamentos em Finanças'}</small></article>
+      <article className="summary-workout"><span>Treinos concluídos</span><strong>{currentWorkoutCount}</strong><WeekBars values={currentWorkoutsByDay} labels={weeklyDayLabels} label="Treinos concluídos em cada um dos últimos sete dias" format={value => `${value} ${value === 1 ? 'treino' : 'treinos'}`}/><small>{weekDelta(currentWorkoutCount, previousWorkoutCount, value => `${value} ${value === 1 ? 'treino' : 'treinos'}`)}</small></article>
+      <article className="summary-water"><span>Água registrada</span><strong>{water.loading ? '—' : `${(water.currentWeek / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} L`}</strong><WeekBars values={water.daily} labels={weeklyDayLabels} label="Consumo de água em cada um dos últimos sete dias" format={value => `${(value / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} litros`}/><small>{water.loading ? 'Carregando registros' : weekDelta(water.currentWeek, water.previousWeek, value => `${(value / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} L`)}</small></article>
+    </div></section>
     {visibleSections.assistant && <NavLink className="today-assistant" to="/assistente"><span className="today-tile-icon"><Sparkles size={20} /></span><span>Um próximo passo, de cada vez.</span><b>Organizar minhas ideias</b><ArrowUpRight size={18} /></NavLink>}
     <div className="today-data-note"><Check size={14}/><span>{demo ? 'Demonstração · tarefas de exemplo neste dispositivo' : 'Seu espaço pessoal · dados da sua conta'}</span><CalendarDays size={14}/><span>{calendar.connected ? 'Google Agenda conectado' : 'Agenda não conectada'}</span></div>
   </div>;
