@@ -29,7 +29,7 @@ export function TodayDashboard({ tasks, loading, error, taskList, calendar, demo
   const completed = tasks.filter(task => task.done).length;
   const available = !loading && !error;
   const auth = useAuth();
-  const [water, setWater] = useState<{ target: number; total: number; loading: boolean }>({ target: 2000, total: 0, loading: true });
+  const [water, setWater] = useState<{ target: number; total: number; loading: boolean; currentWeek: number; previousWeek: number }>({ target: 2000, total: 0, loading: true, currentWeek: 0, previousWeek: 0 });
   const [visibleSections, setVisibleSections] = useState<TodaySections>(readTodaySections);
   const [waterNotice, setWaterNotice] = useState('');
   useEffect(() => {
@@ -38,6 +38,16 @@ export function TodayDashboard({ tasks, loading, error, taskList, calendar, demo
     window.addEventListener('storage', refresh);
     return () => { window.removeEventListener('tuudo:today-sections', refresh); window.removeEventListener('storage', refresh); };
   }, []);
+  useEffect(() => {
+    const onWaterRegistered = (event: Event) => {
+      const amount = (event as CustomEvent<{ amount?: number }>).detail?.amount;
+      if (!Number.isInteger(amount) || !amount || amount < 50 || amount > 2000) return;
+      setWater(current => ({ ...current, total: current.total + amount, currentWeek: current.currentWeek + amount }));
+      setWaterNotice(`${amount} ml registrados.`);
+    };
+    window.addEventListener('tuudo:water-registered', onWaterRegistered);
+    return () => window.removeEventListener('tuudo:water-registered', onWaterRegistered);
+  }, []);
   function toggleSection(id: TodaySectionId) {
     const next = { ...visibleSections, [id]: !visibleSections[id] };
     setVisibleSections(next);
@@ -45,18 +55,26 @@ export function TodayDashboard({ tasks, loading, error, taskList, calendar, demo
   }
   useEffect(() => {
     const userId = auth.session?.user.id;
-    if (!userId || !supabase) { setWater({ target: 2000, total: 0, loading: false }); return; }
+    if (!userId || !supabase) { setWater({ target: 2000, total: 0, loading: false, currentWeek: 0, previousWeek: 0 }); return; }
     let active = true;
     const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
-    const start = new Date(`${date}T00:00:00-03:00`).toISOString();
+    const startDate = new Date(`${date}T12:00:00Z`); startDate.setUTCDate(startDate.getUTCDate() - 13);
+    const start = new Date(`${startDate.toISOString().slice(0, 10)}T00:00:00-03:00`).toISOString();
     const nextDate = new Date(`${date}T12:00:00Z`); nextDate.setUTCDate(nextDate.getUTCDate() + 1);
     const endDate = nextDate.toISOString().slice(0, 10);
     const end = new Date(`${endDate}T00:00:00-03:00`).toISOString();
     void Promise.all([
       supabase.from('water_preferences').select('target_ml').eq('user_id', userId).maybeSingle(),
-      supabase.from('water_intakes').select('amount_ml').eq('user_id', userId).gte('consumed_at', start).lt('consumed_at', end),
+      supabase.from('water_intakes').select('amount_ml,consumed_at').eq('user_id', userId).gte('consumed_at', start).lt('consumed_at', end),
     ]).then(([preference, intakes]) => {
-      if (active) setWater({ target: preference.data?.target_ml || 2000, total: (intakes.data || []).reduce((sum, item) => sum + item.amount_ml, 0), loading: false });
+      if (active) {
+        const dateKey = (value: string) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(value));
+        const totals = new Map<string, number>();
+        for (const item of intakes.data || []) { const key = dateKey(item.consumed_at); totals.set(key, (totals.get(key) || 0) + item.amount_ml); }
+        const currentDates = Array.from({ length: 7 }, (_, index) => { const day = new Date(`${date}T12:00:00Z`); day.setUTCDate(day.getUTCDate() - index); return day.toISOString().slice(0, 10); });
+        const previousDates = currentDates.map(item => { const day = new Date(`${item}T12:00:00Z`); day.setUTCDate(day.getUTCDate() - 7); return day.toISOString().slice(0, 10); });
+        setWater({ target: preference.data?.target_ml || 2000, total: totals.get(date) || 0, loading: false, currentWeek: currentDates.reduce((sum, key) => sum + (totals.get(key) || 0), 0), previousWeek: previousDates.reduce((sum, key) => sum + (totals.get(key) || 0), 0) });
+      }
     }).catch(() => active && setWater(current => ({ ...current, loading: false })));
     return () => { active = false; };
   }, [auth.session?.user.id]);
@@ -66,7 +84,7 @@ export function TodayDashboard({ tasks, loading, error, taskList, calendar, demo
     setWaterNotice('');
     const { error: saveError } = await supabase.from('water_intakes').insert({ user_id: userId, amount_ml: amount });
     if (saveError) setWaterNotice('Não foi possível registrar. Tente novamente.');
-    else { setWater(current => ({ ...current, total: current.total + amount })); setWaterNotice(`${amount} ml registrados.`); }
+    else { setWater(current => ({ ...current, total: current.total + amount, currentWeek: current.currentWeek + amount })); setWaterNotice(`${amount} ml registrados.`); }
   }
   const [financeData, setFinanceData] = useState<FinanceData | null>(null);
   const [financeBalance, setFinanceBalance] = useState<number | null>(null);
@@ -117,6 +135,7 @@ export function TodayDashboard({ tasks, loading, error, taskList, calendar, demo
     date.setUTCDate(date.getUTCDate() - (6 - index));
     return date.toISOString().slice(0, 10);
   }), [todayKey]);
+  const previousSevenDates = useMemo(() => lastSevenDates.map(value => { const date = new Date(`${value}T12:00:00Z`); date.setUTCDate(date.getUTCDate() - 7); return date.toISOString().slice(0, 10); }), [lastSevenDates]);
   const lastSevenExpenses = useMemo(() => {
     const byDate = new Map<string, DailyExpense>();
     if (financeData) {
@@ -126,6 +145,13 @@ export function TodayDashboard({ tasks, loading, error, taskList, calendar, demo
     }
     return lastSevenDates.map(date => byDate.get(date) || { date, cents: 0, entries: [] });
   }, [financeData, lastSevenDates]);
+  const previousSevenExpenses = useMemo(() => {
+    if (!financeData) return [];
+    const dates = previousSevenDates;
+    const byDate = new Map<string, DailyExpense>();
+    for (const month of new Set(dates.map(date => date.slice(0, 7)))) for (const day of dailyExpenses(financeData, month, 'BRL')) byDate.set(day.date, day);
+    return dates.map(date => byDate.get(date) || { date, cents: 0, entries: [] });
+  }, [financeData, previousSevenDates]);
   const [selectedExpenseDate, setSelectedExpenseDate] = useState('');
   useEffect(() => setSelectedExpenseDate(''), [todayKey]);
   const selectedExpenseDay = lastSevenExpenses.find(day => day.date === selectedExpenseDate);
@@ -144,6 +170,13 @@ export function TodayDashboard({ tasks, loading, error, taskList, calendar, demo
   const cardioTodayMinutes = cardioToday.reduce((total, entry) => total + entry.minutes, 0);
   const cardioTodayModes = [...new Set(cardioToday.map(entry => entry.mode))].join(' · ');
   const doneThisWeek = plan ? workoutGamification(sessions, plan.cardio || [], plan.profile.frequency, now) : null;
+  const completedSessions = completedWorkoutSessions(sessions);
+  const sessionDate = (value: string) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(value));
+  const currentWorkoutCount = completedSessions.filter(session => session.finishedAt && lastSevenDates.includes(sessionDate(session.finishedAt))).length;
+  const previousWorkoutCount = completedSessions.filter(session => session.finishedAt && previousSevenDates.includes(sessionDate(session.finishedAt))).length;
+  const currentWeeklyExpenses = lastSevenExpenses.reduce((sum, day) => sum + day.cents, 0);
+  const previousWeeklyExpenses = previousSevenExpenses.reduce((sum, day) => sum + day.cents, 0);
+  const weekDelta = (current: number, previous: number, format: (value: number) => string) => previous === 0 ? 'Sem registros na semana anterior' : `${current >= previous ? '+' : '−'}${format(Math.abs(current - previous))} vs. semana anterior`;
   const completedToday = completedWorkoutSessions(sessions).some(session => {
     const date = new Date(session.startedAt);
     return date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth() && date.getDate() === now.getDate();
@@ -202,6 +235,7 @@ export function TodayDashboard({ tasks, loading, error, taskList, calendar, demo
         <NavLink to="/treinos" className="today-movement-link">{activeSession ? 'Retomar treino' : nextWorkout ? 'Ver próximo treino' : 'Abrir Treinos'} <ChevronRight size={18} /></NavLink>
       </section>}
     </div>
+    <section className="panel today-weekly-summary" aria-labelledby="today-weekly-summary-title"><div className="panel-heading"><div><h2 id="today-weekly-summary-title">Resumo dos últimos 7 dias</h2><p>Comparado aos 7 dias anteriores.</p></div><NavLink to="/financas?view=reports">Ver análises <ArrowUpRight size={16}/></NavLink></div><div className="today-weekly-summary-grid"><article><span>Despesas</span><strong>{financeData ? money(currentWeeklyExpenses) : '—'}</strong><small>{financeData ? weekDelta(currentWeeklyExpenses, previousWeeklyExpenses, value => money(value)) : 'Cadastre lançamentos em Finanças'}</small></article><article><span>Treinos concluídos</span><strong>{currentWorkoutCount}</strong><small>{weekDelta(currentWorkoutCount, previousWorkoutCount, value => `${value} ${value === 1 ? 'treino' : 'treinos'}`)}</small></article><article><span>Água registrada</span><strong>{water.loading ? '—' : `${(water.currentWeek / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} L`}</strong><small>{water.loading ? 'Carregando registros' : weekDelta(water.currentWeek, water.previousWeek, value => `${(value / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} L`)}</small></article></div></section>
     {visibleSections.assistant && <NavLink className="today-assistant" to="/assistente"><span className="today-tile-icon"><Sparkles size={20} /></span><span>Um próximo passo, de cada vez.</span><b>Organizar minhas ideias</b><ArrowUpRight size={18} /></NavLink>}
     <div className="today-data-note"><Check size={14}/><span>{demo ? 'Demonstração · tarefas de exemplo neste dispositivo' : 'Seu espaço pessoal · dados da sua conta'}</span><CalendarDays size={14}/><span>{calendar.connected ? 'Google Agenda conectado' : 'Agenda não conectada'}</span></div>
   </div>;

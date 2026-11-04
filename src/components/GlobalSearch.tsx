@@ -1,16 +1,18 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CalendarDays, CreditCard, Dumbbell, Search, Wallet, X } from 'lucide-react';
+import { CalendarDays, CreditCard, Droplets, Dumbbell, Plus, Search, Wallet, X } from 'lucide-react';
 import { useAuth } from '../features/auth/auth-state';
 import type { Task } from '../features/tasks/useTasks';
 import { useAgendaEvents } from '../features/calendar/useAgendaEvents';
 import type { CalendarEvent } from '../features/calendar/google-calendar';
 import { useTrainingPlan } from '../features/workouts/use-training-plan';
+import { startWorkout } from '../features/workouts/workout-session';
+import { nextRecoveryReadyWorkout } from '../features/workouts/workout-recovery';
 import { validateFinanceSnapshot } from '../features/data/backup';
 import type { FinanceData } from '../features/finance/finance-data';
 import { supabase } from '../lib/supabase';
 
-type Result = { title: string; detail: string; path: string; group: string };
+type Result = { title: string; detail: string; path: string; group: string; action?: 'water250'|'water500'|'expense'|'workout'|'resume' };
 const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR');
 
 export function GlobalSearch({ open, onClose, tasks, googleEvents = [] }: { open: boolean; onClose: () => void; tasks: Task[]; googleEvents?: CalendarEvent[] }) {
@@ -18,9 +20,10 @@ export function GlobalSearch({ open, onClose, tasks, googleEvents = [] }: { open
   const navigate = useNavigate();
   const userId = auth.session?.user.id;
   const agenda = useAgendaEvents(userId);
-  const { plan } = useTrainingPlan(userId);
+  const { plan, persist } = useTrainingPlan(userId);
   const [finance, setFinance] = useState<FinanceData | null>(null);
   const [query, setQuery] = useState('');
+  const [feedback, setFeedback] = useState('');
 
   useEffect(() => {
     if (!open || !userId || !supabase) return;
@@ -41,12 +44,19 @@ export function GlobalSearch({ open, onClose, tasks, googleEvents = [] }: { open
 
   const results = useMemo(() => {
     const all: Result[] = [
+      { title: 'Registrar 250 ml de água', detail: 'Ação rápida · Consumo de água', path: '/agua', group: 'Ações rápidas', action: 'water250' },
+      { title: 'Registrar 500 ml de água', detail: 'Ação rápida · Consumo de água', path: '/agua', group: 'Ações rápidas', action: 'water500' },
+      { title: 'Adicionar despesa', detail: 'Ação rápida · Abrir lançamento', path: '/financas?view=quick', group: 'Ações rápidas', action: 'expense' },
+    ];
+    if (plan?.sessions?.some(session => !session.finishedAt)) all.unshift({ title: 'Retomar treino em andamento', detail: 'Ação rápida · Continuar treino', path: '/treinos?view=legacy', group: 'Ações rápidas', action: 'resume' });
+    else if (plan?.days.length) all.unshift({ title: 'Iniciar próxima ficha', detail: `Ação rápida · ${nextRecoveryReadyWorkout(plan.days, plan.sessions || [])?.day.title || 'Treinos'}`, path: '/treinos?view=legacy', group: 'Ações rápidas', action: 'workout' });
+    all.push(
       { title: 'Hoje', detail: 'Resumo, tarefas e agenda', path: '/', group: 'Navegação' },
       { title: 'Finanças', detail: 'Contas, lançamentos, cartões e investimentos', path: '/financas', group: 'Navegação' },
       { title: 'Treinos', detail: 'Fichas, exercícios e evolução', path: '/treinos', group: 'Navegação' },
       { title: 'Agenda', detail: 'Compromissos e calendário', path: '/agenda', group: 'Navegação' },
       { title: 'Revisão financeira', detail: 'Categorias e pendências', path: '/financas?view=review', group: 'Navegação' },
-    ];
+    );
     tasks.forEach(task => all.push({ title: task.title, detail: task.done ? 'Tarefa concluída' : 'Tarefa em aberto', path: '/#today-tasks', group: 'Tarefas' }));
     agenda.events.forEach(event => all.push({ title: event.title, detail: `Agenda · ${new Date(event.starts_at).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}`, path: `/agenda?date=${event.starts_at.slice(0, 10)}`, group: 'Agenda' }));
     googleEvents.forEach(event => { const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(event.start)); all.push({ title: event.title, detail: `Google Agenda · ${new Date(event.start).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: event.allDay ? undefined : 'short' })}`, path: `/agenda?date=${date}`, group: 'Agenda' }); });
@@ -65,17 +75,35 @@ export function GlobalSearch({ open, onClose, tasks, googleEvents = [] }: { open
     finance?.movements.forEach(item => all.push({ title: item.title, detail: `${item.type === 'despesa' ? 'Despesa' : 'Receita'} · ${item.category} · ${item.date}`, path: `/financas?view=entries&q=${encodeURIComponent(item.title)}&month=${item.date.slice(0,7)}`, group: 'Finanças' }));
     finance?.cards.forEach(card => all.push({ title: card.name, detail: `Cartão · ${card.bank}`, path: `/financas?view=cards&card=${encodeURIComponent(card.id)}`, group: 'Cartões' }));
     const needle = normalize(query.trim());
-    if (!needle) return all.slice(0, 8);
+    if (!needle) return all.slice(0, 10);
     return all.filter(item => normalize(`${item.title} ${item.detail} ${item.group}`).includes(needle)).slice(0, 30);
   }, [agenda.events, finance, googleEvents, plan, query, tasks]);
 
   if (!open) return null;
-  const iconFor = (group: string) => group === 'Treinos' ? <Dumbbell size={17}/> : group === 'Agenda' ? <CalendarDays size={17}/> : group === 'Finanças' ? <Wallet size={17}/> : group === 'Cartões' ? <CreditCard size={17}/> : <Search size={17}/>;
+  const iconFor = (group: string) => group === 'Ações rápidas' ? <Plus size={17}/> : group === 'Treinos' ? <Dumbbell size={17}/> : group === 'Agenda' ? <CalendarDays size={17}/> : group === 'Finanças' ? <Wallet size={17}/> : group === 'Cartões' ? <CreditCard size={17}/> : <Search size={17}/>;
+  async function selectResult(result: Result) {
+    if (!result.action) { navigate(result.path); onClose(); return; }
+    if (result.action === 'expense') { navigate(result.path); window.dispatchEvent(new Event('tuudo:open-quick-entry')); onClose(); return; }
+    if (result.action === 'resume') { navigate(result.path); onClose(); return; }
+    if (result.action === 'workout') {
+      const recommendation = plan && nextRecoveryReadyWorkout(plan.days, plan.sessions || []);
+      if (!plan || !recommendation) { navigate('/treinos?tab=plan'); onClose(); return; }
+      try { await persist(startWorkout(plan, recommendation.day.weekday)); navigate(result.path); onClose(); }
+      catch (reason) { setFeedback(reason instanceof Error ? reason.message : 'Não foi possível iniciar a ficha.'); }
+      return;
+    }
+    const amount = result.action === 'water250' ? 250 : 500;
+    if (!userId || !supabase) { navigate('/agua'); onClose(); return; }
+    const { error } = await supabase.from('water_intakes').insert({ user_id: userId, amount_ml: amount });
+    if (error) setFeedback('Não consegui registrar a água. Tente novamente.');
+    else { window.dispatchEvent(new CustomEvent('tuudo:water-registered', { detail: { amount } })); setFeedback(`${amount} ml registrados.`); }
+  }
   return <div className="global-search-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
     <section className="global-search" role="dialog" aria-modal="true" aria-labelledby="global-search-title">
       <h2 id="global-search-title" className="visually-hidden">Buscar no TUUDO</h2>
       <div className="global-search-input"><Search size={20}/><input autoFocus value={query} onChange={event => setQuery(event.target.value)} placeholder="Buscar tarefas, compromissos, contas, exercícios…" aria-label="Buscar em todo o TUUDO"/><kbd>Esc</kbd><button type="button" aria-label="Fechar busca" onClick={onClose}><X size={19}/></button></div>
-      <div className="global-search-results" aria-live="polite">{results.length ? results.map((result, index) => <button type="button" key={`${result.group}-${result.title}-${index}`} onClick={() => { navigate(result.path); onClose(); }}><span>{iconFor(result.group)}</span><span><b>{result.title}</b><small>{result.detail}</small></span><em>{result.group}</em></button>) : <p>Nenhum resultado para “{query}”.</p>}</div>
+      {feedback && <p className="global-search-feedback" role="status">{feedback}</p>}
+      <div className="global-search-results" aria-live="polite">{results.length ? results.map((result, index) => <button type="button" key={`${result.group}-${result.title}-${index}`} onClick={() => void selectResult(result)}><span>{result.group === 'Ações rápidas' && result.title.includes('água') ? <Droplets size={17}/> : iconFor(result.group)}</span><span><b>{result.title}</b><small>{result.detail}</small></span><em>{result.group}</em></button>) : <p>Nenhum resultado para “{query}”.</p>}</div>
       <footer>Busca sem distinção entre maiúsculas e acentos <span>Ctrl K</span></footer>
     </section>
   </div>;

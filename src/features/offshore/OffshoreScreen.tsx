@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { Anchor, Clock3, PencilLine, Plus, Ship, Trash2, X } from 'lucide-react';
+import { Anchor, CalendarDays, Check, Clock3, PencilLine, Plus, Ship, Trash2, X } from 'lucide-react';
 import type { OffshoreCourse, OffshoreCycle, OffshoreOvertime } from './offshore-data';
 import { courseValidity, createOffshoreCourse, createOffshoreCycle, createOffshoreOvertime, cycleDays, hasOverlappingOffshoreCycle, isValidOffshoreDate, offshoreYearStats } from './offshore-data';
 import { useOffshoreTracking } from './useOffshoreTracking';
@@ -23,6 +23,9 @@ export function OffshoreScreen({ userId }: Props) {
   const [courseForm, setCourseForm] = useState<CourseDraft | null>(null);
   const [editingCourse, setEditingCourse] = useState<string>();
   const [overtimeForm, setOvertimeForm] = useState<OvertimeDraft | null>(null);
+  const [planTitle, setPlanTitle] = useState('');
+  const [planCycleId, setPlanCycleId] = useState('');
+  const [planDueDate, setPlanDueDate] = useState('');
   const [formError, setFormError] = useState('');
   const yearStats = useMemo(() => offshoreYearStats(state,currentYear), [state,currentYear]);
   const platformHistory = useMemo(() => {
@@ -70,9 +73,25 @@ export function OffshoreScreen({ userId }: Props) {
     setOvertimeForm(null);
   }
 
+  function addPlanItem(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const title = planTitle.trim();
+    if (!title) return;
+    update({ ...state, planItems: [{ id: crypto.randomUUID(), cycleId: planCycleId, title: title.slice(0, 140), dueDate: isValidOffshoreDate(planDueDate) ? planDueDate : '', done: false }, ...state.planItems] });
+    setPlanTitle(''); setPlanDueDate('');
+  }
+  function addStarterChecklist() {
+    const existing = new Set(state.planItems.map(item => item.title.toLocaleLowerCase('pt-BR')));
+    const titles = ['Conferir validade dos cursos e certificações', 'Separar documentos e identificação', 'Confirmar datas e logística do embarque', 'Organizar itens pessoais e medicamentos de uso habitual'];
+    const additions = titles.filter(title => !existing.has(title.toLocaleLowerCase('pt-BR'))).map(title => ({ id: crypto.randomUUID(), cycleId: nextCycle?.id || '', title, dueDate: nextCycle?.embarkDate || '', done: false }));
+    if (additions.length) update({ ...state, planItems: [...additions, ...state.planItems] });
+  }
+
   const sortedCycles = [...state.cycles].sort((a,b) => b.embarkDate.localeCompare(a.embarkDate));
   const sortedCourses = [...state.courses].sort((a,b) => courseValidity(a).remainingDays - courseValidity(b).remainingDays);
   const sortedOvertime = [...state.overtime].sort((a,b) => b.date.localeCompare(a.date));
+  const nextCycle = state.cycles.filter(item => item.status === 'planejado' && item.embarkDate >= dateToday()).sort((a,b) => a.embarkDate.localeCompare(b.embarkDate))[0];
+  const sortedPlanItems = [...state.planItems].sort((a,b) => Number(a.done) - Number(b.done) || (a.dueDate || '9999-12-31').localeCompare(b.dueDate || '9999-12-31'));
 
   return <div className="offshore-screen">
     <section className="offshore-hero panel"><div><span className="eyebrow">TRABALHO · ROTINA OFFSHORE</span><h2>Embarques e cursos</h2><p>Acompanhe seus ciclos, plataformas e certificações em um só lugar.</p></div><span className="offshore-hero-icon"><Ship size={30}/></span></section>
@@ -84,6 +103,27 @@ export function OffshoreScreen({ userId }: Props) {
         <article><span>DIAS EM CASA · ANO</span><strong>{yearStats.daysAtHome}<small>d</small></strong></article>
         <article><span>CICLOS CONCLUÍDOS</span><strong>{yearStats.completedCycles}</strong></article>
         <article><span>HE DO CICLO ATUAL</span><strong>{yearStats.currentExtraHours.toLocaleString('pt-BR')}<small>h</small></strong></article>
+      </section>
+
+      <section className="panel offshore-panel" aria-labelledby="offshore-planner-title">
+        <div className="offshore-section-heading"><div><h3 id="offshore-planner-title">Planejador de ciclo</h3><p>{nextCycle ? `Preparação para ${nextCycle.platform} · embarque em ${dateLabel(nextCycle.embarkDate)}.` : 'Organize compromissos e preparação para os próximos embarques.'}</p></div><CalendarDays size={22} className="offshore-planner-icon" aria-hidden="true"/></div>
+        <form className="offshore-plan-form" onSubmit={addPlanItem}>
+          <label className="offshore-plan-title">Nova tarefa<input value={planTitle} maxLength={140} onChange={event => setPlanTitle(event.target.value)} placeholder="Ex.: confirmar transporte" required /></label>
+          <label>Ciclo<select value={planCycleId} onChange={event => setPlanCycleId(event.target.value)}><option value="">Sem ciclo</option>{[...state.cycles].sort((a,b) => b.embarkDate.localeCompare(a.embarkDate)).map(cycle => <option key={cycle.id} value={cycle.id}>{cycle.platform} · {dateLabel(cycle.embarkDate)}</option>)}</select></label>
+          <label>Prazo<input type="date" value={planDueDate} onChange={event => setPlanDueDate(event.target.value)} /></label>
+          <button type="submit" className="offshore-add" aria-label="Adicionar tarefa"><Plus size={18}/></button>
+        </form>
+        {!state.planItems.length && <div className="offshore-plan-empty"><span>Monte uma lista de preparação e acompanhe o que falta antes de embarcar.</span><button type="button" className="capture" onClick={addStarterChecklist}>Criar checklist pré-embarque</button></div>}
+        {sortedPlanItems.length > 0 && <div className="offshore-plan-list">{sortedPlanItems.map(item => {
+          const cycle = state.cycles.find(row => row.id === item.cycleId);
+          const overdue = !item.done && item.dueDate && item.dueDate < dateToday();
+          return <article key={item.id} className={item.done ? 'done' : ''}>
+            <button type="button" className="offshore-plan-check" aria-label={item.done ? `Reabrir ${item.title}` : `Concluir ${item.title}`} onClick={() => update({ ...state, planItems: state.planItems.map(row => row.id === item.id ? { ...row, done: !row.done } : row) })}>{item.done && <Check size={15}/>}</button>
+            <div><b>{item.title}</b><span>{[cycle?.platform, item.dueDate ? `${overdue ? 'Atrasada · ' : 'Prazo · '}${dateLabel(item.dueDate)}` : 'Sem prazo'].filter(Boolean).join(' · ')}</span></div>
+            <button type="button" aria-label={`Excluir ${item.title}`} onClick={() => update({ ...state, planItems: state.planItems.filter(row => row.id !== item.id) })}><Trash2 size={16}/></button>
+          </article>;
+        })}</div>}
+        {sortedPlanItems.length > 0 && <button type="button" className="offshore-plan-template" onClick={addStarterChecklist}>Adicionar itens do checklist pré-embarque</button>}
       </section>
 
       <section className="panel offshore-panel" aria-labelledby="offshore-cycles-title">

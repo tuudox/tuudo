@@ -32,13 +32,22 @@ export type OffshoreOvertime = {
   notes: string;
 };
 
+export type OffshorePlanItem = {
+  id: string;
+  cycleId: string;
+  title: string;
+  dueDate: string;
+  done: boolean;
+};
+
 export type OffshoreTracking = {
   cycles: OffshoreCycle[];
   courses: OffshoreCourse[];
   overtime: OffshoreOvertime[];
+  planItems: OffshorePlanItem[];
 };
 
-export const emptyOffshoreTracking: OffshoreTracking = { cycles: [], courses: [], overtime: [] };
+export const emptyOffshoreTracking: OffshoreTracking = { cycles: [], courses: [], overtime: [], planItems: [] };
 
 const text = (value: unknown, fallback = '') => typeof value === 'string' ? value.trim() : fallback;
 export const isValidOffshoreDate = (value: unknown): value is string => {
@@ -98,7 +107,14 @@ export function normalizeOffshoreTracking(value: unknown): OffshoreTracking {
     if (!date || !Number.isFinite(hours) || hours <= 0 || hours > 1000) return [];
     return [{ id: id(row.id), cycleId: text(row.cycleId ?? row.cycle_id ?? row.ciclo_id), date, hours, kind: /sobreaviso/i.test(text(row.kind ?? row.tipo)) ? 'sobreaviso' as const : 'extra' as const, notes: text(row.notes ?? row.observacoes ?? row.descricao) }];
   }) : [];
-  return { cycles, courses, overtime };
+  const planItems = Array.isArray(state.planItems) ? state.planItems.flatMap(raw => {
+    if (!raw || typeof raw !== 'object') return [];
+    const row = raw as Record<string, unknown>;
+    const title = text(row.title);
+    if (!title) return [];
+    return [{ id: id(row.id), cycleId: text(row.cycleId), title: title.slice(0, 140), dueDate: validDate(row.dueDate), done: row.done === true }];
+  }) : [];
+  return { cycles, courses, overtime, planItems };
 }
 
 export function importFinzenBackup(value: unknown): OffshoreTracking {
