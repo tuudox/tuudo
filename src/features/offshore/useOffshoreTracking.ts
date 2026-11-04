@@ -12,6 +12,7 @@ export function useOffshoreTracking(userId?: string) {
   const [state, setState] = useState<OffshoreTracking>(() => userId ? structuredClone(emptyOffshoreTracking) : readDemo());
   const [status, setStatus] = useState<'loading' | 'saving' | 'saved' | 'error'>(() => userId ? 'loading' : 'saved');
   const [error, setError] = useState('');
+  const [statusForUser, setStatusForUser] = useState<string | null>(userId || null);
   const loadedFor = useRef<string | null>(userId || null);
   const update = useCallback((next: OffshoreTracking) => {
     const normalized = normalizeOffshoreTracking(next);
@@ -25,20 +26,20 @@ export function useOffshoreTracking(userId?: string) {
   useEffect(() => {
     if (!userId) {
       loadedFor.current = null;
-      setState(readDemo()); setStatus('saved'); setError('');
       return;
     }
     const client = supabase;
-    if (!client) { setStatus('error'); setError('A conexão com sua conta não está disponível.'); return; }
+    if (!client) return;
     let active = true;
-    loadedFor.current = null; setStatus('loading'); setError('');
+    loadedFor.current = null;
     void Promise.resolve(client.from('offshore_tracking').select('state').eq('user_id', userId).maybeSingle()).then(({ data, error: loadError }) => {
       if (!active) return;
-      if (loadError) { setStatus('error'); setError('Não foi possível carregar seus embarques. Tente novamente.'); return; }
+      if (loadError) { setStatus('error'); setError('Não foi possível carregar seus embarques. Tente novamente.'); setStatusForUser(userId); return; }
       setState(normalizeOffshoreTracking(data?.state));
       loadedFor.current = userId;
       setStatus('saved');
-    }).catch(() => { if (active) { setStatus('error'); setError('Não foi possível carregar seus embarques. Tente novamente.'); } });
+      setStatusForUser(userId);
+    }).catch(() => { if (active) { setStatus('error'); setError('Não foi possível carregar seus embarques. Tente novamente.'); setStatusForUser(userId); } });
     return () => { active = false; };
   }, [userId]);
 
@@ -64,10 +65,12 @@ export function useOffshoreTracking(userId?: string) {
     loadedFor.current = null;
     setStatus('loading'); setError('');
     void Promise.resolve(client.from('offshore_tracking').select('state').eq('user_id', userId).maybeSingle()).then(({ data, error: loadError }) => {
-      if (loadError) { setStatus('error'); setError('Não foi possível carregar seus embarques. Tente novamente.'); return; }
-      setState(normalizeOffshoreTracking(data?.state)); loadedFor.current = userId; setStatus('saved');
-    }).catch(() => { setStatus('error'); setError('Não foi possível carregar seus embarques. Tente novamente.'); });
+      if (loadError) { setStatus('error'); setError('Não foi possível carregar seus embarques. Tente novamente.'); setStatusForUser(userId); return; }
+      setState(normalizeOffshoreTracking(data?.state)); loadedFor.current = userId; setStatus('saved'); setStatusForUser(userId);
+    }).catch(() => { setStatus('error'); setError('Não foi possível carregar seus embarques. Tente novamente.'); setStatusForUser(userId); });
   }, [userId]);
 
-  return { state, update, status, error, retry };
+  const currentStatus = !userId ? 'saved' : !supabase ? 'error' : statusForUser !== userId ? 'loading' : status;
+  const currentError = !userId ? '' : !supabase ? 'A conexão com sua conta não está disponível.' : statusForUser !== userId ? '' : error;
+  return { state: userId ? state : readDemo(), update, status: currentStatus, error: currentError, retry };
 }

@@ -16,6 +16,7 @@ export function CardioTimer({scope,onComplete}:{scope:string;onComplete:(minutes
   const [alertEvery,setAlertEvery]=useState<0|5|10>(0),[expanded,setExpanded]=useState(Boolean(timer)),[soundReady,setSoundReady]=useState(false),[error,setError]=useState('');
   const audio=useRef<AudioContext|null>(null);
   const playBeep=useRef<()=>boolean>(()=>false);
+  const lastAlertBucket=useRef(timer?.lastAlertBucket||0);
   useEffect(()=>{const id=window.setInterval(()=>setNow(Date.now()),500);return()=>window.clearInterval(id);},[]);
   useEffect(()=>{playBeep.current=()=>{
     const context=audio.current;
@@ -25,7 +26,7 @@ export function CardioTimer({scope,onComplete}:{scope:string;onComplete:(minutes
     return true;
   };},[]);
   useEffect(()=>()=>{void audio.current?.close();audio.current=null;},[]);
-  function store(next:Timer|null){try{if(next)localStorage.setItem(key,JSON.stringify(next));else localStorage.removeItem(key);setTimer(next);setNow(Date.now());setError('');}catch{setError('Não foi possível guardar o cronômetro neste aparelho.');}}
+  function store(next:Timer|null){try{if(next)localStorage.setItem(key,JSON.stringify(next));else localStorage.removeItem(key);lastAlertBucket.current=next?.lastAlertBucket||0;setTimer(next);setNow(Date.now());setError('');}catch{setError('Não foi possível guardar o cronômetro neste aparelho.');}}
   async function enableSound(test=false){
     try{
       if(typeof window.AudioContext!=='function')throw new Error('O navegador não oferece som para o cronômetro.');
@@ -41,10 +42,10 @@ export function CardioTimer({scope,onComplete}:{scope:string;onComplete:(minutes
   useEffect(()=>{
     if(!timer||timer.paused||!timer.alertEveryMinutes)return;
     const bucket=Math.floor(elapsed/(timer.alertEveryMinutes*60_000));
-    if(bucket<=timer.lastAlertBucket)return;
+    if(bucket<=Math.max(timer.lastAlertBucket,lastAlertBucket.current))return;
     const next={...timer,lastAlertBucket:bucket};
+    lastAlertBucket.current=bucket;
     try{localStorage.setItem(key,JSON.stringify(next));}catch{}
-    setTimer(next);
     const notify=()=>{
       if(!('Notification'in window)||Notification.permission!=='granted'||!('serviceWorker'in navigator))return;
       void navigator.serviceWorker.ready.then(registration=>registration.showNotification('Cardio em andamento',{body:`Você completou ${bucket*timer.alertEveryMinutes} minutos. Continue no seu ritmo.`,tag:`tuudo-cardio-${scope}`,icon:'/icon-192.png',badge:'/icon-192.png'})).catch(()=>{});

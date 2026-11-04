@@ -52,11 +52,16 @@ function EntryForm({data,entry,onClose,onSave,onSaveCard}:{data:FinanceData;entr
 }
 export function EntriesScreen({data,month,currency,accountFilter,focus,reviewMode=false,initialQuery='',onBackToSummary,onMonthChange,onChange,onOpenCards}:{data:FinanceData;month:string;currency:string;accountFilter:string;focus:{type:'despesa'|'receita';status:'pendente'|'pago'}|null;reviewMode?:boolean;initialQuery?:string;onBackToSummary:()=>void;onMonthChange:(m:string)=>void;onChange:(d:FinanceData)=>void;onOpenCards:(reviewCategoryOnly?:boolean)=>void}) {
   const [editing,setEditing]=useState<EntryInput|null|undefined>(undefined);
-  const [query,setQuery]=useState(initialQuery),[filter,setFilter]=useState('todos'),[status,setStatus]=useState('todos');
-  const [focusType,setFocusType]=useState<'despesa'|'receita'>(focus?.type||'despesa');
+  const focusKey=`${focus?.type||''}:${focus?.status||''}`;
+  const [queryRecord,setQueryRecord]=useState({key:focusKey,value:initialQuery});
+  const query=queryRecord.key===focusKey?queryRecord.value:focus? '':initialQuery;
+  const setQuery=(value:string)=>setQueryRecord({key:focusKey,value});
+  const [filter,setFilter]=useState('todos'),[status,setStatus]=useState('todos');
+  const [focusTypeRecord,setFocusTypeRecord]=useState<{key:string;value:'despesa'|'receita'}>({key:focusKey,value:focus?.type||'despesa'});
+  const focusType=focusTypeRecord.key===focusKey?focusTypeRecord.value:focus?.type||'despesa';
+  const setFocusType=(value:'despesa'|'receita')=>setFocusTypeRecord({key:focusKey,value});
   const [feedback,setFeedback]=useState('');
   const [reviewFilter,setReviewFilter]=useState<'all'|'uncategorized'|'pending'|'duplicates'|'dateReview'>('all');
-  useEffect(()=>{if(focus){setFocusType(focus.type);setQuery('');}},[focus]);
   const focused=focus!==null;
   const focusStatus=focus?.status||'pendente';
   const entries:EntryInput[]=[...data.movements.map(m=>({...m,toId:''})),...data.transfers.map(t=>({id:t.id,type:'transferencia' as const,title:t.title,date:t.date,cents:t.cents,accountId:t.fromId,toId:t.toId,category:'Transferência',status:t.status}))];

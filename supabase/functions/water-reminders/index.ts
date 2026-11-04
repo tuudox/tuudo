@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import webpush from 'web-push';
+import { adaptiveReminder } from './adaptive-reminder.mjs';
 
 const url = Deno.env.get('SUPABASE_URL') || '';
 const serviceRole = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
@@ -17,24 +18,6 @@ function localParts(date = new Date()) {
   return { date: `${part('year')}-${part('month')}-${part('day')}`, minute: Number(part('hour')) * 60 + Number(part('minute')) };
 }
 function minutes(value: string) { const match = /^(\d{2}):(\d{2})/.exec(value); return match ? Number(match[1]) * 60 + Number(match[2]) : -1; }
-function adaptiveReminder(pref: WaterPreference, currentMinute: number, totalMl: number) {
-  const start = minutes(pref.start_time), end = minutes(pref.end_time);
-  const duration = end - start;
-  const elapsed = Math.max(0, Math.min(duration, currentMinute - start));
-  const expected = pref.target_ml * elapsed / duration;
-  const pace = expected > 0 ? totalMl / expected : 1;
-  const baseInterval = Math.max(15, Number(pref.interval_minutes) || 60);
-  let interval = baseInterval;
-  if (pace < 0.5) interval = 15;
-  else if (pace < 0.75) interval = Math.max(15, Math.round(baseInterval / 2 / 15) * 15);
-  else if (pace > 1.15) interval = Math.min(180, Math.ceil(baseInterval * 1.5 / 15) * 15);
-  const remaining = Math.max(0, pref.target_ml - totalMl);
-  const remainingWindow = Math.max(15, end - currentMinute);
-  const remindersLeft = Math.max(1, Math.floor(remainingWindow / interval));
-  const calculatedMl = Math.max(250, Math.min(500, Math.ceil(remaining / remindersLeft / 50) * 50));
-  const suggestedMl = pace < 0.75 && remaining > 0 ? (calculatedMl >= 375 ? 500 : 250) : 250;
-  return { interval, expectedMl: Math.round(expected), pace, suggestedMl };
-}
 function allowedEndpoint(endpoint: string) {
   try { const host = new URL(endpoint); return host.protocol === 'https:' && (host.hostname === 'fcm.googleapis.com' || host.hostname === 'web.push.apple.com' || host.hostname.endsWith('.push.apple.com') || host.hostname === 'updates.push.services.mozilla.com' || host.hostname.endsWith('.push.services.mozilla.com') || host.hostname.endsWith('.notify.windows.com')); }
   catch { return false; }

@@ -13,6 +13,11 @@ import { money, type FinanceData } from '../features/finance/finance-data';
 import { supabase } from '../lib/supabase';
 
 type PendingAlert = { title: string; detail: string; to: string; kind: 'finance'|'water'|'agenda'|'workout'|'task' };
+const noBudgets: Array<{ category: string; limit_cents: number }> = [];
+
+function formatAgendaDate(value: string) {
+  return new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(value));
+}
 
 export function NotificationsCenter({ tasks = [] }: { tasks?: Task[] }) {
   const auth = useAuth();
@@ -22,12 +27,20 @@ export function NotificationsCenter({ tasks = [] }: { tasks?: Task[] }) {
   const [push, setPush] = useState<boolean | null>(null);
   const [workoutReminder, setWorkoutReminder] = useState<boolean | null>(null);
   const [morningSummary, setMorningSummary] = useState<{ enabled: boolean; hour: number; minute: number } | null>(null);
-  const [finance, setFinance] = useState<FinanceData | null>(null);
-  const [budgets, setBudgets] = useState<Array<{ category: string; limit_cents: number }>>([]);
-  const [water, setWater] = useState<{ enabled: boolean; target: number; total: number } | null>(null);
+  const [financeData, setFinanceData] = useState<{ userId: string; finance: FinanceData | null; budgets: Array<{ category: string; limit_cents: number }>; water: { enabled: boolean; target: number; total: number } | null } | null>(null);
+  const [now, setNow] = useState(() => Date.now());
   const agenda = useAgendaEvents(userId);
   const { plan, pendingSync, conflict } = useTrainingPlan(userId);
   const permission = typeof Notification === 'undefined' ? 'unsupported' : Notification.permission;
+  const currentFinanceData = financeData?.userId === userId ? financeData : null;
+  const finance = currentFinanceData?.finance ?? null;
+  const budgets = currentFinanceData?.budgets ?? noBudgets;
+  const water = currentFinanceData?.water ?? null;
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     if (!userId || !supabase) return;
@@ -50,7 +63,7 @@ export function NotificationsCenter({ tasks = [] }: { tasks?: Task[] }) {
   }, [userId]);
 
   useEffect(() => {
-    if (!userId || !supabase) { setFinance(null); setBudgets([]); setWater(null); return; }
+    if (!userId || !supabase) return;
     let active = true;
     const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
     const start = new Date(`${today}T00:00:00-03:00`).toISOString();
@@ -63,16 +76,16 @@ export function NotificationsCenter({ tasks = [] }: { tasks?: Task[] }) {
       supabase.from('water_intakes').select('amount_ml').eq('user_id', userId).gte('consumed_at', start).lt('consumed_at', end),
     ]).then(([snapshot, budgetRows, waterPreference, intakes]) => {
       if (!active) return;
-      try { setFinance(snapshot.data?.state ? validateFinanceSnapshot(snapshot.data.state) : null); } catch { setFinance(null); }
-      setBudgets(budgetRows.data || []);
-      setWater(waterPreference.data ? { enabled: waterPreference.data.enabled, target: waterPreference.data.target_ml, total: (intakes.data || []).reduce((sum, row) => sum + row.amount_ml, 0) } : null);
-    }).catch(() => { if (active) { setFinance(null); setBudgets([]); setWater(null); } });
+      let finance: FinanceData | null = null;
+      try { finance = snapshot.data?.state ? validateFinanceSnapshot(snapshot.data.state) : null; } catch { finance = null; }
+      setFinanceData({ userId, finance, budgets: budgetRows.data || [], water: waterPreference.data ? { enabled: waterPreference.data.enabled, target: waterPreference.data.target_ml, total: (intakes.data || []).reduce((sum, row) => sum + row.amount_ml, 0) } : null });
+    }).catch(() => { if (active) setFinanceData({ userId, finance: null, budgets: [], water: null }); });
     return () => { active = false; };
   }, [userId]);
 
   const pendingAlerts = useMemo<PendingAlert[]>(() => {
     const result: PendingAlert[] = [];
-    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
     if (finance) {
       const accounts = new Set(finance.accounts.filter(item => item.currency === 'BRL').map(item => item.id));
       buildDueAlerts(finance, today, 'BRL', accounts, 7).slice(0, 3).forEach(item => result.push({ kind: 'finance', title: item.title, detail: `${dueStatus(item.daysUntilDue)} · ${money(item.cents, item.currency)}`, to: '/financas?view=summary' }));
@@ -88,14 +101,14 @@ export function NotificationsCenter({ tasks = [] }: { tasks?: Task[] }) {
       });
     }
     if (water?.enabled && water.total < water.target) result.push({ kind: 'water', title: `Água: ${Math.round(water.total / water.target * 100)}% da meta`, detail: `Faltam ${water.target - water.total} ml para a meta diária.`, to: '/agua' });
-    agenda.events.filter(event => Date.parse(event.starts_at) >= Date.now()).slice(0, 2).forEach(event => result.push({ kind: 'agenda', title: event.title, detail: `Próximo compromisso · ${new Date(event.starts_at).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}`, to: `/agenda?date=${event.starts_at.slice(0,10)}` }));
+    agenda.events.filter(event => Date.parse(event.starts_at) >= now).slice(0, 2).forEach(event => result.push({ kind: 'agenda', title: event.title, detail: `Próximo compromisso · ${formatAgendaDate(event.starts_at)}`, to: `/agenda?date=${event.starts_at.slice(0,10)}` }));
     if (conflict || pendingSync) result.push({ kind: 'workout', title: conflict ? 'Conflito de sincronização do treino' : 'Ficha ainda não sincronizada', detail: conflict ? 'Escolha qual versão manter na área Treinos.' : 'Alterações guardadas neste aparelho aguardam envio à conta.', to: '/treinos' });
     const openTasks = tasks.filter(task => !task.done).length;
     if (openTasks) result.push({ kind: 'task', title: `${openTasks} tarefa(s) em aberto`, detail: 'Revise seu foco para hoje.', to: '/#today-tasks' });
     const recommendation = plan && nextRecoveryReadyWorkout(plan.days, plan.sessions || []);
     if (recommendation) result.push({ kind: 'workout', title: `Próxima ficha: ${recommendation.day.title}`, detail: 'Sugestão baseada na recuperação muscular e no histórico.', to: '/treinos' });
     return result;
-  }, [agenda.events, budgets, conflict, finance, pendingSync, plan, tasks, water]);
+  }, [agenda.events, budgets, conflict, finance, now, pendingSync, plan, tasks, water]);
 
   const state = (enabled: boolean | null, enabledText: string, disabledText: string) => enabled === null ? 'Verificando…' : enabled ? enabledText : disabledText;
   const pendingIcon = (kind: PendingAlert['kind']) => kind === 'water' ? <Droplets size={18}/> : kind === 'agenda' ? <CalendarDays size={18}/> : kind === 'workout' ? <Dumbbell size={18}/> : kind === 'task' ? <CheckCircle2 size={18}/> : <Wallet size={18}/>;

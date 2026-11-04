@@ -30,33 +30,41 @@ export function TelegramSettings() {
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
-  const [newsEnabled, setNewsEnabled] = useState(false);
+  const [newsRecord,setNewsRecord]=useState<{userId:string;enabled:boolean;history:NewsDelivery[]}|null>(null);
+  const newsEnabled=newsRecord&&newsRecord.userId===userId?newsRecord.enabled:false;
+  const newsHistory=newsRecord&&newsRecord.userId===userId?newsRecord.history:[];
   const [newsLoading, setNewsLoading] = useState(false);
-  const [newsHistory, setNewsHistory] = useState<NewsDelivery[]>([]);
   const [morningPreference, setMorningPreference] = useState(defaultMorningPreference);
   const [morningLoading, setMorningLoading] = useState(false);
   const [routineHistory, setRoutineHistory] = useState<RoutineDelivery[]>([]);
-  const [waterTelegramEnabled, setWaterTelegramEnabled] = useState(false);
-  const [budgetTelegramEnabled, setBudgetTelegramEnabled] = useState(false);
+  const [automationRecord,setAutomationRecord]=useState<{userId:string;water:boolean;budget:boolean}|null>(null);
+  const waterTelegramEnabled=connected&&automationRecord&&automationRecord.userId===userId?automationRecord.water:false;
+  const budgetTelegramEnabled=connected&&automationRecord&&automationRecord.userId===userId?automationRecord.budget:false;
   const [automationLoading, setAutomationLoading] = useState(false);
 
   async function refreshNewsHistory() {
     if (!userId || !supabase) return;
     const { data } = await supabase.from('telegram_news_deliveries').select('id,week_start,send_type,status,content,source_links,started_at,sent_at').eq('user_id', userId).order('started_at', { ascending: false }).limit(8);
-    if (data) setNewsHistory(data as NewsDelivery[]);
+    if (data) setNewsRecord(current=>({userId,enabled:current?.userId===userId?current.enabled:false,history:data as NewsDelivery[]}));
   }
 
-  const refreshRoutineHistory = useCallback(async () => {
-    if (!userId || !supabase) return;
+  const loadRoutineHistory = useCallback(async () => {
+    if (!userId || !supabase) return null;
     const [morning, investments] = await Promise.all([
       supabase.from('morning_agenda_summary_deliveries').select('summary_date,status,started_at,sent_at,error_code').eq('user_id', userId).order('started_at', { ascending: false }).limit(20),
       supabase.from('investment_digest_deliveries').select('digest_date,status,started_at,sent_at,error_code').eq('user_id', userId).order('started_at', { ascending: false }).limit(20),
     ]);
-    if (!morning.error && !investments.error) setRoutineHistory([
+    if (morning.error || investments.error) return null;
+    return [
       ...(morning.data || []).map(item => ({ id: `morning:${item.summary_date}`, type: 'morning' as const, date: item.summary_date, status: item.status, started_at: item.started_at, sent_at: item.sent_at, error_code: item.error_code })),
       ...(investments.data || []).map(item => ({ id: `investment:${item.digest_date}`, type: 'investment' as const, date: item.digest_date, status: item.status, started_at: item.started_at, sent_at: item.sent_at, error_code: item.error_code })),
-    ].sort((a, b) => b.started_at.localeCompare(a.started_at)).slice(0, 20));
+    ].sort((a, b) => b.started_at.localeCompare(a.started_at)).slice(0, 20);
   }, [userId]);
+
+  const refreshRoutineHistory = useCallback(async () => {
+    const history=await loadRoutineHistory();
+    if(history)setRoutineHistory(history);
+  },[loadRoutineHistory]);
 
   useEffect(() => {
     if (!userId || !supabase) return;
@@ -72,15 +80,14 @@ export function TelegramSettings() {
   }, [userId]);
 
   useEffect(() => {
-    if (!userId || !supabase || !connected) { setWaterTelegramEnabled(false); setBudgetTelegramEnabled(false); return; }
+    if (!userId || !supabase || !connected) return;
     let active = true;
     void Promise.all([
       supabase.from('telegram_water_preferences').select('enabled').eq('user_id', userId).maybeSingle(),
       supabase.from('finance_notification_preferences').select('budget_telegram_enabled').eq('user_id', userId).maybeSingle(),
     ]).then(([water, budget]) => {
       if (!active) return;
-      if (!water.error) setWaterTelegramEnabled(Boolean(water.data?.enabled));
-      if (!budget.error) setBudgetTelegramEnabled(Boolean(budget.data?.budget_telegram_enabled));
+      if (!water.error || !budget.error) setAutomationRecord({userId,water:!water.error&&Boolean(water.data?.enabled),budget:!budget.error&&Boolean(budget.data?.budget_telegram_enabled)});
     });
     return () => { active = false; };
   }, [userId, connected]);
@@ -95,7 +102,7 @@ export function TelegramSettings() {
     const { error: saveError } = await supabase.from('telegram_water_preferences').upsert({ user_id: userId, enabled, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
     setAutomationLoading(false);
     if (saveError) setError('Não consegui atualizar os lembretes de água no Telegram.');
-    else { setWaterTelegramEnabled(enabled); setMessage(enabled ? 'Lembretes de água pelo Telegram ativados.' : 'Lembretes de água pelo Telegram desativados.'); }
+    else { setAutomationRecord(current=>({userId,water:enabled,budget:current?.userId===userId?current.budget:false})); setMessage(enabled ? 'Lembretes de água pelo Telegram ativados.' : 'Lembretes de água pelo Telegram desativados.'); }
   }
 
   async function updateBudgetTelegram(enabled: boolean) {
@@ -105,10 +112,15 @@ export function TelegramSettings() {
     const { error: saveError } = await supabase.from('finance_notification_preferences').upsert({ user_id: userId, days_ahead: current?.days_ahead ?? 14, excluded_account_ids: current?.excluded_account_ids ?? [], excluded_card_ids: current?.excluded_card_ids ?? [], budget_alerts_enabled: current?.budget_alerts_enabled ?? false, budget_alert_threshold: current?.budget_alert_threshold ?? 80, budget_telegram_enabled: enabled }, { onConflict: 'user_id' });
     setAutomationLoading(false);
     if (saveError) setError('Não consegui atualizar os alertas de orçamento no Telegram.');
-    else { setBudgetTelegramEnabled(enabled); setMessage(enabled ? 'Alertas de orçamento pelo Telegram ativados.' : 'Alertas de orçamento pelo Telegram desativados.'); }
+    else { setAutomationRecord(current=>({userId,water:current?.userId===userId?current.water:false,budget:enabled})); setMessage(enabled ? 'Alertas de orçamento pelo Telegram ativados.' : 'Alertas de orçamento pelo Telegram desativados.'); }
   }
 
-  useEffect(() => { void refreshRoutineHistory(); }, [refreshRoutineHistory]);
+  useEffect(() => {
+    if(!userId)return;
+    let active=true;
+    void loadRoutineHistory().then(history=>{if(active&&history)setRoutineHistory(history);});
+    return()=>{active=false;};
+  },[userId,loadRoutineHistory]);
 
   async function retryRoutineDelivery(item: RoutineDelivery) {
     if (!supabase || !connected || item.status !== 'failed') return;
@@ -143,15 +155,14 @@ export function TelegramSettings() {
   }
 
   useEffect(() => {
-    if (!userId || !supabase) { setNewsEnabled(false); setNewsHistory([]); return; }
+    if (!userId || !supabase) return;
     let active = true;
     void Promise.all([
       supabase.from('telegram_news_preferences').select('enabled').eq('user_id', userId).maybeSingle(),
       supabase.from('telegram_news_deliveries').select('id,week_start,send_type,status,content,source_links,started_at,sent_at').eq('user_id', userId).order('started_at', { ascending: false }).limit(8),
     ]).then(([preferences, history]) => {
       if (!active) return;
-      if (!preferences.error) setNewsEnabled(Boolean(preferences.data?.enabled));
-      if (history.data) setNewsHistory(history.data as NewsDelivery[]);
+      if (!preferences.error || history.data) setNewsRecord(current=>({userId,enabled:!preferences.error?Boolean(preferences.data?.enabled):current?.userId===userId?current.enabled:false,history:history.data?history.data as NewsDelivery[]:current?.userId===userId?current.history:[]}));
     });
     return () => { active = false; };
   }, [userId]);
@@ -162,7 +173,7 @@ export function TelegramSettings() {
     const { error: saveError } = await supabase.from('telegram_news_preferences').upsert({ user_id: userId, enabled, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
     setNewsLoading(false);
     if (saveError) setError('Não consegui atualizar a preferência de notícias. Tente novamente.');
-    else { setNewsEnabled(enabled); setMessage(enabled ? 'Panorama semanal ativado para as segundas-feiras às 8h.' : 'Envios semanais desativados.'); }
+    else { setNewsRecord(current=>({userId,enabled,history:current?.userId===userId?current.history:[]})); setMessage(enabled ? 'Panorama semanal ativado para as segundas-feiras às 8h.' : 'Envios semanais desativados.'); }
   }
 
   async function sendNewsTest() {

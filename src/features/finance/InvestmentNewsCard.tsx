@@ -13,18 +13,17 @@ function cleanContent(value: string) {
 
 export function InvestmentNewsCard() {
   const userId = useAuth().session?.user.id;
-  const [delivery, setDelivery] = useState<Delivery | null>(null);
-  const [loaded, setLoaded] = useState(false);
+  const [result, setResult] = useState<{ userId: string; delivery: Delivery | null } | null>(null);
   useEffect(() => {
     let active = true;
-    setDelivery(null); setLoaded(false);
-    if (!userId || !supabase) { setLoaded(true); return () => { active = false; }; }
+    if (!userId || !supabase) return () => { active = false; };
     void supabase.from('telegram_news_deliveries').select('week_start,content,source_links').eq('user_id', userId).eq('status', 'sent').order('sent_at', { ascending: false }).limit(1).maybeSingle().then(({ data }) => {
-      if (active) { setDelivery(data as Delivery | null); setLoaded(true); }
+      if (active) setResult({ userId, delivery: data as Delivery | null });
     });
     return () => { active = false; };
   }, [userId]);
-  if (!loaded || !delivery) return null;
+  const delivery = result && result.userId === userId ? result.delivery : null;
+  if (!userId || result?.userId !== userId || !delivery) return null;
   const text = cleanContent(delivery.content);
   const links = Array.isArray(delivery.source_links) ? delivery.source_links.filter((value): value is string => typeof value === 'string' && /^https:\/\//.test(value)).slice(0, 5) : [];
   const week = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'long' }).format(new Date(`${delivery.week_start}T12:00:00`));

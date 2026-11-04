@@ -156,14 +156,13 @@ export function AppDataScreen() {
       const safetyCopyCreated = await download();
       if (!safetyCopyCreated) throw new Error('Não consegui baixar a cópia dos dados atuais. A restauração foi cancelada e nenhum dado foi substituído.');
       setWorking(true); setError('');
-      const { error: restoreError } = await supabase.rpc('replace_tuudo_app_backup', { p_backup: backup as unknown as import('../../lib/database.types').Json });
-      if (restoreError) throw restoreError;
-      const { error: budgetPreferenceError } = await supabase.rpc('replace_tuudo_budget_alert_preferences', {
-        p_enabled: backup.tables.finance_notification_preferences.budget_alerts_enabled,
-        p_threshold: backup.tables.finance_notification_preferences.budget_alert_threshold,
-        p_telegram_enabled: backup.tables.finance_notification_preferences.budget_telegram_enabled,
+      const { error: restoreError } = await supabase.rpc('restore_tuudo_app_backup', {
+        p_backup: backup as unknown as import('../../lib/database.types').Json,
+        p_budget_alerts_enabled: backup.tables.finance_notification_preferences.budget_alerts_enabled,
+        p_budget_alert_threshold: backup.tables.finance_notification_preferences.budget_alert_threshold,
+        p_budget_telegram_enabled: backup.tables.finance_notification_preferences.budget_telegram_enabled,
       });
-      if (budgetPreferenceError) throw budgetPreferenceError;
+      if (restoreError) throw restoreError;
       setBackup(null);
       setMessage('Todos os dados do arquivo foram restaurados para esta conta. Recarregue para atualizar as telas.');
       setReloadReady(true);

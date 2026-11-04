@@ -134,6 +134,8 @@ export type Database = {
     };
     Views: { [_ in never]: never };
     Functions: {
+      restore_tuudo_app_backup: { Args: { p_backup: Json; p_budget_alerts_enabled: boolean; p_budget_alert_threshold: number; p_budget_telegram_enabled: boolean }; Returns: Json };
+      claim_workout_ai_generation: { Args: Record<PropertyKey, never>; Returns: boolean };
       replace_tuudo_app_backup: { Args: { p_backup: Json }; Returns: Json };
       replace_tuudo_agenda_backup: { Args: { p_events: Json }; Returns: number };
       replace_tuudo_offshore_backup: { Args: { p_state: Json }; Returns: undefined };

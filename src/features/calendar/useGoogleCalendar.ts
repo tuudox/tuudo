@@ -37,16 +37,30 @@ export function useGoogleCalendar(userId?: string, requestedDate?: string) {
   const [loadedDate, setLoadedDate] = useState("");
   const [error, setError] = useState("");
   const [connecting, setConnecting] = useState(false);
-  const [restoring, setRestoring] = useState(false);
-  const [loadingCalendars, setLoadingCalendars] = useState(false);
-  const [loadingEvents, setLoadingEvents] = useState(false);
+  const [restoring, setRestoring] = useState(() => Boolean(userId && configured));
+  const [calendarsLoadedFor, setCalendarsLoadedFor] = useState("");
+  const [eventsLoadedFor, setEventsLoadedFor] = useState("");
   const [refreshCount, setRefreshCount] = useState(0);
   const [now, setNow] = useState(() => Date.now());
+  const [identity, setIdentity] = useState({ userId, configured });
+  if (identity.userId !== userId || identity.configured !== configured) {
+    setIdentity({ userId, configured });
+    setToken(null);
+    setEvents([]);
+    setCalendars([]);
+    setSelected([]);
+    setError("");
+    setLoadedDate("");
+    setRestoring(Boolean(userId && configured));
+    setCalendarsLoadedFor("");
+    setEventsLoadedFor("");
+  }
   const mounted = useRef(true);
   const authGeneration = useRef(0);
   const refreshInFlight = useRef<Promise<AccessToken | null> | null>(null);
   const todayDate = calendarDate(new Date(now));
   const date = requestedDate && /^\d{4}-\d{2}-\d{2}$/.test(requestedDate) && Number.isFinite(Date.parse(`${requestedDate}T12:00:00Z`)) && new Date(`${requestedDate}T12:00:00Z`).toISOString().slice(0,10)===requestedDate ? requestedDate : todayDate;
+  const eventRequestKey = token ? `${token.value}|${date}|${selected.join(",")}|${refreshCount}` : "";
 
   const refreshAccess = useCallback((force = false) => {
     if (!userId) return Promise.resolve(null);
@@ -89,19 +103,9 @@ export function useGoogleCalendar(userId?: string, requestedDate?: string) {
     if (userId) {
       try { localStorage.removeItem(legacyTokenKey(userId)); } catch { /* Old browser token cleanup is best effort. */ }
     }
-    setToken(null);
-    setEvents([]);
-    setCalendars([]);
-    setSelected([]);
-    setError("");
-    setLoadedDate("");
-    if (!userId || !configured) {
-      setRestoring(false);
-      return;
-    }
+    if (!userId || !configured) return;
 
     let active = true;
-    setRestoring(true);
     void refreshAccess().finally(() => {
       if (active && generation === authGeneration.current) setRestoring(false);
     });
@@ -148,7 +152,6 @@ export function useGoogleCalendar(userId?: string, requestedDate?: string) {
   useEffect(() => {
     if (!token) return;
     const abort = new AbortController();
-    setLoadingCalendars(true);
     void listCalendars(token.value, abort.signal)
       .then((rows) => {
         if (abort.signal.aborted) return;
@@ -169,14 +172,13 @@ export function useGoogleCalendar(userId?: string, requestedDate?: string) {
         }
         setError(calendarError(cause, "Não foi possível listar seus calendários."));
       })
-      .finally(() => { if (!abort.signal.aborted) setLoadingCalendars(false); });
+      .finally(() => { if (!abort.signal.aborted) setCalendarsLoadedFor(token.value); });
     return () => abort.abort();
   }, [token, refreshAccess]);
 
   useEffect(() => {
     if (!token || !calendars.length) return;
     const abort = new AbortController();
-    setLoadingEvents(true);
     void listDayEvents(token.value, calendars.filter((calendar) => selected.includes(calendar.id)), date, abort.signal)
       .then((rows) => {
         if (!abort.signal.aborted) {
@@ -192,9 +194,9 @@ export function useGoogleCalendar(userId?: string, requestedDate?: string) {
         }
         setError(calendarError(cause, "Não foi possível consultar os compromissos."));
       })
-      .finally(() => { if (!abort.signal.aborted) setLoadingEvents(false); });
+      .finally(() => { if (!abort.signal.aborted) setEventsLoadedFor(eventRequestKey); });
     return () => abort.abort();
-  }, [token, calendars, selected, date, refreshCount, refreshAccess]);
+  }, [token, calendars, selected, date, refreshCount, eventRequestKey, refreshAccess]);
 
   function connect() {
     if (!userId || !sdkReady || !window.google) return;
@@ -273,7 +275,6 @@ export function useGoogleCalendar(userId?: string, requestedDate?: string) {
     } else if (!token) {
       connect();
     } else {
-      setLoadingEvents(true);
       setEvents([]);
       setError("");
       setRefreshCount((count) => count + 1);
@@ -286,7 +287,7 @@ export function useGoogleCalendar(userId?: string, requestedDate?: string) {
     connected: Boolean(token),
     connecting,
     silentConnecting: restoring,
-    loading: restoring || Boolean(token && (loadingCalendars || loadingEvents || (!error && calendars.length > 0 && loadedDate !== date))),
+    loading: restoring || Boolean(token && (calendars.length > 0 && calendarsLoadedFor !== token.value || calendarsLoadedFor === token.value && !error && calendars.length > 0 && eventsLoadedFor !== eventRequestKey)),
     calendars,
     selected,
     events: loadedDate === date ? events : [],
@@ -299,7 +300,6 @@ export function useGoogleCalendar(userId?: string, requestedDate?: string) {
     select: (ids: string[]) => {
       setEvents([]);
       setError("");
-      setLoadingEvents(true);
       setSelected(ids.filter((id) => calendars.some((calendar) => calendar.id === id)));
     },
     refresh,

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ArrowUpRight, CalendarDays, Check, ChevronRight, Droplets, Dumbbell, Plus, SlidersHorizontal, Sparkles, Wallet } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
 import { DayOverview } from './DayOverview';
@@ -24,6 +24,9 @@ type Props = {
   calendar: GoogleCalendarState; demo: boolean;
   onCapture: () => void; onEnter: () => void;
 };
+type WaterSummary = { target: number; total: number; loading: boolean; currentWeek: number; previousWeek: number; daily: number[] };
+const EMPTY_WATER: WaterSummary = { target: 2000, total: 0, loading: false, currentWeek: 0, previousWeek: 0, daily: Array(7).fill(0) };
+const EMPTY_WATER_LOADING: WaterSummary = { ...EMPTY_WATER, loading: true };
 
 function WeekBars({ values, labels, label, format }: { values: number[]; labels: string[]; label: string; format: (value: number) => string }) {
   const maximum = Math.max(1, ...values);
@@ -38,7 +41,10 @@ export function TodayDashboard({ tasks, loading, error, taskList, calendar, demo
   const completed = tasks.filter(task => task.done).length;
   const available = !loading && !error;
   const auth = useAuth();
-  const [water, setWater] = useState<{ target: number; total: number; loading: boolean; currentWeek: number; previousWeek: number; daily: number[] }>({ target: 2000, total: 0, loading: true, currentWeek: 0, previousWeek: 0, daily: Array(7).fill(0) });
+  const userId = auth.session?.user.id;
+  const [waterRecord, setWaterRecord] = useState<{ userId?: string; value: WaterSummary }>({ userId, value: EMPTY_WATER_LOADING });
+  const water = waterRecord.userId === userId ? waterRecord.value : userId ? EMPTY_WATER_LOADING : EMPTY_WATER;
+  const setWater = useCallback((update: WaterSummary | ((current: WaterSummary) => WaterSummary)) => setWaterRecord(current => ({ userId, value: typeof update === 'function' ? update(current.userId === userId ? current.value : EMPTY_WATER) : update })), [userId]);
   const [savingWater, setSavingWater] = useState(false);
   const savingWaterRef = useRef(false);
   const [visibleSections, setVisibleSections] = useState<TodaySections>(readTodaySections);
@@ -58,15 +64,14 @@ export function TodayDashboard({ tasks, loading, error, taskList, calendar, demo
     };
     window.addEventListener('tuudo:water-registered', onWaterRegistered);
     return () => window.removeEventListener('tuudo:water-registered', onWaterRegistered);
-  }, []);
+  }, [setWater]);
   function toggleSection(id: TodaySectionId) {
     const next = { ...visibleSections, [id]: !visibleSections[id] };
     setVisibleSections(next);
     saveTodaySections(next);
   }
   useEffect(() => {
-    const userId = auth.session?.user.id;
-    if (!userId || !supabase) { setWater({ target: 2000, total: 0, loading: false, currentWeek: 0, previousWeek: 0, daily: Array(7).fill(0) }); return; }
+    if (!userId || !supabase) return;
     let active = true;
     const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
     const startDate = new Date(`${date}T12:00:00Z`); startDate.setUTCDate(startDate.getUTCDate() - 13);
@@ -89,7 +94,7 @@ export function TodayDashboard({ tasks, loading, error, taskList, calendar, demo
       }
     }).catch(() => active && setWater(current => ({ ...current, loading: false })));
     return () => { active = false; };
-  }, [auth.session?.user.id]);
+  }, [setWater, userId]);
   async function addWater(amount: number) {
     const userId = auth.session?.user.id;
     if (!userId || !supabase || savingWaterRef.current) return;
@@ -103,41 +108,33 @@ export function TodayDashboard({ tasks, loading, error, taskList, calendar, demo
     } catch { setWaterNotice('Não foi possível registrar. Tente novamente.'); }
     finally { savingWaterRef.current = false; setSavingWater(false); }
   }
-  const [financeData, setFinanceData] = useState<FinanceData | null>(null);
-  const [financeBalance, setFinanceBalance] = useState<number | null>(null);
-  const [financeBalanceLoading, setFinanceBalanceLoading] = useState(false);
+  const [financeRecord, setFinanceRecord] = useState<{ userId?: string; data: FinanceData | null; balance: number | null; loading: boolean }>({ userId, data: null, balance: null, loading: Boolean(userId) });
+  const currentFinanceRecord = financeRecord.userId === userId ? financeRecord : { userId, data: null, balance: null, loading: Boolean(userId) };
+  const financeData = currentFinanceRecord.data;
+  const financeBalance = currentFinanceRecord.balance;
+  const financeBalanceLoading = currentFinanceRecord.loading;
   useEffect(() => {
-    const userId = auth.session?.user.id;
     const client = supabase;
-    if (!userId || !client) {
-      setFinanceData(null);
-      setFinanceBalance(null);
-      setFinanceBalanceLoading(false);
-      return;
-    }
+    if (!userId || !client) return;
     let active = true;
-    setFinanceBalanceLoading(true);
     void Promise.resolve(client.from('finance_snapshots').select('state').eq('user_id', userId).maybeSingle())
       .then(async ({ data, error }) => {
         if (!active) return;
         if (error || !data?.state) {
-          setFinanceData(null);
-          setFinanceBalance(null);
+          setFinanceRecord({ userId, data: null, balance: null, loading: false });
           return;
         }
         try {
           const snapshot = validateFinanceSnapshot(data.state);
           if (!active) return;
-          setFinanceData(snapshot);
-          setFinanceBalance(snapshot.accounts.reduce((sum, account) => sum + (account.currency === 'BRL' ? account.balance : 0), 0));
+          setFinanceRecord({ userId, data: snapshot, balance: snapshot.accounts.reduce((sum, account) => sum + (account.currency === 'BRL' ? account.balance : 0), 0), loading: false });
         } catch {
-          if (active) { setFinanceData(null); setFinanceBalance(null); }
+          if (active) setFinanceRecord({ userId, data: null, balance: null, loading: false });
         }
       })
-      .catch(() => { if (active) { setFinanceData(null); setFinanceBalance(null); } })
-      .finally(() => { if (active) setFinanceBalanceLoading(false); });
+      .catch(() => { if (active) setFinanceRecord({ userId, data: null, balance: null, loading: false }); });
     return () => { active = false; };
-  }, [auth.session?.user.id]);
+  }, [userId]);
   const agenda = useAgendaEvents(auth.session?.user.id);
   const { plan } = useTrainingPlan(auth.session?.user.id);
   const now = new Date(calendar.now);
@@ -170,7 +167,6 @@ export function TodayDashboard({ tasks, loading, error, taskList, calendar, demo
     return dates.map(date => byDate.get(date) || { date, cents: 0, entries: [] });
   }, [financeData, previousSevenDates]);
   const [selectedExpenseDate, setSelectedExpenseDate] = useState('');
-  useEffect(() => setSelectedExpenseDate(''), [todayKey]);
   const selectedExpenseDay = lastSevenExpenses.find(day => day.date === selectedExpenseDate);
   const upcomingBills = useMemo(() => {
     if (!financeData) return [];

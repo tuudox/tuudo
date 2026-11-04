@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ArrowDownLeft, ArrowUpRight, ChevronLeft, ChevronRight, Search, Wallet, Plus } from 'lucide-react';
 import { emptyFinance, money, monthTotals, projectBalance, type FinanceData } from './finance-data';
@@ -24,21 +24,30 @@ import { currentSaoPauloMonth } from './reports-data';
 import { FinancialGoalsScreen } from './FinancialGoalsScreen';
 import { InvestmentNewsCard } from './InvestmentNewsCard';
 
+type FinanceView = 'summary' | 'budget' | 'goals' | 'reports' | 'investments' | 'exchange' | 'cards' | 'entries' | 'review' | 'manage' | 'reconciliation';
+function viewFromParameter(value: string | null): FinanceView {
+  if (value === 'quick') return 'entries';
+  if (value === 'summary' || value === 'budget' || value === 'goals' || value === 'reports' || value === 'investments' || value === 'exchange' || value === 'cards' || value === 'entries' || value === 'review' || value === 'manage' || value === 'reconciliation') return value;
+  return 'summary';
+}
+
 export function FinanceScreen() {
   const auth = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const initialView = searchParams.get('view');
+  const [viewState, setViewState] = useState({ parameter: initialView, value: viewFromParameter(initialView) });
+  const view = viewState.parameter === initialView ? viewState.value : viewFromParameter(initialView);
+  const setView = useCallback((value: FinanceView) => setViewState({ parameter: searchParams.get('view'), value }), [searchParams, setViewState]);
   const [quickOpen, setQuickOpen] = useState(initialView === 'quick');
-  const [view, setView] = useState<'summary' | 'budget' | 'goals' | 'reports' | 'investments' | 'exchange' | 'cards' | 'entries' | 'review' | 'manage' | 'reconciliation'>(
-    initialView === 'manage' ? 'manage' : initialView === 'reconciliation' ? 'reconciliation' : initialView === 'review' ? 'review' : initialView === 'cards' ? 'cards' : initialView === 'quick' || initialView === 'entries' ? 'entries' : 'summary',
-  );
   useEffect(() => {
     const openQuickEntry = () => { setView('entries'); setQuickOpen(true); };
     window.addEventListener('tuudo:open-quick-entry', openQuickEntry);
     return () => window.removeEventListener('tuudo:open-quick-entry', openQuickEntry);
-  }, []);
-  const [data, setData] = useState<FinanceData>(emptyFinance);
+  }, [setView]);
   const userId = auth.session?.user.id;
+  const [dataRecord,setDataRecord]=useState<{userId?:string;value:FinanceData}>({userId,value:emptyFinance});
+  const data=dataRecord.userId===userId?dataRecord.value:emptyFinance;
+  const setData=useCallback((update:FinanceData|((current:FinanceData)=>FinanceData))=>setDataRecord(current=>({userId,value:typeof update==='function'?update(current.userId===userId?current.value:emptyFinance):update})),[userId]);
   const [savedDuePreferences, setSavedDuePreferences] = useState(() => ({ userId, preferences: readDueAlertPreferences(userId) }));
   const [duePreferencesHydratedFor, setDuePreferencesHydratedFor] = useState<string | null>(null);
   const dueAlertPreferences = savedDuePreferences.userId === userId ? savedDuePreferences.preferences : readDueAlertPreferences(userId);
@@ -77,22 +86,27 @@ export function FinanceScreen() {
     return () => window.clearTimeout(timer);
   }, [userId, duePreferencesHydratedFor, savedDuePreferences]);
   const [today] = useState(() => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()));
-  const [month, setMonth] = useState(() => /^\d{4}-(0[1-9]|1[0-2])$/.test(searchParams.get('month') || '') ? searchParams.get('month')! : currentSaoPauloMonth());
+  const monthParameter=searchParams.get('month');
+  const validMonthParameter=/^\d{4}-(0[1-9]|1[0-2])$/.test(monthParameter||'');
+  const [monthState,setMonthState]=useState({parameter:monthParameter,value:validMonthParameter?monthParameter!:currentSaoPauloMonth()});
+  const month=monthState.parameter===monthParameter?monthState.value:validMonthParameter?monthParameter!:monthState.value;
+  const setMonth=(value:string)=>setMonthState({parameter:monthParameter,value});
   const [currency, setCurrency] = useState('BRL');
-  const [query, setQuery] = useState(() => searchParams.get('q') || '');
+  const queryParameter=searchParams.get('q')||'';
+  const [queryState,setQueryState]=useState({parameter:queryParameter,value:queryParameter});
+  const query=queryState.parameter===queryParameter?queryState.value:queryParameter;
+  const setQuery=(value:string)=>setQueryState({parameter:queryParameter,value});
   const [status, setStatus] = useState('todos');
   const [account, setAccount] = useState('todas');
-  const [cardToOpen, setCardToOpen] = useState(() => searchParams.get('card') || '');
+  const cardParameter=searchParams.get('card')||'';
+  const [cardState,setCardState]=useState({parameter:cardParameter,value:cardParameter});
+  const cardToOpen=cardState.parameter===cardParameter?cardState.value:cardParameter;
+  const setCardToOpen=(value:string)=>setCardState({parameter:cardParameter,value});
   const [cardReviewOnly, setCardReviewOnly] = useState(false);
-  useEffect(() => {
-    const next = searchParams.get('view');
-    if (next === 'summary' || next === 'budget' || next === 'goals' || next === 'reports' || next === 'investments' || next === 'exchange' || next === 'cards' || next === 'entries' || next === 'review' || next === 'manage' || next === 'reconciliation') setView(next);
-    setQuery(searchParams.get('q') || '');
-    setCardToOpen(searchParams.get('card') || '');
-    if (/^\d{4}-(0[1-9]|1[0-2])$/.test(searchParams.get('month') || '')) setMonth(searchParams.get('month')!);
-  }, [searchParams]);
   const [entryListFocus, setEntryListFocus] = useState<{ type: 'despesa' | 'receita'; status: 'pendente' | 'pago' } | null>(null);
-  const [financeSync, setFinanceSync] = useState<'idle' | 'loading' | 'saving' | 'saved' | 'error'>('idle');
+  const [financeSyncRecord,setFinanceSyncRecord]=useState<{userId?:string;value:'idle'|'loading'|'saving'|'saved'|'error'}>({userId,value:userId?'loading':'idle'});
+  const financeSync=financeSyncRecord.userId===userId?financeSyncRecord.value:userId?'loading':'idle';
+  const setFinanceSync=useCallback((value:'idle'|'loading'|'saving'|'saved'|'error')=>setFinanceSyncRecord({userId,value}),[userId]);
   const [saveAttempt, setSaveAttempt] = useState(0);
   const [loadedSnapshotFor, setLoadedSnapshotFor] = useState<string | null>(null);
   const ledger = useRef<HTMLElement>(null);
@@ -102,12 +116,9 @@ export function FinanceScreen() {
   const configurationView = view === 'manage' || view === 'reconciliation';
   useEffect(() => {
     const client = supabase;
-    const currentUserId = auth.session?.user.id;
-    setLoadedSnapshotFor(null);
-    setData(emptyFinance);
-    if (!currentUserId || !client) { setFinanceSync('idle'); return; }
+    const currentUserId = userId;
+    if (!currentUserId || !client) return;
     let active = true;
-    setFinanceSync('loading');
     void Promise.resolve(client.from('finance_snapshots').select('state').eq('user_id', currentUserId).maybeSingle())
       .then(async ({ data: row, error }) => {
         if (!active) return;
@@ -124,10 +135,10 @@ export function FinanceScreen() {
         setFinanceSync('saved');
       }).catch(() => active && setFinanceSync('error'));
     return () => { active = false; };
-  }, [auth.session?.user.id]);
+  }, [userId, setData, setFinanceSync]);
   useEffect(() => {
     const client = supabase;
-    const currentUserId = auth.session?.user.id;
+    const currentUserId = userId;
     if (!currentUserId || !client || loadedSnapshotFor !== currentUserId) return;
     const timer = window.setTimeout(() => {
       setFinanceSync('saving');
@@ -139,7 +150,7 @@ export function FinanceScreen() {
         .catch(() => setFinanceSync('error'));
     }, 650);
     return () => window.clearTimeout(timer);
-  }, [auth.session?.user.id, data, loadedSnapshotFor, saveAttempt]);
+  }, [userId, data, loadedSnapshotFor, saveAttempt, setFinanceSync]);
   const isInvestmentAccount = (id: string, name: string) =>
     /nomad|rico/i.test(name) || data.investments?.some(item => item.accountId === id) === true ||
     data.investmentOperations?.some(item => item.accountId === id) === true;

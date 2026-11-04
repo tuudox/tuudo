@@ -2,7 +2,6 @@ type Request = { method?: string; headers: Record<string, string | string[] | un
 type Response = { status: (code: number) => Response; json: (body: unknown) => void; setHeader: (name: string, value: string) => void; end: () => void };
 type Candidate = { name: string; focus: string; equipment: string };
 type Input = { profile: { goal: string; frequency: number; weekdays: number[]; setup: string; experience: string; focus: string[]; equipment?: string[]; minutes?: number }; candidates: Candidate[] };
-const requests = new Map<string, number[]>();
 const validFocus = new Set(['chest', 'back', 'shoulders', 'arms', 'legs', 'glutes', 'core']);
 const validGoals = new Set(['hypertrophy', 'fat_loss', 'strength', 'wellbeing']);
 
@@ -17,23 +16,26 @@ export default async function handler(req: Request, res: Response) {
   const supabaseUrl = process.env.VITE_SUPABASE_URL;
   const supabaseKey = process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
   if (!token || !supabaseUrl || !supabaseKey) return res.status(401).json({ error: 'Entre na sua conta para gerar uma ficha com IA.' });
-  let userId = '';
   try {
     const auth = await fetch(`${supabaseUrl}/auth/v1/user`, { headers: { apikey: supabaseKey, authorization: `Bearer ${token}` } });
     if (!auth.ok) return res.status(401).json({ error: 'Sua sessão expirou. Entre novamente e tente de novo.' });
-    const user = await auth.json() as { id?: string };
-    userId = user.id || '';
   } catch { return res.status(503).json({ error: 'Não foi possível validar sua conta.' }); }
-  const now = Date.now();
-  const recent = (requests.get(userId) || []).filter(stamp => now - stamp < 60 * 60 * 1000);
-  if (recent.length >= 4) return res.status(429).json({ error: 'Limite de 4 gerações por hora atingido. Tente novamente mais tarde.' });
   let input: Input;
   try { input = req.body as Input; } catch { return res.status(400).json({ error: 'Dados da ficha inválidos.' }); }
   const profile = input?.profile;
   if (!profile || !validGoals.has(profile.goal) || !Number.isInteger(profile.frequency) || profile.frequency < 2 || profile.frequency > 7 || !Array.isArray(profile.weekdays) || profile.weekdays.length !== profile.frequency || new Set(profile.weekdays).size !== profile.frequency || profile.weekdays.some(day => !Number.isInteger(day) || day < 0 || day > 6) || !['full_gym', 'home_weights', 'bodyweight', 'studio'].includes(profile.setup) || !['beginner', 'intermediate', 'advanced'].includes(profile.experience) || !Array.isArray(profile.focus) || profile.focus.some(group => !validFocus.has(group))) return res.status(400).json({ error: 'Confira objetivo, experiência e frequência escolhida.' });
   const candidates = Array.isArray(input.candidates) ? input.candidates.filter(item => item && typeof item.name === 'string' && item.name.length <= 100 && validFocus.has(item.focus) && typeof item.equipment === 'string').slice(0, 500) : [];
   if (candidates.length < 4) return res.status(400).json({ error: 'Não há exercícios suficientes para esses filtros. Amplie os equipamentos ou regiões.' });
-  requests.set(userId, [...recent, now]);
+  try {
+    const quota = await fetch(`${supabaseUrl}/rest/v1/rpc/claim_workout_ai_generation`, {
+      method: 'POST',
+      headers: { apikey: supabaseKey, authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      body: '{}',
+    });
+    if (!quota.ok) return res.status(503).json({ error: 'Não foi possível conferir o limite de uso da IA. Tente novamente.' });
+    const allowed = await quota.json() as boolean;
+    if (!allowed) return res.status(429).json({ error: 'Limite de 4 gerações por hora atingido. Tente novamente mais tarde.' });
+  } catch { return res.status(503).json({ error: 'Não foi possível conferir o limite de uso da IA. Tente novamente.' }); }
   const candidateText = candidates.map(item => `${item.name} | ${item.focus} | ${item.equipment}`).join('\n');
   const prompt = `Você é um assistente que organiza sugestões gerais de treino de musculação. Gere uma programação semanal simples, equilibrada e editável em português do Brasil. Não diagnostique, não prescreva para lesões e não recomende cargas absolutas. Use APENAS exercícios da lista autorizada, mantendo os nomes exatos e grupos musculares correspondentes. Faça 3 a 7 exercícios por dia, sem exceder 12; respeite experiência, objetivo, equipamentos, frequência e descanso. Para iniciante, use 2 ou 3 séries; intermediário, 3; avançado, 3 ou 4. Use faixas de repetições adequadas: força 3–6, hipertrofia 6–15, condicionamento 8–20. Descanso entre 45 e 180 segundos. Não associe treinos a dias da semana. Use os weekdays somente como identificadores de sequência de 0 a frequency - 1, sem nomes de dias da semana.\n\nPerfil: ${JSON.stringify({ goal: profile.goal, frequency: profile.frequency, weekdays: profile.weekdays, setup: profile.setup, experience: profile.experience, focus: profile.focus, equipment: profile.equipment || [], minutes: profile.minutes || null })}\n\nExercícios permitidos (nome | grupo | equipamento):\n${candidateText}\n\nRetorne somente JSON com split e days. Cada day deve ter weekday, title e exercises. Cada exercise deve ter name, focus, sets, reps e restSeconds.`;
   try {
