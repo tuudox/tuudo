@@ -29,6 +29,12 @@ export type Database = {
         Update: { version?: number; state?: Json; updated_at?: string };
         Relationships: [];
       };
+      english_study: {
+        Row: { user_id: string; schema_version: number; state: Json; created_at: string; updated_at: string };
+        Insert: { user_id: string; schema_version?: number; state?: Json; updated_at?: string };
+        Update: { schema_version?: number; state?: Json; updated_at?: string };
+        Relationships: [];
+      };
       category_budgets: {
         Row: { id: string; user_id: string; month: string; currency: string; category: string; limit_cents: number; created_at: string; updated_at: string };
         Insert: { id?: string; user_id: string; month: string; currency?: string; category: string; limit_cents: number };

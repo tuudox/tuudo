@@ -1,4 +1,5 @@
 export const todaySections = [
+  { id: 'english', label: 'Incentivo de estudo de inglês' },
   { id: 'water', label: 'Consumo de água' },
   { id: 'finance', label: 'Saldo e gastos' },
   { id: 'tasks', label: 'Tarefas do dia' },
@@ -14,7 +15,7 @@ export type TodaySections = Record<TodaySectionId, boolean>;
 
 const key = 'tuudo.today-sections.v1';
 export const defaultTodaySections: TodaySections = {
-  water: true, finance: true, tasks: true, agenda: true,
+  english: true, water: true, finance: true, tasks: true, agenda: true,
   bills: true, review: true, movement: true, assistant: true,
 };
 

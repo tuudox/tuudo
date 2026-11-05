@@ -1,0 +1,81 @@
+import { useMemo, useState, type FormEvent } from 'react';
+import { ArrowLeft, ArrowRight, BookOpen, Check, CheckCircle2, ChevronRight, Flame, Headphones, LockKeyhole, RotateCcw, Sparkles, Volume2, Zap } from 'lucide-react';
+import { completeEnglishLesson, englishLessons, englishStreak, todayEnglishDate, type EnglishFocus, type EnglishLesson, type EnglishLevel } from './english-data';
+import { useEnglishStudy } from './useEnglishStudy';
+import './english.css';
+
+type Props={userId?:string};
+const focusLabel=(focus:EnglishFocus)=>focus==='personal'?'Pessoal':focus==='work'?'Profissional':'Pessoal e profissional';
+const focusColor=(focus:EnglishLesson['focus'])=>focus==='work'?'work':focus==='personal'?'personal':'shared';
+
+export function EnglishScreen({userId}:Props){
+  const {state,update,status,error,retry}=useEnglishStudy(userId);
+  const [screen,setScreen]=useState<'home'|'lesson'|'review'>('home');
+  const [lessonId,setLessonId]=useState('');
+  const [phraseIndex,setPhraseIndex]=useState(0);
+  const [translationVisible,setTranslationVisible]=useState(false);
+  const [answer,setAnswer]=useState<number|null>(null);
+  const [lessonFinished,setLessonFinished]=useState(false);
+  const [focusDraft,setFocusDraft]=useState<EnglishFocus>(state.focus);
+  const [levelDraft,setLevelDraft]=useState<EnglishLevel>(state.level);
+  const [minutesDraft,setMinutesDraft]=useState<5|10|15>(state.dailyMinutes);
+  const [showSettings,setShowSettings]=useState(false);
+  const [speechError,setSpeechError]=useState('');
+  const lessons=useMemo(()=>englishLessons.filter(item=>state.focus==='both'||item.focus==='both'||item.focus===state.focus),[state.focus]);
+  const completed=lessons.filter(item=>state.completedLessonIds.includes(item.id)).length;
+  const nextLesson=lessons.find(item=>!state.completedLessonIds.includes(item.id)&& (item.level==='new'||state.level==='basic'||completed>=3));
+  const activeLesson=englishLessons.find(item=>item.id===lessonId);
+  const knownPhrases=englishLessons.flatMap(item=>item.phrases.map(phrase=>({...phrase,lessonTitle:item.title}))).filter(item=>state.knownPhraseIds.includes(item.id));
+  const percent=lessons.length?Math.round(completed/lessons.length*100):0;
+  const streak=englishStreak(state.studyDates);
+  const xp=completed*10+knownPhrases.length;
+
+  function startLesson(lesson:EnglishLesson){setLessonId(lesson.id);setPhraseIndex(0);setTranslationVisible(false);setAnswer(null);setLessonFinished(false);setScreen('lesson');setSpeechError('');}
+  function speak(text:string){
+    setSpeechError('');
+    if(!('speechSynthesis' in window)){setSpeechError('A leitura em voz alta não está disponível neste navegador.');return;}
+    window.speechSynthesis.cancel();const voice=new SpeechSynthesisUtterance(text);voice.lang='en-US';voice.rate=.88;window.speechSynthesis.speak(voice);
+  }
+  function nextPhrase(markKnown:boolean){
+    if(!activeLesson)return;
+    const phrase=activeLesson.phrases[phraseIndex];
+    if(markKnown)update({...state,knownPhraseIds:[...new Set([...state.knownPhraseIds,phrase.id])]});
+    setTranslationVisible(false);setPhraseIndex(index=>Math.min(index+1,activeLesson.phrases.length));
+  }
+  function answerQuiz(index:number){
+    if(!activeLesson||lessonFinished)return;
+    setAnswer(index);
+    if(index===activeLesson.answer){update(completeEnglishLesson(state,activeLesson.id,todayEnglishDate()));setLessonFinished(true);}
+  }
+  function configure(event:FormEvent<HTMLFormElement>){event.preventDefault();update({...state,started:true,focus:focusDraft,level:levelDraft,dailyMinutes:minutesDraft});setShowSettings(false);}
+  if(status==='loading')return <section className="panel english-loading" role="status">Carregando seu progresso de inglês…</section>;
+  if(!state.started)return <main className="english-screen"><section className="english-intro panel"><img className="english-intro-mascot" src="/images/english/tuca-mascot-small.png" alt="Tuca, a tartaruga que acompanha seu aprendizado de inglês."/><span className="eyebrow">SEU NOVO MÓDULO</span><h1>Inglês para a sua vida</h1><p>Pratique um pouco por dia para conversar com confiança em situações pessoais e profissionais. Lições curtas, progresso em etapas e áudio do aparelho, sem assinatura de IA.</p><form className="english-setup" onSubmit={configure}>
+      <fieldset><legend>Onde quer usar o inglês?</legend><div className="english-focus-options">{([['both','Pessoal e profissional'],['personal','Vida pessoal'],['work','Trabalho']] as [EnglishFocus,string][]).map(([value,label])=><button type="button" key={value} className={focusDraft===value?'selected':''} aria-pressed={focusDraft===value} onClick={()=>setFocusDraft(value)}>{label}</button>)}</div></fieldset>
+      <label>Seu ponto de partida<select value={levelDraft} onChange={event=>setLevelDraft(event.target.value as EnglishLevel)}><option value="new">Estou começando do zero</option><option value="basic">Já sei um pouco</option></select></label>
+      <label>Quanto tempo quer estudar por dia?<select value={minutesDraft} onChange={event=>setMinutesDraft(Number(event.target.value) as 5|10|15)}><option value={5}>5 minutos</option><option value={10}>10 minutos</option><option value={15}>15 minutos</option></select></label>
+      <button className="primary" type="submit"><Sparkles size={18}/> Montar meu plano <ArrowRight size={17}/></button>
+    </form></section></main>;
+
+  if(screen==='lesson'&&activeLesson){
+    const phrase=activeLesson.phrases[Math.min(phraseIndex,activeLesson.phrases.length-1)];
+    return <main className="english-screen english-lesson-screen"><button className="capture english-back" onClick={()=>setScreen('home')}><ArrowLeft size={17}/> Voltar ao plano</button><section className="english-lesson panel">
+      <header className="english-lesson-heading"><span className={`english-topic ${focusColor(activeLesson.focus)}`}>{focusLabel(activeLesson.focus)}</span><span>{activeLesson.minutes} min · {activeLesson.level==='new'?'Básico':'Próximo passo'}</span><h1>{activeLesson.title}</h1><p>{activeLesson.subtitle}</p></header>
+      <div className="english-lesson-progress"><div><span>{phraseIndex<activeLesson.phrases.length?'Expressões':'Desafio rápido'}</span><b>{phraseIndex<activeLesson.phrases.length?`${phraseIndex+1} de ${activeLesson.phrases.length}`:'Final'}</b></div><div className="english-progress-track"><span style={{width:`${Math.min(100,Math.round(phraseIndex/activeLesson.phrases.length*100))}%`}}/></div></div>
+      {phraseIndex<activeLesson.phrases.length?<article className="english-phrase-card"><span className="eyebrow">OUÇA, LEIA E REPITA</span><p className="english-phrase-text" lang="en">{phrase.english}</p><button type="button" className="english-audio" onClick={()=>speak(phrase.english)}><Volume2 size={19}/> Ouvir pronúncia</button><div className="english-translation-area">{translationVisible?<><p>{phrase.portuguese}</p><small>{phrase.tip}</small></>:<button type="button" className="capture" onClick={()=>setTranslationVisible(true)}>Ver significado e dica</button>}</div>{speechError&&<p className="form-error" role="alert">{speechError}</p>}<div className="english-phrase-actions"><button type="button" className="capture" onClick={()=>nextPhrase(false)}><RotateCcw size={16}/> Rever depois</button><button type="button" className="primary" disabled={!translationVisible} onClick={()=>nextPhrase(true)}><Check size={17}/> Já consigo lembrar</button></div></article>:<article className="english-quiz-card"><span className="eyebrow">DESAFIO RÁPIDO</span><h2>{activeLesson.question}</h2><div className="english-quiz-options">{activeLesson.options.map((option,index)=><button type="button" key={option} className={answer===index?(index===activeLesson.answer?'correct':'incorrect'):''} disabled={lessonFinished} onClick={()=>answerQuiz(index)}>{option}{answer===index&&(index===activeLesson.answer?<CheckCircle2 size={18}/>:null)}</button>)}</div>{answer!==null&&<p className={answer===activeLesson.answer?'english-quiz-feedback correct':'english-quiz-feedback'}>{answer===activeLesson.answer?`Correto! ${activeLesson.explanation}`:'Ainda não. Tente mais uma vez.'}</p>}{lessonFinished&&<div className="english-finish"><span><CheckCircle2 size={20}/> Lição concluída</span><button type="button" className="primary" onClick={()=>setScreen('home')}>Voltar ao plano <ArrowRight size={17}/></button></div>}</article>}
+    </section></main>;
+  }
+
+  if(screen==='review')return <main className="english-screen"><button className="capture english-back" onClick={()=>setScreen('home')}><ArrowLeft size={17}/> Voltar ao plano</button><section className="panel english-review"><span className="eyebrow">REVISÃO</span><h1>Suas expressões</h1><p>Frases que você marcou como conhecidas. Toque no alto-falante para praticar de novo.</p>{knownPhrases.length?<div className="english-vocabulary">{knownPhrases.map(item=><article key={item.id}><div><strong lang="en">{item.english}</strong><span>{item.portuguese}</span><small>{item.lessonTitle}</small></div><button type="button" className="english-audio" aria-label={`Ouvir ${item.english}`} onClick={()=>speak(item.english)}><Volume2 size={19}/></button></article>)}</div>:<div className="english-empty"><BookOpen size={25}/><p>As frases que você marcar como conhecidas aparecerão aqui.</p></div>}</section></main>;
+
+  return <main className="english-screen"><header className="english-welcome panel"><img className="english-welcome-mascot" src="/images/english/tuca-mascot-small.png" alt="Tuca, seu guia de inglês."/><div className="english-welcome-copy"><span className="eyebrow">SUA TRILHA DE INGLÊS</span><h1>Um passo por dia.</h1><p>Pratique para a vida e para o trabalho.</p><div className="english-welcome-stats"><span><Flame size={16}/><b>{streak}</b> {streak===1?'dia':'dias'} seguidos</span><span><Zap size={16}/><b>{xp}</b> XP</span></div></div></header>
+    {error&&<div className="english-sync-error" role="alert"><span>{error}</span><button type="button" className="capture" onClick={retry}>Tentar sincronizar</button></div>}
+    <section className="english-progress-card panel"><div className="english-progress-intro"><div><span className="eyebrow">UNIDADE 1 · PRIMEIROS PASSOS</span><h2>{focusLabel(state.focus)}</h2><p>Meta: {state.dailyMinutes} minutos por dia · {state.level==='new'?'Iniciante':'Básico'}</p></div><span className="english-xp-badge"><Zap size={16}/> {xp} XP</span></div><div className="english-progress-summary"><span><b>{completed}</b> de {lessons.length} lições</span><b>{percent}%</b></div><div className="english-progress-track"><span style={{width:`${percent}%`}}/></div>
+      {nextLesson?<div className="english-next-lesson"><div><span className="eyebrow">PRÓXIMA LIÇÃO</span><h3>{nextLesson.title}</h3><p>{nextLesson.subtitle}</p><small>{nextLesson.minutes} minutos · {nextLesson.phrases.length} expressões</small></div><img className="english-learning-art" src="/images/english/learning-undraw.svg" alt="Ilustração de uma pessoa estudando."/><button className="primary" onClick={()=>startLesson(nextLesson)}><BookOpen size={18}/> Começar <ArrowRight size={17}/></button></div>:<div className="english-all-done"><CheckCircle2 size={23}/><div><strong>Você concluiu este caminho inicial.</strong><p>Revise as frases ou ajuste seu foco para explorar outros temas.</p></div></div>}
+    </section>
+    <div className="english-section-heading"><div><span className="eyebrow">LIÇÕES</span><h2>Seu plano de estudo</h2></div><button type="button" className="capture" onClick={()=>{setShowSettings(value=>!value);setFocusDraft(state.focus);setLevelDraft(state.level);setMinutesDraft(state.dailyMinutes);}}>{showSettings?'Fechar ajustes':'Ajustar plano'}</button></div>
+    {showSettings&&<form className="panel english-settings" onSubmit={configure}><label>Foco<select value={focusDraft} onChange={event=>setFocusDraft(event.target.value as EnglishFocus)}><option value="both">Pessoal e profissional</option><option value="personal">Vida pessoal</option><option value="work">Trabalho</option></select></label><label>Ponto de partida<select value={levelDraft} onChange={event=>setLevelDraft(event.target.value as EnglishLevel)}><option value="new">Começando do zero</option><option value="basic">Já sei um pouco</option></select></label><label>Meta diária<select value={minutesDraft} onChange={event=>setMinutesDraft(Number(event.target.value) as 5|10|15)}><option value={5}>5 minutos</option><option value={10}>10 minutos</option><option value={15}>15 minutos</option></select></label><button className="primary">Salvar plano</button></form>}
+    <p className="english-path-hint">Avance pela trilha: cada lição concluída rende 10 XP.</p><section className="english-lesson-list" aria-label="Trilha de lições">{lessons.map((lesson,index)=>{const done=state.completedLessonIds.includes(lesson.id),locked=lesson.level==='basic'&&state.level==='new'&&completed<3,active=nextLesson?.id===lesson.id;return <article className={`english-lesson-row panel ${done?'done':''} ${active?'active':''} ${locked?'locked':''}`} key={lesson.id}><span className="english-lesson-number">{done?<Check size={19}/>:locked?<LockKeyhole size={16}/>:String(index+1).padStart(2,'0')}</span><div className="english-lesson-row-copy"><span className={`english-topic ${focusColor(lesson.focus)}`}>{focusLabel(lesson.focus)}</span><h3>{lesson.title}</h3><p>{lesson.subtitle}</p><small>{lesson.minutes} min · {lesson.phrases.length} expressões{done?' · +10 XP':''}</small></div><button type="button" className="english-open-lesson" aria-label={`${done?'Revisar':'Estudar'} ${lesson.title}`} disabled={locked} onClick={()=>startLesson(lesson)}>{locked?'Bloqueada':done?'Revisar':active?'Começar':'Estudar'} <ChevronRight size={17}/></button></article>;})}</section>
+    <button type="button" className="english-review-link" onClick={()=>setScreen('review')}><Headphones size={20}/><span><b>Revisar expressões</b><small>{knownPhrases.length} {knownPhrases.length===1?'frase marcada':'frases marcadas'} como conhecidas</small></span><ChevronRight size={19}/></button>
+    <p className="english-sync-note">{status==='saved'?'Seu progresso está salvo':status==='saving'?'Salvando seu progresso…':status==='error'?'Progresso salvo neste aparelho':'Conectando à sua conta…'} · Pronúncia lida pelo aparelho, sem custo de IA.</p>
+  </main>;
+}

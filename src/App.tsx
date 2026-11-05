@@ -10,6 +10,7 @@ import {
   Eye,
   EyeOff,
   House,
+  Languages,
   MoreHorizontal,
   Moon,
   Plus,
@@ -94,6 +95,7 @@ const FinanceScreen = lazyWithRecovery(() => import("./features/finance/FinanceS
 const WorkoutScreen = lazyWithRecovery(() => import("./features/workouts/WorkoutEntry").then(m => ({ default: m.WorkoutEntry })), "workouts");
 const AppDataScreen = lazyWithRecovery(() => import("./features/data/AppDataScreen").then(m => ({ default: m.AppDataScreen })), "data");
 const TelegramSettings = lazyWithRecovery(() => import("./features/telegram/TelegramSettings").then(m => ({ default: m.TelegramSettings })), "telegram");
+const EnglishScreen = lazyWithRecovery(() => import("./features/english/EnglishScreen").then(m => ({ default: m.EnglishScreen })), "english");
 import { useUiPreferences, updateUiPreferences, uiAccents, type UiAccent } from "./preferences/ui-preferences";
 const modules = [
   { path: "/", title: "Hoje", icon: House },
@@ -116,7 +118,7 @@ function AppContent() {
   }, [location.pathname]);
   const financePage = currentPath === "/financas";
   const financeView = new URLSearchParams(location.search).get("view");
-  const moreActive = ["/mais", "/metas", "/dados", "/embarques", "/notificacoes"].includes(currentPath) || (financePage && ["manage", "reconciliation"].includes(financeView || ""));
+  const moreActive = ["/mais", "/metas", "/dados", "/embarques", "/notificacoes", "/ingles"].includes(currentPath) || (financePage && ["manage", "reconciliation"].includes(financeView || ""));
   const dateLabel = financePage ? "Consulta financeira" : new Intl.DateTimeFormat("pt-BR", { dateStyle: "full", timeZone: "America/Sao_Paulo" }).format(new Date(calendar.now));
   const { tasks, loading, busy, error, status, add, toggle, retry } = useTasks(
     auth.session?.user.id,
@@ -333,6 +335,7 @@ function AppContent() {
             <Route path="/agua" element={<WaterScreen mode="tracking"/>}/>
             <Route path="/mais/agua" element={<WaterScreen mode="settings"/>}/>
             <Route path="/mais" element={<div className="more-hub"><AccountProfileEditor/><section className="more-destinations" aria-label="Outros módulos">
+              <NavLink to="/ingles"><Languages size={26}/><div><h2>Inglês</h2><p>Pratique inglês para sua vida e seu trabalho.</p></div><ArrowUpRight/></NavLink>
               <NavLink className="more-destination-secondary" to="/metas"><Target size={26}/><div><h2>Metas</h2><p>Acompanhe seus objetivos e próximos passos.</p></div><ArrowUpRight/></NavLink>
               <NavLink to="/mais/agua"><Droplets size={26}/><div><h2>Meta e lembretes de água</h2><p>Ajuste a meta diária e o intervalo dos avisos.</p></div><ArrowUpRight/></NavLink>
               <NavLink to="/agenda"><CalendarDays size={26}/><div><h2>Agenda e calendários</h2><p>Planeje compromissos, tarefas e atividades da semana.</p></div><ArrowUpRight/></NavLink>
@@ -347,6 +350,7 @@ function AppContent() {
             </section><section className="more-preferences" aria-labelledby="preferences-title"><div><span className="eyebrow">DO SEU JEITO</span><h2 id="preferences-title">Preferências</h2><p>Ajuste aparência, leitura e privacidade dos seus valores.</p></div><div className="preference-actions"><button type="button" className="preference-action" aria-pressed={preferences.theme === "dark"} onClick={() => updateUiPreferences({ theme: preferences.theme === "dark" ? "light" : "dark" })}>{preferences.theme === "dark" ? <Sun size={21}/> : <Moon size={21}/>}<span><b>{preferences.theme === "dark" ? "Usar modo claro" : "Ativar modo escuro"}</b><small>Aparência atual: {preferences.theme === "dark" ? "escura" : "clara"}</small></span></button><button type="button" className="preference-action" aria-pressed={preferences.hideValues} onClick={() => updateUiPreferences({ hideValues: !preferences.hideValues })}>{preferences.hideValues ? <Eye size={21}/> : <EyeOff size={21}/>}<span><b>{preferences.hideValues ? "Mostrar valores" : "Ocultar valores"}</b><small>Privacidade para saldos e lançamentos</small></span></button><button type="button" className="preference-action" aria-pressed={preferences.largeText} onClick={() => updateUiPreferences({ largeText: !preferences.largeText })}><span aria-hidden="true" className="preference-letter">A+</span><span><b>{preferences.largeText ? "Usar texto padrão" : "Aumentar texto"}</b><small>Amplia textos definidos por escala</small></span></button><button type="button" className="preference-action" aria-pressed={preferences.highContrast} onClick={() => updateUiPreferences({ highContrast: !preferences.highContrast })}><span aria-hidden="true" className="preference-letter">◐</span><span><b>{preferences.highContrast ? "Contraste padrão" : "Aumentar contraste"}</b><small>Reforça textos, bordas e foco</small></span></button></div></section><AccentPicker preferences={preferences}/><SystemDiagnostics/></div>}/>
             <Route path="/dados" element={<Suspense fallback={<p role="status" className="task-feedback">Abrindo dados…</p>}><AppDataScreen/></Suspense>}/>
             <Route path="/telegram" element={<Suspense fallback={<p role="status" className="task-feedback">Abrindo Telegram…</p>}><TelegramSettings/></Suspense>}/>
+            <Route path="/ingles" element={<Suspense fallback={<p role="status" className="task-feedback">Abrindo Inglês…</p>}><EnglishScreen key={auth.session?.user.id||'demo'} userId={auth.session?.user.id}/></Suspense>}/>
             <Route path="/notificacoes" element={<NotificationsCenter tasks={tasks}/>}/>
             <Route
               path="/agenda"
