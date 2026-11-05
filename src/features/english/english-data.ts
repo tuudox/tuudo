@@ -9,12 +9,15 @@ export const CEFR_LEVELS: {id:EnglishLevel;title:string;canDo:string}[]=[
   {id:'C2',title:'Domínio avançado',canDo:'Expressar nuances com precisão em situações complexas.'},
 ];
 export const cefrLevelIndex=(level:EnglishLevel)=>CEFR_LEVELS.findIndex(item=>item.id===level);
-export type EnglishStudy={started:boolean;focus:EnglishFocus;level:EnglishLevel;dailyMinutes:5|10|15;completedLessonIds:string[];knownPhraseIds:string[];studyDates:string[]};
+export type EnglishSkill='reading'|'listening'|'writing'|'speaking';
+export type EnglishSkillStats=Record<EnglishSkill,{attempts:number;scoreTotal:number;bestScore:number}>;
+export type EnglishExamResult={attempts:number;lastScore:number;bestScore:number;passed:boolean};
+export type EnglishStudy={started:boolean;focus:EnglishFocus;level:EnglishLevel;dailyMinutes:5|10|15;completedLessonIds:string[];knownPhraseIds:string[];studyDates:string[];skillStats:EnglishSkillStats;examResults:Partial<Record<EnglishLevel,EnglishExamResult>>};
 export type EnglishPhrase={id:string;english:string;portuguese:string;tip:string};
 export type EnglishActivity={kind:'complete'|'order';prompt:string;options?:string[];tokens?:string[];answer:string;explanation:string};
 export type EnglishLesson={id:string;title:string;subtitle:string;minutes:number;focus:Exclude<EnglishFocus,'both'>|'both';level:EnglishLevel;phrases:EnglishPhrase[];question:string;options:string[];answer:number;explanation:string;activities:EnglishActivity[]};
 
-export const emptyEnglishStudy:EnglishStudy={started:false,focus:'both',level:'A1',dailyMinutes:10,completedLessonIds:[],knownPhraseIds:[],studyDates:[]};
+export const emptyEnglishStudy:EnglishStudy={started:false,focus:'both',level:'A1',dailyMinutes:10,completedLessonIds:[],knownPhraseIds:[],studyDates:[],skillStats:{reading:{attempts:0,scoreTotal:0,bestScore:0},listening:{attempts:0,scoreTotal:0,bestScore:0},writing:{attempts:0,scoreTotal:0,bestScore:0},speaking:{attempts:0,scoreTotal:0,bestScore:0}},examResults:{}};
 
 export const englishLessons:EnglishLesson[]=[
   {id:'introductions',title:'Apresente-se em inglês',subtitle:'Conheça alguém e conte o que você faz.',minutes:8,focus:'both',level:'A1',phrases:[
@@ -107,20 +110,32 @@ export function normalizeEnglishStudy(value:unknown):EnglishStudy{
   const list=(input:unknown,valid:Set<string>)=>Array.isArray(input)?[...new Set(input.filter((item):item is string=>typeof item==='string'&&valid.has(item)))]:[];
   const legacyLevel=raw.level==='new'?'A1':raw.level==='basic'?'A2':raw.level;
   const level=CEFR_LEVELS.some(item=>item.id===legacyLevel)?legacyLevel as EnglishLevel:'A1';
-  return {started:raw.started===true,focus:raw.focus==='personal'||raw.focus==='work'?raw.focus:'both',level,dailyMinutes:raw.dailyMinutes===5||raw.dailyMinutes===15?raw.dailyMinutes:10,completedLessonIds:list(raw.completedLessonIds,lessonIds),knownPhraseIds:list(raw.knownPhraseIds,phraseIds),studyDates:Array.isArray(raw.studyDates)?[...new Set(raw.studyDates.filter(validDate))].sort():[]};
+  const skillStats={...emptyEnglishStudy.skillStats};
+  if(raw.skillStats&&typeof raw.skillStats==='object')for(const key of Object.keys(skillStats) as EnglishSkill[]){const item=(raw.skillStats as Record<string,unknown>)[key];if(item&&typeof item==='object'){const value=item as Record<string,unknown>;skillStats[key]={attempts:Number.isFinite(value.attempts)?Math.max(0,Math.floor(value.attempts as number)):0,scoreTotal:Number.isFinite(value.scoreTotal)?Math.max(0,Math.min(10000,value.scoreTotal as number)):0,bestScore:Number.isFinite(value.bestScore)?Math.max(0,Math.min(100,value.bestScore as number)):0};}}
+  const examResults:EnglishStudy['examResults']={};
+  if(raw.examResults&&typeof raw.examResults==='object')for(const item of CEFR_LEVELS){const value=(raw.examResults as Record<string,unknown>)[item.id];if(value&&typeof value==='object'){const result=value as Record<string,unknown>;examResults[item.id]={attempts:Number.isFinite(result.attempts)?Math.max(0,Math.floor(result.attempts as number)):0,lastScore:Number.isFinite(result.lastScore)?Math.max(0,Math.min(100,result.lastScore as number)):0,bestScore:Number.isFinite(result.bestScore)?Math.max(0,Math.min(100,result.bestScore as number)):0,passed:result.passed===true};}}
+  return {started:raw.started===true,focus:raw.focus==='personal'||raw.focus==='work'?raw.focus:'both',level,dailyMinutes:raw.dailyMinutes===5||raw.dailyMinutes===15?raw.dailyMinutes:10,completedLessonIds:list(raw.completedLessonIds,lessonIds),knownPhraseIds:list(raw.knownPhraseIds,phraseIds),studyDates:Array.isArray(raw.studyDates)?[...new Set(raw.studyDates.filter(validDate))].sort():[],skillStats,examResults};
 }
 export function todayEnglishDate(){return new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());}
 export function completeEnglishLesson(state:EnglishStudy,lessonId:string,date=todayEnglishDate()):EnglishStudy{
   if(!englishLessons.some(item=>item.id===lessonId))return state;
   return {...state,completedLessonIds:[...new Set([...state.completedLessonIds,lessonId])],studyDates:[...new Set([...state.studyDates,date])].sort()};
 }
-export function englishCourseProgress(lessons:EnglishLesson[],startingLevel:EnglishLevel,completedLessonIds:string[]){
+export function recordEnglishExam(state:EnglishStudy,level:EnglishLevel,scores:Record<EnglishSkill,number>,date=todayEnglishDate()):EnglishStudy{
+  const skillStats={...state.skillStats};
+  for(const skill of Object.keys(skillStats) as EnglishSkill[]){const score=Math.max(0,Math.min(100,Math.round(scores[skill]||0))),current=skillStats[skill];skillStats[skill]={attempts:current.attempts+1,scoreTotal:current.scoreTotal+score,bestScore:Math.max(current.bestScore,score)};}
+  const total=Math.round((scores.reading+scores.listening+scores.writing+scores.speaking)/4),previous=state.examResults[level];
+  return {...state,skillStats,examResults:{...state.examResults,[level]:{attempts:(previous?.attempts||0)+1,lastScore:total,bestScore:Math.max(previous?.bestScore||0,total),passed:Boolean(previous?.passed||total>=70)}},studyDates:[...new Set([...state.studyDates,date])].sort()};
+}
+export function englishCourseProgress(lessons:EnglishLesson[],startingLevel:EnglishLevel,completedLessonIds:string[],examResults:EnglishStudy['examResults']={}){
   const completed=new Set(completedLessonIds),firstLevel=cefrLevelIndex(startingLevel);
   const courseLessons=lessons.filter(lesson=>cefrLevelIndex(lesson.level)>=firstLevel);
   const groups=CEFR_LEVELS.slice(firstLevel).map(level=>({level,lessons:courseLessons.filter(lesson=>lesson.level===level.id)})).filter(group=>group.lessons.length>0);
-  const currentGroup=groups.find(group=>!group.lessons.every(lesson=>completed.has(lesson.id)));
+  const passed=(level:EnglishLevel)=>examResults[level]?.passed===true;
+  const currentGroup=groups.find(group=>!group.lessons.every(lesson=>completed.has(lesson.id))||!passed(group.level.id));
   const unlockedLevels=new Set(groups.slice(0,currentGroup?groups.indexOf(currentGroup)+1:groups.length).map(group=>group.level.id));
-  return {courseLessons,groups,completedCount:courseLessons.filter(lesson=>completed.has(lesson.id)).length,currentLevel:currentGroup?.level.id??null,unlockedLevels,nextLesson:currentGroup?.lessons.find(lesson=>!completed.has(lesson.id))};
+  const currentLessonsDone=Boolean(currentGroup?.lessons.every(lesson=>completed.has(lesson.id)));
+  return {courseLessons,groups,completedCount:courseLessons.filter(lesson=>completed.has(lesson.id)).length,currentLevel:currentGroup?.level.id??null,unlockedLevels,nextLesson:currentGroup?.lessons.find(lesson=>!completed.has(lesson.id)),examLevel:currentLessonsDone?currentGroup?.level.id:null,passed};
 }
 export function englishStreak(studyDates:string[],today=todayEnglishDate()):number{
   const dates=new Set(studyDates);let cursor=new Date(`${today}T12:00:00Z`);if(!dates.has(today))cursor.setUTCDate(cursor.getUTCDate()-1);let streak=0;
