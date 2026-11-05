@@ -14,7 +14,11 @@ export function EnglishScreen({userId}:Props){
   const [lessonId,setLessonId]=useState('');
   const [phraseIndex,setPhraseIndex]=useState(0);
   const [translationVisible,setTranslationVisible]=useState(false);
-  const [answer,setAnswer]=useState<number|null>(null);
+  const [activityIndex,setActivityIndex]=useState(0);
+  const [activityChoice,setActivityChoice]=useState<string|null>(null);
+  const [orderedTokens,setOrderedTokens]=useState<number[]>([]);
+  const [activityAttempted,setActivityAttempted]=useState(false);
+  const [activityCorrect,setActivityCorrect]=useState(false);
   const [lessonFinished,setLessonFinished]=useState(false);
   const [focusDraft,setFocusDraft]=useState<EnglishFocus>(state.focus);
   const [levelDraft,setLevelDraft]=useState<EnglishLevel>(state.level);
@@ -25,12 +29,14 @@ export function EnglishScreen({userId}:Props){
   const completed=lessons.filter(item=>state.completedLessonIds.includes(item.id)).length;
   const nextLesson=lessons.find(item=>!state.completedLessonIds.includes(item.id)&& (item.level==='new'||state.level==='basic'||completed>=3));
   const activeLesson=englishLessons.find(item=>item.id===lessonId);
+  const activities=activeLesson?[{kind:'choice' as const,prompt:activeLesson.question,options:activeLesson.options,answer:activeLesson.options[activeLesson.answer],explanation:activeLesson.explanation},...activeLesson.activities]:[];
+  const activeActivity=activities[activityIndex];
   const knownPhrases=englishLessons.flatMap(item=>item.phrases.map(phrase=>({...phrase,lessonTitle:item.title}))).filter(item=>state.knownPhraseIds.includes(item.id));
   const percent=lessons.length?Math.round(completed/lessons.length*100):0;
   const streak=englishStreak(state.studyDates);
   const xp=completed*10+knownPhrases.length;
 
-  function startLesson(lesson:EnglishLesson){setLessonId(lesson.id);setPhraseIndex(0);setTranslationVisible(false);setAnswer(null);setLessonFinished(false);setScreen('lesson');setSpeechError('');}
+  function startLesson(lesson:EnglishLesson){setLessonId(lesson.id);setPhraseIndex(0);setTranslationVisible(false);setActivityIndex(0);setActivityChoice(null);setOrderedTokens([]);setActivityAttempted(false);setActivityCorrect(false);setLessonFinished(false);setScreen('lesson');setSpeechError('');}
   function speak(text:string){
     setSpeechError('');
     if(!('speechSynthesis' in window)){setSpeechError('A leitura em voz alta não está disponível neste navegador.');return;}
@@ -42,10 +48,16 @@ export function EnglishScreen({userId}:Props){
     if(markKnown)update({...state,knownPhraseIds:[...new Set([...state.knownPhraseIds,phrase.id])]});
     setTranslationVisible(false);setPhraseIndex(index=>Math.min(index+1,activeLesson.phrases.length));
   }
-  function answerQuiz(index:number){
-    if(!activeLesson||lessonFinished)return;
-    setAnswer(index);
-    if(index===activeLesson.answer){update(completeEnglishLesson(state,activeLesson.id,todayEnglishDate()));setLessonFinished(true);}
+  function checkActivity(){
+    if(!activeActivity||!activeLesson||activityCorrect)return;
+    const response=activeActivity.kind==='order'?orderedTokens.map(index=>activeActivity.tokens?.[index]).join(' '):activityChoice;
+    const correct=response?.trim()===activeActivity.answer;
+    setActivityAttempted(true);setActivityCorrect(Boolean(correct));
+  }
+  function continueActivity(){
+    if(!activityCorrect)return;
+    if(activityIndex===activities.length-1){if(activeLesson)update(completeEnglishLesson(state,activeLesson.id,todayEnglishDate()));setLessonFinished(true);return;}
+    setActivityIndex(index=>index+1);setActivityChoice(null);setOrderedTokens([]);setActivityAttempted(false);setActivityCorrect(false);
   }
   function configure(event:FormEvent<HTMLFormElement>){event.preventDefault();update({...state,started:true,focus:focusDraft,level:levelDraft,dailyMinutes:minutesDraft});setShowSettings(false);}
   if(status==='loading')return <section className="panel english-loading" role="status">Carregando seu progresso de inglês…</section>;
@@ -58,10 +70,12 @@ export function EnglishScreen({userId}:Props){
 
   if(screen==='lesson'&&activeLesson){
     const phrase=activeLesson.phrases[Math.min(phraseIndex,activeLesson.phrases.length-1)];
+    const totalSteps=activeLesson.phrases.length+activities.length;
+    const currentStep=lessonFinished?totalSteps:phraseIndex<activeLesson.phrases.length?phraseIndex+1:activeLesson.phrases.length+activityIndex+1;
     return <main className="english-screen english-lesson-screen"><button className="capture english-back" onClick={()=>setScreen('home')}><ArrowLeft size={17}/> Voltar ao plano</button><section className="english-lesson panel">
-      <header className="english-lesson-heading"><span className={`english-topic ${focusColor(activeLesson.focus)}`}>{focusLabel(activeLesson.focus)}</span><span>{activeLesson.minutes} min · {activeLesson.level==='new'?'Básico':'Próximo passo'}</span><h1>{activeLesson.title}</h1><p>{activeLesson.subtitle}</p></header>
-      <div className="english-lesson-progress"><div><span>{phraseIndex<activeLesson.phrases.length?'Expressões':'Desafio rápido'}</span><b>{phraseIndex<activeLesson.phrases.length?`${phraseIndex+1} de ${activeLesson.phrases.length}`:'Final'}</b></div><div className="english-progress-track"><span style={{width:`${Math.min(100,Math.round(phraseIndex/activeLesson.phrases.length*100))}%`}}/></div></div>
-      {phraseIndex<activeLesson.phrases.length?<article className="english-phrase-card"><span className="eyebrow">OUÇA, LEIA E REPITA</span><p className="english-phrase-text" lang="en">{phrase.english}</p><button type="button" className="english-audio" onClick={()=>speak(phrase.english)}><Volume2 size={19}/> Ouvir pronúncia</button><div className="english-translation-area">{translationVisible?<><p>{phrase.portuguese}</p><small>{phrase.tip}</small></>:<button type="button" className="capture" onClick={()=>setTranslationVisible(true)}>Ver significado e dica</button>}</div>{speechError&&<p className="form-error" role="alert">{speechError}</p>}<div className="english-phrase-actions"><button type="button" className="capture" onClick={()=>nextPhrase(false)}><RotateCcw size={16}/> Rever depois</button><button type="button" className="primary" disabled={!translationVisible} onClick={()=>nextPhrase(true)}><Check size={17}/> Já consigo lembrar</button></div></article>:<article className="english-quiz-card"><span className="eyebrow">DESAFIO RÁPIDO</span><h2>{activeLesson.question}</h2><div className="english-quiz-options">{activeLesson.options.map((option,index)=><button type="button" key={option} className={answer===index?(index===activeLesson.answer?'correct':'incorrect'):''} disabled={lessonFinished} onClick={()=>answerQuiz(index)}>{option}{answer===index&&(index===activeLesson.answer?<CheckCircle2 size={18}/>:null)}</button>)}</div>{answer!==null&&<p className={answer===activeLesson.answer?'english-quiz-feedback correct':'english-quiz-feedback'}>{answer===activeLesson.answer?`Correto! ${activeLesson.explanation}`:'Ainda não. Tente mais uma vez.'}</p>}{lessonFinished&&<div className="english-finish"><span><CheckCircle2 size={20}/> Lição concluída</span><button type="button" className="primary" onClick={()=>setScreen('home')}>Voltar ao plano <ArrowRight size={17}/></button></div>}</article>}
+      <header className="english-lesson-heading"><div className="english-lesson-meta"><span className={`english-topic ${focusColor(activeLesson.focus)}`}>{focusLabel(activeLesson.focus)}</span><span>{activeLesson.minutes} min · {activeLesson.level==='new'?'Básico':'Próximo passo'}</span></div><h1>{activeLesson.title}</h1><p>{activeLesson.subtitle}</p></header>
+      <div className="english-lesson-progress"><div><span>{phraseIndex<activeLesson.phrases.length?'Expressões':lessonFinished?'Concluída':'Prática'}</span><b>{currentStep} de {totalSteps}</b></div><div className="english-progress-track"><span style={{width:`${lessonFinished?100:Math.min(100,Math.round((currentStep-1)/totalSteps*100))}%`}}/></div></div>
+      {phraseIndex<activeLesson.phrases.length?<article className="english-phrase-card"><span className="eyebrow">OUÇA, LEIA E REPITA</span><p className="english-phrase-text" lang="en">{phrase.english}</p><button type="button" className="english-audio" onClick={()=>speak(phrase.english)}><Volume2 size={19}/> Ouvir pronúncia</button><div className="english-translation-area">{translationVisible?<><p>{phrase.portuguese}</p><small>{phrase.tip}</small></>:<button type="button" className="capture" onClick={()=>setTranslationVisible(true)}>Ver significado e dica</button>}</div>{speechError&&<p className="form-error" role="alert">{speechError}</p>}<div className="english-phrase-actions"><button type="button" className="capture" onClick={()=>nextPhrase(false)}><RotateCcw size={16}/> Rever depois</button><button type="button" className="primary" disabled={!translationVisible} onClick={()=>nextPhrase(true)}><Check size={17}/> Já consigo lembrar</button></div></article>:lessonFinished?<article className="english-quiz-card english-completion"><CheckCircle2 size={28}/><span className="eyebrow">+10 XP</span><h2>Lição concluída!</h2><p>Você praticou expressões, completou lacunas e montou frases.</p><button type="button" className="primary" onClick={()=>setScreen('home')}>Voltar ao plano <ArrowRight size={17}/></button></article>:activeActivity?<article className="english-quiz-card"><span className="eyebrow">ATIVIDADE {activityIndex+1} DE {activities.length} · {activeActivity.kind==='choice'?'ESCOLHA A RESPOSTA':activeActivity.kind==='complete'?'COMPLETE A FRASE':'MONTE A FRASE'}</span><h2>{activeActivity.prompt}</h2>{activeActivity.kind==='order'?<><div className="english-order-answer" aria-live="polite">{orderedTokens.length?orderedTokens.map(index=><button type="button" key={`${index}-${orderedTokens.indexOf(index)}`} disabled={activityCorrect} onClick={()=>{setOrderedTokens(tokens=>tokens.filter((_,position)=>position!==orderedTokens.indexOf(index)));setActivityAttempted(false);}}>{activeActivity.tokens?.[index]}</button>):<span>Toque nas palavras na ordem correta</span>}</div><div className="english-order-options">{activeActivity.tokens?.map((token,index)=><button type="button" key={`${token}-${index}`} disabled={orderedTokens.includes(index)||activityCorrect} onClick={()=>{setOrderedTokens(tokens=>[...tokens,index]);setActivityAttempted(false);}}>{token}</button>)}</div><button type="button" className="capture english-clear-order" disabled={!orderedTokens.length||activityCorrect} onClick={()=>{setOrderedTokens([]);setActivityAttempted(false);}}>Limpar resposta</button></>:<div className="english-quiz-options">{activeActivity.options?.map(option=><button type="button" key={option} className={activityCorrect&&option===activeActivity.answer?'correct':activityAttempted&&activityChoice===option&&!activityCorrect?'incorrect':''} aria-pressed={activityChoice===option} disabled={activityCorrect} onClick={()=>{setActivityChoice(option);setActivityAttempted(false);}}>{option}{activityCorrect&&option===activeActivity.answer?<CheckCircle2 size={18}/>:null}</button>)}</div>}{activityAttempted&&<p className={activityCorrect?'english-quiz-feedback correct':'english-quiz-feedback'} role="status">{activityCorrect?`Correto! ${activeActivity.explanation}`:'Ainda não. Tente outra vez.'}</p>}<div className="english-activity-actions">{activityCorrect?<button type="button" className="primary" onClick={continueActivity}>{activityIndex===activities.length-1?'Concluir lição':'Continuar'} <ArrowRight size={17}/></button>:<button type="button" className="primary" disabled={activeActivity.kind==='order'?orderedTokens.length!==(activeActivity.tokens?.length||0):activityChoice===null} onClick={checkActivity}><Check size={17}/> Conferir</button>}</div></article>:null}
     </section></main>;
   }
 
