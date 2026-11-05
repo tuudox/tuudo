@@ -310,6 +310,10 @@ function AppContent() {
                   ))}
                   <Route path="/mais" element="Organizar e configurar" />
                   <Route path="/dados" element="Dados e backup" />
+                  <Route path="/ingles" element="Inglês" />
+                  <Route path="/agua" element="Registro de água" />
+                  <Route path="/mais/agua" element="Meta e lembretes de água" />
+                  <Route path="/escalas" element="Minha escala" />
                   <Route path="/embarques" element="Embarques" />
                   <Route path="/telegram" element="Telegram" />
                   <Route path="/notificacoes" element="Notificações" />
