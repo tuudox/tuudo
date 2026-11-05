@@ -1,14 +1,15 @@
 import { useMemo } from 'react';
 import { ArrowRight, CheckCircle2, Flame, Languages, Zap } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
-import { englishLessons, englishStreak, todayEnglishDate } from './english-data';
+import { englishCourseProgress, englishLessons, englishStreak, todayEnglishDate } from './english-data';
 import { useEnglishStudy } from './useEnglishStudy';
 
 export function EnglishTodayCard({userId}:{userId?:string}){
   const {state,status}=useEnglishStudy(userId);
   const lessons=useMemo(()=>englishLessons.filter(item=>state.focus==='both'||item.focus==='both'||item.focus===state.focus),[state.focus]);
-  const completed=lessons.filter(item=>state.completedLessonIds.includes(item.id)).length;
-  const nextLesson=lessons.find(item=>!state.completedLessonIds.includes(item.id)&&(item.level==='new'||state.level==='basic'||completed>=3));
+  const course=englishCourseProgress(lessons,state.level,state.completedLessonIds);
+  const nextLesson=course.nextLesson;
+  const completed=course.completedCount;
   const studiedToday=state.studyDates.includes(todayEnglishDate());
   const streak=englishStreak(state.studyDates);
   const xp=completed*10+state.knownPhraseIds.length;
@@ -23,6 +24,7 @@ export function EnglishTodayCard({userId}:{userId?:string}){
       <p>{status==='loading'?'Carregando seu progresso…':message}</p>
       <div className="today-english-meta">
         {streak>0&&<span><Flame size={14}/>{streak} {streak===1?'dia':'dias'} seguidos</span>}
+        {state.started&&course.currentLevel&&<span>CEFR {course.currentLevel}</span>}
         {state.started&&<span><Zap size={14}/>{xp} XP</span>}
         {state.started&&<span>{studiedToday?<CheckCircle2 size={14}/>:null}{studiedToday?'1 lição hoje':'Meta: '+state.dailyMinutes+' min/dia'}</span>}
       </div>

@@ -37,3 +37,17 @@
 .english-completion{justify-items:start;color:#72d2b1}
 .english-completion h2,.english-completion p{color:var(--ink)}
 @media(max-width:700px){.english-lesson-heading h1{font-size:24px}.english-lesson-meta{align-items:flex-start}.english-activity-actions button,.english-completion>.primary{width:100%}}
+.english-level-hint{display:block;margin-top:6px;color:var(--muted);font-size:12px;line-height:1.45}
+.english-cefr-path{display:grid;gap:12px;min-width:0}
+.english-cefr-level{min-width:0;padding:14px;border:1px solid var(--line);border-radius:16px;background:color-mix(in srgb,#2b6f8d 7%,var(--surface))}
+.english-cefr-level.current{border-color:color-mix(in srgb,#60c8ad 60%,var(--line));background:radial-gradient(ellipse at 0 0,rgb(83 193 167 / .11),transparent 55%),var(--surface)}
+.english-cefr-level.complete{border-color:color-mix(in srgb,#57bd9b 35%,var(--line))}
+.english-cefr-level>header{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0}
+.english-cefr-level>header>div{display:flex;align-items:center;gap:10px;min-width:0}
+.english-cefr-badge{display:grid;place-items:center;flex:none;width:43px;height:43px;border:1px solid color-mix(in srgb,#68c7df 55%,var(--line));border-radius:13px;background:color-mix(in srgb,#287994 17%,var(--canvas));color:#8dd7e5;font:700 15px Sora,sans-serif}
+.english-cefr-level.current .english-cefr-badge{border-color:#61c7aa;background:color-mix(in srgb,#4bb99a 17%,var(--canvas));color:#7bd8b6}
+.english-cefr-level>header h3{margin:0;color:var(--ink);font:600 15px/1.25 Sora,sans-serif}
+.english-cefr-level>header p{margin:3px 0 0;color:var(--muted);font-size:12px;line-height:1.4}
+.english-cefr-level>header>small{flex:none;color:var(--muted);font-size:11px;text-align:right}
+.english-cefr-level .english-lesson-list{padding:11px 0 0}
+@media(max-width:440px){.english-cefr-level{padding:11px}.english-cefr-level>header{align-items:flex-start;flex-direction:column}.english-cefr-level>header>small{padding-left:53px;text-align:left}.english-cefr-badge{width:38px;height:38px}}

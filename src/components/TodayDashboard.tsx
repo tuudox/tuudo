@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ArrowUpRight, CalendarDays, Check, ChevronRight, Droplets, Dumbbell, Plus, SlidersHorizontal, Sparkles, Wallet } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
 import { DayOverview, type WeekShiftMarker } from './DayOverview';
@@ -10,7 +10,7 @@ import { useAuth } from '../features/auth/auth-state';
 import { useTrainingPlan } from '../features/workouts/use-training-plan';
 import { completedWorkoutSessions, workoutGamification } from '../features/workouts/workout-gamification';
 import { focusLabel } from '../features/workouts/workout-plan';
-import { EnglishTodayCard } from '../features/english/EnglishTodayCard';
+const EnglishTodayCard=lazy(()=>import('../features/english/EnglishTodayCard').then(module=>({default:module.EnglishTodayCard})));
 import { nextRecoveryReadyWorkout } from '../features/workouts/workout-recovery';
 import { money, type FinanceData } from '../features/finance/finance-data';
 import { dailyExpenses, type DailyExpense } from '../features/finance/reports-data';
@@ -224,7 +224,7 @@ export function TodayDashboard({ tasks, loading, error, taskList, calendar, demo
   });
   return <div className="today-screen">
     <DayOverview pending={tasks.length - completed} completed={completed} total={tasks.length} available={available} demo={demo} calendar={calendar} shifts={weekShifts} />
-    {visibleSections.english&&<EnglishTodayCard userId={userId}/>}
+    {visibleSections.english&&<Suspense fallback={null}><EnglishTodayCard userId={userId}/></Suspense>}
     <details className="today-customize"><summary><SlidersHorizontal size={16}/> Personalizar o que aparece em Hoje</summary><div role="group" aria-label="Blocos visíveis em Hoje">{todaySections.map(section => <label key={section.id}><input type="checkbox" checked={visibleSections[section.id]} onChange={() => toggleSection(section.id)}/><span>{section.label}</span></label>)}</div></details>
     {visibleSections.water && <section className="today-water-link panel" aria-label="Consumo de água"><span><Droplets size={22}/></span><div className="today-water-content"><b>Água hoje</b><small>{water.loading ? 'Carregando seu progresso…' : `${water.total.toLocaleString('pt-BR')} de ${water.target.toLocaleString('pt-BR')} ml · ${Math.min(100, Math.round(water.total / Math.max(1, water.target) * 100))}% da meta`}</small>{!water.loading && <progress max={water.target} value={Math.min(water.target, water.total)} aria-label={`${water.total} de ${water.target} ml`}/>}<div className="today-water-actions"><button type="button" onClick={() => void addWater(250)} disabled={water.loading || savingWater}>+250 ml</button><button type="button" onClick={() => void addWater(500)} disabled={water.loading || savingWater}>+500 ml</button><NavLink to="/agua">Ver registros</NavLink></div>{waterNotice && <small role="status">{waterNotice}</small>}</div><NavLink className="today-water-settings" to="/agua" aria-label="Abrir consumo de água"><ArrowUpRight size={18}/></NavLink></section>}
     <div className="today-grid">
