@@ -68,7 +68,7 @@ export function ShiftScheduleScreen({userId,demo}:Props){
   const [exportFeedback,setExportFeedback]=useState('');
 
   return <div className="shift-schedule-screen">
-    <header className="shift-hero panel"><button type="button" className="shift-back capture" onClick={()=>navigate('/agenda')}><ArrowLeft size={17}/> Voltar à Agenda</button><div className="shift-hero-copy"><span className="eyebrow">PLANEJAMENTO PESSOAL</span><h1>Escalas</h1><p>Trabalho, folgas e dias importantes em um só calendário privado.</p></div><CalendarDays size={32}/></header>
+    <header className="shift-hero panel"><button type="button" className="shift-back capture" onClick={()=>navigate('/agenda')}><ArrowLeft size={17}/> Voltar à Agenda</button><div className="shift-hero-content"><div className="shift-hero-copy"><span className="eyebrow">PLANEJAMENTO PESSOAL</span><h1>Minha escala</h1><p>Trabalho, folgas e dias importantes em um só calendário privado.</p></div><span className="shift-hero-mark" aria-hidden="true"><CalendarDays size={22}/></span></div></header>
     {demo&&<div className="shift-demo-note">Demonstração salva neste aparelho. Entre na sua conta para manter seus dados sincronizados e privados.</div>}
     {planner.error&&<div className="shift-error" role="alert">{planner.error}{planner.error.includes('outro aparelho')&&<button className="capture" onClick={()=>void planner.refresh()}>Recarregar</button>}</div>}
     <section className="shift-calendar panel" aria-label="Calendário de escalas">
