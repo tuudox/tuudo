@@ -7,6 +7,7 @@ import { CardsScreen } from './CardsScreen';
 import { EntriesScreen } from './EntriesScreen';
 import { AccountManagement } from './AccountManagement';
 import {materializeRecurring,shiftMonth} from './card-actions';
+import {materializeExpenseRecurring} from './entry-actions';
 import { BudgetScreen } from './BudgetScreen';
 import { useAuth } from '../auth/auth-state';
 import { supabase } from '../../lib/supabase';
@@ -167,7 +168,7 @@ export function FinanceScreen() {
   const pendingCount = monthly.filter(m => m.status === 'pendente').length;
   const filtered = monthly.filter(m => (status === 'todos' || m.status === status) && `${m.title} ${m.category}`.toLocaleLowerCase('pt-BR').includes(query.toLocaleLowerCase('pt-BR'))).sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id));
   const monthName = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' }).format(new Date(`${month}-15T12:00:00`));
-  function changeMonth(next:string) {setData(current=>materializeRecurring(current,shiftMonth(next,11)));setMonth(next);}
+  function changeMonth(next:string) {setData(current=>materializeExpenseRecurring(materializeRecurring(current,shiftMonth(next,11)),shiftMonth(next,11)));setMonth(next);}
   function shift(delta: number) {
     const date = new Date(`${month}-15T12:00:00`);
     date.setMonth(date.getMonth() + delta);

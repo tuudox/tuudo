@@ -17,7 +17,7 @@
 @media(max-width:370px){.shift-date{height:63px}.shift-date-events i{width:6px;height:6px}.shift-profiles button{font-size:12px;padding:7px 10px}.shift-section-head{gap:7px}.shift-day-actions .capture{font-size:11px!important;padding:5px!important}}
 .shift-phase-editor{display:grid;gap:9px;padding:11px;border:1px solid var(--line);border-radius:13px;background:color-mix(in srgb,var(--canvas) 72%,var(--panel))}.shift-phase-label{display:grid;gap:6px;color:var(--muted);font-size:12px;font-weight:600}.shift-phase-label input{min-height:42px;font-size:16px}.shift-phase-visibility{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px}.shift-phase-visibility input{width:18px;height:18px;min-height:18px;padding:0;border:0;background:transparent;accent-color:var(--mineral)}
 @media(max-width:600px){
-  .shift-schedule-screen>.shift-calendar{box-sizing:border-box;width:calc(100% + 40px);margin-inline:-20px;padding:15px 14px!important;border-radius:18px}
+  .shift-schedule-screen>.panel{box-sizing:border-box;width:calc(100% + 40px);margin-inline:-20px;border-radius:18px}
   .shift-month-nav{display:grid;grid-template-columns:40px minmax(0,1fr) 40px auto;gap:6px}
   .shift-month-nav button{min-width:40px;min-height:42px}
   .shift-month-nav h2{font-size:clamp(16px,4.2vw,19px);white-space:nowrap}
@@ -33,13 +33,13 @@
   .shift-date-events small{font-size:9px}
 }
 @media(max-width:380px){
-  .shift-schedule-screen>.shift-calendar{padding:11px!important}
+  .shift-schedule-screen>.panel{padding:11px!important}
   .shift-month-nav{grid-template-columns:36px minmax(0,1fr) 36px auto;gap:5px}
   .shift-month-nav button{min-width:36px;min-height:40px}
   .shift-month-nav h2{font-size:16px}
   .shift-date{height:78px;padding:6px 3px}
   .shift-date-chip{font-size:8.5px}
 }
-@media(max-width:360px){.shift-schedule-screen>.shift-calendar{width:calc(100% + 32px);margin-inline:-16px;padding-inline:12px!important}}
+@media(max-width:360px){.shift-schedule-screen>.panel{width:calc(100% + 32px);margin-inline:-16px;padding-inline:12px!important}}
 .shift-export-row{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-top:15px;padding-top:13px;border-top:1px solid var(--line)}.shift-export-row label{display:grid;gap:5px;color:var(--muted);font-size:12px}.shift-export-row label small{color:var(--muted);font-size:11px;font-weight:400}.shift-export-row select{min-height:40px;max-width:210px;padding:7px 10px;border:1px solid var(--line);border-radius:10px;background:var(--canvas);color:var(--ink);font:inherit;font-size:13px}.shift-export-row button{min-height:42px;display:inline-flex;align-items:center;gap:7px;white-space:nowrap}.shift-export-feedback{margin:9px 0 0;color:var(--muted);font-size:13px}.shift-rule-actions{display:flex;align-items:center;gap:6px}.shift-rule-actions .capture{min-height:40px;font-size:12px!important}
 @media(max-width:600px){.shift-export-row{align-items:stretch;flex-direction:column}.shift-export-row select{max-width:none}.shift-export-row button{justify-content:center}.shift-rule{gap:8px;padding:11px}.shift-rule-actions{flex-direction:column}.shift-rule-actions .shift-delete{min-height:36px;width:38px}}

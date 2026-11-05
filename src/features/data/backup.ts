@@ -1,4 +1,4 @@
-import type { FinanceData } from '../finance/finance-data';
+import type { FinanceData, Movement } from '../finance/finance-data';
 import { defaultDueAlertPreferences } from '../finance/due-alert-preferences';
 import { validateTrainingPlan, type TrainingPlan } from '../workouts/workout-plan';
 import { normalizeOffshoreTracking, type OffshoreTracking } from '../offshore/offshore-data';
@@ -79,9 +79,9 @@ function validateFinance(state: Row): FinanceData {
   });
   unique(accounts);
   const accountIds = new Set(accounts.map(item => item.id));
-  const movements = list(state.movements, 'lançamentos').map(item => {
+  const movements:Movement[] = list(state.movements, 'lançamentos').map(item => {
     if (!accountIds.has(text(item.accountId, 200)) || !['receita', 'despesa'].includes(String(item.type)) || !['pago', 'pendente'].includes(String(item.status))) throw new Error('Há lançamentos sem vínculo ou com situação inválida.');
-    return { ...item, id: requiredText(item.id), accountId: requiredText(item.accountId), title: requiredText(item.title), category: requiredText(item.category), date: date(item.date), cents: amount(item.cents), type:item.type as 'receita'|'despesa', status:item.status as 'pago'|'pendente', notes:item.notes===undefined?undefined:text(item.notes,500) };
+    return { ...item, id: requiredText(item.id), accountId: requiredText(item.accountId), title: requiredText(item.title), category: requiredText(item.category), date: date(item.date), cents: amount(item.cents), type:item.type as 'receita'|'despesa', status:item.status as 'pago'|'pendente', notes:item.notes===undefined?undefined:text(item.notes,500), recurringId:item.recurringId===undefined?undefined:text(item.recurringId,200), occurrenceMonth:item.occurrenceMonth===undefined?undefined:text(item.occurrenceMonth,7) };
   });
   unique(movements);
   const transfers = list(state.transfers, 'transferências').map(item => {
@@ -95,6 +95,18 @@ function validateFinance(state: Row): FinanceData {
   });
   unique(cards);
   const cardIds = new Set(cards.map(item => item.id));
+  const expenseRecurring=list(state.expenseRecurring??[],'despesas recorrentes').map(item=>{
+    const id=requiredText(item.id),accountId=requiredText(item.accountId),startMonth=text(item.startMonth,7),startDate=date(item.startDate),endMonth=item.endMonth===undefined?undefined:text(item.endMonth,7);
+    if(!accountIds.has(accountId)||!/^\d{4}-(0[1-9]|1[0-2])$/.test(startMonth)||startDate.slice(0,7)!==startMonth||endMonth!==undefined&&(!/^\d{4}-(0[1-9]|1[0-2])$/.test(endMonth)||endMonth<startMonth)||!Array.isArray(item.skippedMonths)||!['pago','pendente'].includes(String(item.firstStatus)))throw new Error('Há uma despesa recorrente com dados inválidos.');
+    const skippedMonths=item.skippedMonths.map(value=>text(value,7));
+    if(skippedMonths.some(value=>!/^\d{4}-(0[1-9]|1[0-2])$/.test(value)))throw new Error('Há meses ignorados inválidos em uma despesa recorrente.');
+    const cents=amount(item.cents);
+    if(cents<=0)throw new Error('Há uma despesa recorrente com valor inválido.');
+    return {id,accountId,title:requiredText(item.title),category:requiredText(item.category),cents,startMonth,startDate,endMonth,skippedMonths,firstStatus:item.firstStatus as 'pago'|'pendente',recordedAt:item.recordedAt===undefined?undefined:text(item.recordedAt,40)};
+  });
+  unique(expenseRecurring);
+  const recurringIds=new Set(expenseRecurring.map(item=>item.id));
+  for(const movement of movements)if(movement.recurringId&&(!recurringIds.has(text(movement.recurringId,200))||!/^\d{4}-(0[1-9]|1[0-2])$/.test(text(movement.occurrenceMonth,7))))throw new Error('Há um lançamento vinculado a uma recorrência inválida.');
   const charges = list(state.charges, 'compras de cartão').map(item => {
     const month = text(item.month, 7), installment = Number(item.installment), installments = Number(item.installments);
     if (!cardIds.has(text(item.cardId, 200)) || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month) || !Number.isInteger(installments) || installments < 1 || !Number.isInteger(installment) || installment < 1 || installment > installments || !['aberta', 'paga'].includes(String(item.status))) throw new Error('Há compras de cartão com dados inválidos.');
@@ -102,7 +114,7 @@ function validateFinance(state: Row): FinanceData {
   });
   unique(charges);
   if (state.balanceDate !== null && state.balanceDate !== undefined) date(state.balanceDate);
-  for (const key of ['cardRecurring', 'invoiceLinks', 'investments', 'exchanges']) if (state[key] !== undefined && !Array.isArray(state[key])) throw new Error(`A lista ${key} está inválida.`);
+  for (const key of ['cardRecurring', 'expenseRecurring', 'invoiceLinks', 'investments', 'exchanges']) if (state[key] !== undefined && !Array.isArray(state[key])) throw new Error(`A lista ${key} está inválida.`);
   const investmentOperations=list(state.investmentOperations??[],'operações de investimentos').map(item=>{
     const kind=item.kind;
     if(!['compra','venda','dividendo'].includes(String(kind))||!['BRL','USD'].includes(String(item.currency)))throw new Error('Há operações de investimento com tipo ou moeda inválidos.');
@@ -148,7 +160,7 @@ function validateFinance(state: Row): FinanceData {
     return {id:requiredText(item.id),title:requiredText(item.title),targetCents,currentCents,targetDate:item.targetDate===undefined?undefined:date(item.targetDate),createdAt:dateTime(item.createdAt)};
   });
   unique(financialGoals);
-  return { ...state, accounts, movements, transfers, cards, charges, investmentOperations, investmentQuotes, statementImports, financialGoals, imported: typeof state.imported === 'boolean' ? state.imported : true } as unknown as FinanceData;
+  return { ...state, accounts, movements, transfers, cards, charges, expenseRecurring, investmentOperations, investmentQuotes, statementImports, financialGoals, imported: typeof state.imported === 'boolean' ? state.imported : true } as unknown as FinanceData;
 }
 
 export function validateFinanceSnapshot(value: unknown): FinanceData {

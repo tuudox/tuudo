@@ -1,8 +1,9 @@
 export type Account = { id: string; name: string; currency: string; balance: number; archived?:boolean };
-export type Movement = { id: string; accountId: string; category: string; title: string; date: string; cents: number; type: 'receita' | 'despesa'; status: 'pago' | 'pendente'; recordedAt?:string; notes?:string };
+export type Movement = { id: string; accountId: string; category: string; title: string; date: string; cents: number; type: 'receita' | 'despesa'; status: 'pago' | 'pendente'; recordedAt?:string; notes?:string; recurringId?:string; occurrenceMonth?:string };
 export type Card = { id: string; name: string; bank: string; limit: number; closingDay: number; dueDay: number; active: boolean; defaultAccountId?:string };
 export type CardCharge = { id: string; cardId: string; title: string; category: string; date: string; month: string; installment: number; installments: number; cents: number; status: 'aberta' | 'paga'; purchaseId?:string; recurringId?:string; occurrenceMonth?:string; refundOf?:string; recordedAt?:string };
 export type CardRecurring = {id:string;cardId:string;title:string;category:string;cents:number;startMonth:string;startDate:string;endMonth?:string;skippedMonths:string[];recordedAt?:string};
+export type ExpenseRecurring = {id:string;accountId:string;title:string;category:string;cents:number;startMonth:string;startDate:string;endMonth?:string;skippedMonths:string[];firstStatus:'pago'|'pendente';recordedAt?:string};
 export type Investment = {id:string;ticker:string;name:string;type:string;quantity:number;currency:string;broker:string;accountId?:string;currentValueBrl:number;costValueBrl:number;active:boolean};
 export type InvestmentOperation = { id:string; kind:'compra'|'venda'|'dividendo'; date:string; broker:string; accountId?:string; ticker:string; name:string; assetType:string; quantity:number; amountCents:number; feeCents:number; currency:'BRL'|'USD'; fxRateToBrl:number; dividendType?:'dividendo'|'jcp'|'rendimento'|'outro'; notes?:string; cashApplied?:boolean };
 export type InvestmentQuote = {ticker:string;price:number;currency:'BRL'|'USD';fxRateToBrl?:number;fetchedAt:string;marketTime?:string;source?:'manual'|'automatic'};
@@ -14,7 +15,7 @@ export type AccountReconciliation = {id:string;accountId:string;date:string;appB
 export type StatementLine = {id:string;date:string;description:string;signedCents:number;matchedMovementId?:string;matchedTransferId?:string};
 export type StatementImport = {id:string;accountId:string;sourceName:string;fingerprint:string;importedAt:string;startDate:string;endDate:string;rows:StatementLine[]};
 export type FinancialGoal = {id:string;title:string;targetCents:number;currentCents:number;targetDate?:string;createdAt:string};
-export type FinanceData = { accounts: Account[]; movements: Movement[]; transfers:Transfer[]; cards: Card[]; charges: CardCharge[]; imported: boolean; balanceDate: string | null; edited?:boolean; cardRecurring?:CardRecurring[]; invoiceLinks?:InvoiceLink[]; investments?:Investment[]; investmentOperations?:InvestmentOperation[]; investmentQuotes?:InvestmentQuote[]; investmentHistory?:InvestmentHistoryPoint[]; exchanges?:Exchange[]; accountReconciliations?:AccountReconciliation[]; statementImports?:StatementImport[]; financialGoals?:FinancialGoal[] };
+export type FinanceData = { accounts: Account[]; movements: Movement[]; transfers:Transfer[]; cards: Card[]; charges: CardCharge[]; imported: boolean; balanceDate: string | null; edited?:boolean; cardRecurring?:CardRecurring[]; expenseRecurring?:ExpenseRecurring[]; invoiceLinks?:InvoiceLink[]; investments?:Investment[]; investmentOperations?:InvestmentOperation[]; investmentQuotes?:InvestmentQuote[]; investmentHistory?:InvestmentHistoryPoint[]; exchanges?:Exchange[]; accountReconciliations?:AccountReconciliation[]; statementImports?:StatementImport[]; financialGoals?:FinancialGoal[] };
 type Row = Record<string, unknown>;
 const object = (v: unknown): Row => {
   if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error('Estrutura do backup inválida.');
@@ -85,7 +86,7 @@ export const emptyFinance: FinanceData = {
   imported: false,
   balanceDate: null,
   accounts: [], movements: [], transfers: [], cards: [], charges: [],
-  cardRecurring: [], invoiceLinks: [], investments: [], investmentOperations:[], exchanges: [], accountReconciliations:[], statementImports:[], financialGoals:[],
+  cardRecurring: [], expenseRecurring: [], invoiceLinks: [], investments: [], investmentOperations:[], exchanges: [], accountReconciliations:[], statementImports:[], financialGoals:[],
 };
 import { areValuesHidden } from '../../preferences/ui-preferences';
 

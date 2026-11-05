@@ -1,6 +1,7 @@
-import type {FinanceData,Movement,Transfer} from './finance-data';
-import {materializeRecurring,shiftMonth,suggestInvoiceMonth} from './card-actions';
-export type EntryInput = {id:string;type:'receita'|'despesa'|'transferencia';title:string;date:string;cents:number;accountId:string;toId:string;category:string;status:'pago'|'pendente'};
+import type {ExpenseRecurring,FinanceData,Movement,Transfer} from './finance-data';
+import {materializeRecurring,monthIndex,shiftMonth,suggestInvoiceMonth} from './card-actions';
+export type EntryInput = {id:string;type:'receita'|'despesa'|'transferencia';title:string;date:string;cents:number;accountId:string;toId:string;category:string;status:'pago'|'pendente';recurring?:boolean;recurrenceScope?:'one'|'future';recurringId?:string;occurrenceMonth?:string};
+export type ExpenseScope='one'|'future';
 export function maskAmount(value:string) {
   const digits=value.replace(/\D/g,'').replace(/^0+(?=\d)/,'');
   if(digits.length>11) throw new Error('O valor máximo é 999.999.999,99.');
@@ -62,11 +63,69 @@ export function saveEntry(data:FinanceData,input:EntryInput):FinanceData {
     const transfer:Transfer={id:input.id,fromId:input.accountId,toId:input.toId,title,date:input.date,cents:input.cents,status:input.status};
     transfers.push(transfer);affect(transfer,1);
   }else{
-    const movement:Movement={id:input.id,accountId:input.accountId,title,date:input.date,cents:input.cents,type:input.type,status:input.status,category:input.category.trim()||'Sem categoria',recordedAt:new Date().toISOString()};
+    const movement:Movement={id:input.id,accountId:input.accountId,title,date:input.date,cents:input.cents,type:input.type,status:input.status,category:input.category.trim()||'Sem categoria',recordedAt:new Date().toISOString(),recurringId:oldMovement?.recurringId,occurrenceMonth:oldMovement?.occurrenceMonth};
     movements.push(movement);affect(movement,1);
   }
   const accounts=data.accounts.map(a=>{const balance=a.balance+(deltas.get(a.id)||0);if(!Number.isSafeInteger(balance))throw new Error('O saldo excede o limite suportado.');return {...a,balance};});
   return {...data,accounts,movements,transfers,edited:true};
+}
+
+export function materializeExpenseRecurring(data:FinanceData,through:string):FinanceData{
+  if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(through))return data;
+  const movements=[...data.movements],ids=new Set(movements.map(item=>item.id));
+  for(const plan of data.expenseRecurring||[]){
+    const end=plan.endMonth&&plan.endMonth<through?plan.endMonth:through;
+    const count=monthIndex(end)-monthIndex(plan.startMonth)+1,first=Math.max(0,count-1200);
+    for(let i=first;i<count;i++){
+      const month=shiftMonth(plan.startMonth,i),id=`${plan.id}:${month}`;
+      if(plan.skippedMonths.includes(month)||movements.some(item=>item.recurringId===plan.id&&item.occurrenceMonth===month)||ids.has(id))continue;
+      const dateMonth=shiftMonth(plan.startDate.slice(0,7),i),[year,n]=dateMonth.split('-').map(Number);
+      const day=Math.min(Number(plan.startDate.slice(8)),new Date(Date.UTC(year,n,0)).getUTCDate());
+      movements.push({id,accountId:plan.accountId,title:plan.title,category:plan.category,date:`${dateMonth}-${String(day).padStart(2,'0')}`,cents:plan.cents,type:'despesa',status:month===plan.startMonth?plan.firstStatus:'pendente',recurringId:plan.id,occurrenceMonth:month,recordedAt:plan.recordedAt});ids.add(id);
+    }
+  }
+  return movements.length===data.movements.length?data:{...data,movements};
+}
+
+export function createRecurringExpense(data:FinanceData,input:EntryInput):FinanceData{
+  if(input.type!=='despesa')throw new Error('A recorrência mensal está disponível para despesas.');
+  const id=input.recurringId||`expense:${input.id}`;
+  if((data.expenseRecurring||[]).some(plan=>plan.id===id))throw new Error('Esta recorrência já foi registrada.');
+  const month=input.date.slice(0,7),category=input.category.trim()||'Sem categoria',recordedAt=new Date().toISOString();
+  const base=saveEntry(data,{...input,recurring:false,recurrenceScope:undefined,recurringId:undefined,occurrenceMonth:undefined});
+  const plan:ExpenseRecurring={id,accountId:input.accountId,title:input.title.trim(),category,cents:input.cents,startMonth:month,startDate:input.date,skippedMonths:[],firstStatus:input.status,recordedAt};
+  const linked={...base,movements:base.movements.map(item=>item.id===input.id?{...item,recurringId:id,occurrenceMonth:month}:item),expenseRecurring:[...(base.expenseRecurring||[]),plan]};
+  return materializeExpenseRecurring(linked,shiftMonth(month,11));
+}
+
+export function editRecurringExpense(data:FinanceData,input:EntryInput,scope:ExpenseScope):FinanceData{
+  const current=data.movements.find(item=>item.id===input.id);
+  if(!current?.recurringId||!current.occurrenceMonth)throw new Error('Não foi possível localizar a série mensal desta despesa.');
+  const plan=data.expenseRecurring?.find(item=>item.id===current.recurringId);
+  if(!plan)throw new Error('A série mensal desta despesa não está disponível.');
+  if(scope==='one')return saveEntry(data,{...input,recurring:false,recurrenceScope:undefined});
+  if(input.type!=='despesa')throw new Error('A série recorrente contém despesas.');
+  if(!input.title.trim()||input.title.trim().length>160||!/^\d{4}-\d{2}-\d{2}$/.test(input.date)||new Date(input.date+'T12:00:00Z').toISOString().slice(0,10)!==input.date||!Number.isSafeInteger(input.cents)||input.cents<=0||input.cents>99999999999)throw new Error('Revise a descrição, a data e o valor da despesa.');
+  const account=data.accounts.find(item=>item.id===input.accountId);
+  if(!account)throw new Error('Escolha uma conta.');
+  saveEntry(data,{...input,recurring:false,recurrenceScope:undefined});
+  const targets=data.movements.filter(item=>item.recurringId===plan.id&&Boolean(item.occurrenceMonth)&&item.occurrenceMonth!>=current.occurrenceMonth!);
+  if(!targets.some(item=>item.id===current.id))throw new Error('Não há ocorrências futuras disponíveis para atualizar.');
+  const day=Number(input.date.slice(8)),category=input.category.trim()||'Sem categoria',title=input.title.trim(),deltas=new Map<string,number>();
+  const addDelta=(id:string,value:number)=>deltas.set(id,(deltas.get(id)||0)+value);
+  const updated=targets.map(item=>{
+    const month=item.occurrenceMonth!,dateMonth=month;
+    const [year,n]=dateMonth.split('-').map(Number),clampedDay=Math.min(day,new Date(Date.UTC(year,n,0)).getUTCDate());
+    if(item.status==='pago'){
+      addDelta(item.accountId,item.cents);
+      addDelta(input.accountId,-input.cents);
+    }
+    return {...item,accountId:input.accountId,title,cents:input.cents,category,date:`${dateMonth}-${String(clampedDay).padStart(2,'0')}`,recordedAt:new Date().toISOString()};
+  });
+  const updatedIds=new Set(updated.map(item=>item.id));
+  const accounts=data.accounts.map(item=>{const balance=item.balance+(deltas.get(item.id)||0);if(!Number.isSafeInteger(balance))throw new Error('O saldo excede o limite suportado.');return {...item,balance};});
+  const nextPlan={...plan,accountId:input.accountId,title,cents:input.cents,category,startDate:`${plan.startMonth}-${String(day).padStart(2,'0')}`,recordedAt:new Date().toISOString()};
+  return {...data,accounts,movements:data.movements.map(item=>updatedIds.has(item.id)?updated.find(value=>value.id===item.id)!:item),expenseRecurring:(data.expenseRecurring||[]).map(item=>item.id===plan.id?nextPlan:item),edited:true};
 }
 
 export function removeEntry(data: FinanceData, id: string): FinanceData {
@@ -83,5 +142,6 @@ export function removeEntry(data: FinanceData, id: string): FinanceData {
     }
     return { ...account, balance: account.balance + delta };
   });
-  return { ...data, accounts, movements: data.movements.filter(item => item.id !== id), transfers: data.transfers.filter(item => item.id !== id), edited: true };
+  const expenseRecurring=movement?.recurringId&&movement.occurrenceMonth?(data.expenseRecurring||[]).map(plan=>plan.id===movement.recurringId&&!plan.skippedMonths.includes(movement.occurrenceMonth!)?{...plan,skippedMonths:[...plan.skippedMonths,movement.occurrenceMonth!]}:plan):data.expenseRecurring;
+  return { ...data, accounts, movements: data.movements.filter(item => item.id !== id), transfers: data.transfers.filter(item => item.id !== id), expenseRecurring, edited: true };
 }
