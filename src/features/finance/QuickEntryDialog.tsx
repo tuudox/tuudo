@@ -14,7 +14,7 @@ const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u0
 export function QuickEntryDialog({ data, onChange, onClose, onManageAccounts }: Props) {
   const preferences = useUiPreferences();
   const dialog = useRef<HTMLDialogElement>(null);
-  const amountRef = useRef<HTMLInputElement>(null);
+  const titleRef = useRef<HTMLInputElement>(null);
   const [kind, setKind] = useState<QuickKind>('despesa');
   const [amount, setAmount] = useState('');
   const [title, setTitle] = useState('');
@@ -43,7 +43,7 @@ export function QuickEntryDialog({ data, onChange, onClose, onManageAccounts }: 
   useEffect(() => {
     const node = dialog.current;
     node?.showModal();
-    amountRef.current?.focus();
+    titleRef.current?.focus();
     return () => node?.close();
   }, []);
 
@@ -80,9 +80,9 @@ export function QuickEntryDialog({ data, onChange, onClose, onManageAccounts }: 
         <button type="button" aria-pressed={kind === 'receita'} onClick={() => { setKind('receita'); setError(''); }}><ArrowDownLeft size={17}/>Receita</button>
         <button type="button" aria-pressed={kind === 'cartao'} onClick={() => { setKind('cartao'); setError(''); }}><CreditCard size={17}/>Cartão</button>
       </div>
-      <div className="quick-amount"><div className="quick-amount-label"><label htmlFor="quick-entry-amount">Valor</label>{preferences.hideValues && <button type="button" aria-label={showAmount ? 'Ocultar valor do lançamento' : 'Mostrar valor do lançamento'} onClick={() => setShowAmount(value => !value)}>{showAmount ? <EyeOff size={16}/> : <Eye size={16}/>}<span>{showAmount ? 'Ocultar' : 'Revelar'}</span></button>}</div><input id="quick-entry-amount" ref={amountRef} aria-label="Valor do lançamento" type={preferences.hideValues && !showAmount ? 'password' : 'text'} inputMode="numeric" autoComplete="off" placeholder="R$ 0,00" value={amount} onChange={event => { try { setAmount(maskAmount(event.target.value)); setError(''); } catch (reason) { setError(reason instanceof Error ? reason.message : 'Valor inválido.'); } }}/></div>
-      <label className="quick-description">Descrição<input aria-label="Descrição do lançamento" autoComplete="off" maxLength={160} required value={title} onFocus={() => setShowSuggestions(true)} onChange={event => { setTitle(event.target.value); setShowSuggestions(true); }}/></label>
+      <label className="quick-description">Descrição<input ref={titleRef} aria-label="Descrição do lançamento" autoComplete="off" maxLength={160} required value={title} onFocus={() => setShowSuggestions(true)} onChange={event => { setTitle(event.target.value); setShowSuggestions(true); }}/></label>
       {showSuggestions && suggestions.length > 0 && <ul className="quick-suggestions" aria-label="Lançamentos anteriores">{suggestions.map(item => <li key={`${item.title}-${item.category}`}><button type="button" onClick={() => choose(item)}><span><b>{item.title}</b><small>{item.category}</small></span><strong>{preferences.hideValues ? '••••••' : maskAmount(String(item.cents))}</strong></button></li>)}</ul>}
+      <div className="quick-amount"><div className="quick-amount-label"><label htmlFor="quick-entry-amount">Valor</label>{preferences.hideValues && <button type="button" aria-label={showAmount ? 'Ocultar valor do lançamento' : 'Mostrar valor do lançamento'} onClick={() => setShowAmount(value => !value)}>{showAmount ? <EyeOff size={16}/> : <Eye size={16}/>}<span>{showAmount ? 'Ocultar' : 'Revelar'}</span></button>}</div><input id="quick-entry-amount" aria-label="Valor do lançamento" type={preferences.hideValues && !showAmount ? 'password' : 'text'} inputMode="numeric" autoComplete="off" placeholder="R$ 0,00" value={amount} onChange={event => { try { setAmount(maskAmount(event.target.value)); setError(''); } catch (reason) { setError(reason instanceof Error ? reason.message : 'Valor inválido.'); } }}/></div>
       <div className="quick-entry-fields">
         {kind === 'cartao' ? <label>Cartão<select aria-label="Cartão do lançamento" required value={cardId} onChange={event => setCardId(event.target.value)}><option value="">Escolha o cartão</option>{data.cards.filter(card => card.active).map(card => <option key={card.id} value={card.id}>{card.name}</option>)}</select></label> : accounts.length ? <label>Conta<select aria-label="Conta do lançamento" required value={accountId || accounts[0]?.id || ''} onChange={event => setAccountId(event.target.value)}>{accounts.map(account => <option key={account.id} value={account.id}>{account.name}</option>)}</select></label> : <div className="quick-no-account"><p>Cadastre uma conta para lançar receita ou despesa.</p><button type="button" className="capture" onClick={onManageAccounts}>Abrir contas</button></div>}
         <label>Categoria<select aria-label="Categoria do lançamento" value={category} onChange={event => setCategory(event.target.value)}>{categories.map(item => <option key={item} value={item}>{item}</option>)}</select></label>
