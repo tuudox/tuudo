@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { ArrowLeft, ArrowRight, BookOpen, Check, CheckCircle2, ChevronRight, Flame, Headphones, LockKeyhole, RotateCcw, Sparkles, Volume2, Zap } from 'lucide-react';
 import { CEFR_LEVELS, completeEnglishLesson, englishCourseProgress, englishLessons, englishStreak, recordEnglishExam, todayEnglishDate, type EnglishFocus, type EnglishLesson, type EnglishLevel, type EnglishSkill } from './english-data';
 import { useEnglishStudy } from './useEnglishStudy';
@@ -8,6 +8,16 @@ type Props={userId?:string};
 const focusLabel=(focus:EnglishFocus)=>focus==='personal'?'Pessoal':focus==='work'?'Profissional':'Pessoal e profissional';
 const focusColor=(focus:EnglishLesson['focus'])=>focus==='work'?'work':focus==='personal'?'personal':'shared';
 const levelDescription=(level:EnglishLevel)=>CEFR_LEVELS.find(item=>item.id===level)?.canDo||'';
+function chooseEnglishVoice(voices:SpeechSynthesisVoice[]){
+  const english=voices.filter(voice=>voice.lang.toLowerCase().startsWith('en-'));
+  const american=english.filter(voice=>voice.lang.toLowerCase()==='en-us');
+  const candidates=american.length?american:english;
+  const quality=(voice:SpeechSynthesisVoice)=>{
+    const name=voice.name.toLowerCase();
+    return (voice.lang.toLowerCase()==='en-us'?20:0)+(/natural|premium|enhanced/.test(name)?80:0)+(/aria|ava|samantha|siri|google us english/.test(name)?25:0);
+  };
+  return candidates.sort((a,b)=>quality(b)-quality(a))[0]||null;
+}
 
 export function EnglishScreen({userId}:Props){
   const {state,update,status,error,retry}=useEnglishStudy(userId);
@@ -34,6 +44,14 @@ export function EnglishScreen({userId}:Props){
   const [minutesDraft,setMinutesDraft]=useState<5|10|15>(state.dailyMinutes);
   const [showSettings,setShowSettings]=useState(false);
   const [speechError,setSpeechError]=useState('');
+  const [englishVoice,setEnglishVoice]=useState<SpeechSynthesisVoice|null>(null);
+  useEffect(()=>{
+    if(!('speechSynthesis' in window))return;
+    const loadVoices=()=>setEnglishVoice(chooseEnglishVoice(window.speechSynthesis.getVoices()));
+    loadVoices();window.speechSynthesis.addEventListener('voiceschanged',loadVoices);
+    const retry=window.setTimeout(loadVoices,700);
+    return ()=>{window.clearTimeout(retry);window.speechSynthesis.removeEventListener('voiceschanged',loadVoices);};
+  },[]);
   const availableLessons=useMemo(()=>englishLessons.filter(item=>state.focus==='both'||item.focus==='both'||item.focus===state.focus),[state.focus]);
   const course=useMemo(()=>englishCourseProgress(availableLessons,state.level,state.completedLessonIds,state.examResults),[availableLessons,state.level,state.completedLessonIds,state.examResults]);
   const lessons=course.courseLessons;
@@ -52,7 +70,15 @@ export function EnglishScreen({userId}:Props){
   function speak(text:string){
     setSpeechError('');
     if(!('speechSynthesis' in window)){setSpeechError('A leitura em voz alta não está disponível neste navegador.');return;}
-    window.speechSynthesis.cancel();const voice=new SpeechSynthesisUtterance(text);voice.lang='en-US';voice.rate=.88;window.speechSynthesis.speak(voice);
+    const speaker=window.speechSynthesis;
+    speaker.cancel();
+    const utterance=new SpeechSynthesisUtterance(text);
+    const voice=chooseEnglishVoice(speaker.getVoices())||englishVoice;
+    if(voice){utterance.voice=voice;utterance.lang=voice.lang;}
+    else utterance.lang='en-US';
+    utterance.rate=.93;utterance.pitch=1;
+    utterance.onerror=event=>{if(event.error!=='canceled'&&event.error!=='interrupted')setSpeechError('Não foi possível iniciar a voz em inglês. Verifique se há uma voz inglesa ativada nas configurações do aparelho.');};
+    speaker.speak(utterance);
   }
   function nextPhrase(markKnown:boolean){
     if(!activeLesson)return;
