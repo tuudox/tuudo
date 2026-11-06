@@ -128,20 +128,30 @@ export function editRecurringExpense(data:FinanceData,input:EntryInput,scope:Exp
   return {...data,accounts,movements:data.movements.map(item=>updatedIds.has(item.id)?updated.find(value=>value.id===item.id)!:item),expenseRecurring:(data.expenseRecurring||[]).map(item=>item.id===plan.id?nextPlan:item),edited:true};
 }
 
-export function removeEntry(data: FinanceData, id: string): FinanceData {
-  if (data.invoiceLinks?.some(l => l.movementIds.includes(id))) throw new Error('Desvincule este pagamento em Faturas antes de excluir. A despesa será preservada.');
+export function removeEntry(data: FinanceData, id: string, scope: ExpenseScope = 'one'): FinanceData {
   const movement = data.movements.find(m => m.id === id);
   const transfer = data.transfers.find(t => t.id === id);
   if (!movement && !transfer) throw new Error('Esse lançamento já não está disponível.');
+  const targets=movement?.recurringId&&scope==='future'&&movement.occurrenceMonth
+    ?data.movements.filter(item=>item.recurringId===movement.recurringId&&Boolean(item.occurrenceMonth)&&item.occurrenceMonth!>=movement.occurrenceMonth!)
+    :movement?[movement]:[];
+  const targetIds=new Set(targets.map(item=>item.id));
+  if (data.invoiceLinks?.some(link => link.movementIds.some(movementId=>targetIds.has(movementId)||movementId===id))) throw new Error('Desvincule este pagamento em Faturas antes de excluir. A despesa será preservada.');
   const accounts = data.accounts.map(account => {
-    let delta = 0;
-    if (movement && movement.status === 'pago' && movement.accountId === account.id) delta = movement.type === 'receita' ? -movement.cents : movement.cents;
+    let delta = targets.filter(item=>item.status==='pago'&&item.accountId===account.id).reduce((sum,item)=>sum+(item.type==='receita'?-item.cents:item.cents),0);
     if (transfer && transfer.status === 'pago') {
       if (transfer.fromId === account.id) delta += transfer.cents;
       if (transfer.toId === account.id) delta -= transfer.cents;
     }
     return { ...account, balance: account.balance + delta };
   });
-  const expenseRecurring=movement?.recurringId&&movement.occurrenceMonth?(data.expenseRecurring||[]).map(plan=>plan.id===movement.recurringId&&!plan.skippedMonths.includes(movement.occurrenceMonth!)?{...plan,skippedMonths:[...plan.skippedMonths,movement.occurrenceMonth!]}:plan):data.expenseRecurring;
-  return { ...data, accounts, movements: data.movements.filter(item => item.id !== id), transfers: data.transfers.filter(item => item.id !== id), expenseRecurring, edited: true };
+  const expenseRecurring=movement?.recurringId&&movement.occurrenceMonth?(data.expenseRecurring||[]).map(item=>{
+    if(item.id!==movement.recurringId)return item;
+    if(scope==='future'){
+      const previous=shiftMonth(movement.occurrenceMonth!,-1);
+      return {...item,endMonth:item.endMonth&&item.endMonth<previous?item.endMonth:previous};
+    }
+    return item.skippedMonths.includes(movement.occurrenceMonth!)?item:{...item,skippedMonths:[...item.skippedMonths,movement.occurrenceMonth!]};
+  }):data.expenseRecurring;
+  return { ...data, accounts, movements: data.movements.filter(item => !targetIds.has(item.id)&&item.id!==id), transfers: data.transfers.filter(item => item.id !== id), expenseRecurring, edited: true };
 }
