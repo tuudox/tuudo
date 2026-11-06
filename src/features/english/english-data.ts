@@ -36,7 +36,7 @@ export const englishLessons:EnglishLesson[]=[
     {id:'day-like',english:'I like spending time with my family.',portuguese:'Eu gosto de passar tempo com a minha família.',tip:'Depois de like, o verbo com -ing é muito comum: like spending.'},
   ],question:'Como dizer “Eu tenho um filho”?',options:['I am a son.','I have a son.','I make a son.'],answer:1,explanation:'I have a son = Eu tenho um filho.',activities:[
     {kind:'complete',prompt:'Complete: “I usually ___ up at six.”',options:['wake','wakes','waking'],answer:'wake',explanation:'Com I, use wake: I usually wake up.'},
-    {kind:'order',prompt:'Monte a pergunta sobre o tempo livre.',tokens:['your','time?','What','do','you','like','to','do','in','free','the'],answer:'What do you like to do in your free time?',explanation:'What do you like to do in your free time? = O que você gosta de fazer no tempo livre?'},
+    {kind:'order',prompt:'Monte a pergunta sobre o tempo livre.',tokens:['your','time?','What','do','you','like','to','do','in','free'],answer:'What do you like to do in your free time?',explanation:'What do you like to do in your free time? = O que você gosta de fazer no tempo livre?'},
   ]},
   {id:'work-routine',title:'Explique seu trabalho',subtitle:'Fale da escala e das atividades a bordo.',minutes:9,focus:'work',level:'A2',phrases:[
     {id:'work-platform',english:'I work on an oil platform.',portuguese:'Eu trabalho em uma plataforma de petróleo.',tip:'Use on com plataformas e embarcações: on a platform, on a ship.'},
@@ -72,7 +72,7 @@ export const englishLessons:EnglishLesson[]=[
     {id:'travel-check',english:'Is this the right way to the airport?',portuguese:'Este é o caminho certo para o aeroporto?',tip:'The right way significa o caminho certo.'},
   ],question:'Como dizer “Você poderia me ajudar, por favor”?',options:['Could you help me, please?','Can I help you?','Where can I help?'],answer:0,explanation:'Could you help me, please? = Você poderia me ajudar, por favor.',activities:[
     {kind:'complete',prompt:'Complete: “I have a ___.”',options:['reservation','reserve','reserved'],answer:'reservation',explanation:'Reservation é o substantivo “reserva”.'},
-    {kind:'order',prompt:'Monte a pergunta: “Este é o caminho certo para o aeroporto?”',tokens:['the','way','Is','to','airport?','this','right'],answer:'Is this the right way to the airport?',explanation:'Is this the right way to…? serve para confirmar se este é o caminho certo.'},
+    {kind:'order',prompt:'Monte a pergunta: “Este é o caminho certo para o aeroporto?”',tokens:['the','way','Is','to','airport?','this','right','the'],answer:'Is this the right way to the airport?',explanation:'Is this the right way to…? serve para confirmar se este é o caminho certo.'},
   ]},
   {id:'opinions-solutions',title:'Apresente uma opinião e uma solução',subtitle:'Converse sobre situações do dia a dia e proponha próximos passos no trabalho.',minutes:11,focus:'both',level:'B2',phrases:[
     {id:'b2-perspective',english:'From my perspective, we should review the schedule.',portuguese:'Na minha opinião, deveríamos revisar a escala.',tip:'From my perspective introduz uma opinião de forma clara e profissional.'},
@@ -102,6 +102,7 @@ export const englishLessons:EnglishLesson[]=[
     {kind:'order',prompt:'Monte uma frase que compare nuances.',tokens:['distinction','direct','a','There','being','is','between','subtle','and','dismissive.','being'],answer:'There is a subtle distinction between being direct and being dismissive.',explanation:'Subtle distinction nomeia uma diferença pequena, mas significativa.'},
   ]},
 ];
+
 
 const validDate=(value:unknown):value is string=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(Date.parse(`${value}T12:00:00Z`))&&new Date(`${value}T12:00:00Z`).toISOString().slice(0,10)===value;
 export function normalizeEnglishStudy(value:unknown):EnglishStudy{
