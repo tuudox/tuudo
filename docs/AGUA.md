@@ -4,7 +4,7 @@ Em **Hoje → Consumo de água** (ou **Mais → Consumo de água**) a pessoa def
 
 ## Lembretes push
 
-Os lembretes são enviados pelo backend entre os horários definidos, a cada intervalo selecionado, no fuso `America/Sao_Paulo`. O serviço para os avisos do dia quando o consumo registrado atinge a meta. O push precisa estar permitido e ativado em cada aparelho; no iPhone, o TUUDO deve estar instalado pela opção “Adicionar à Tela de Início”. O navegador pode atrasar notificações por causa das políticas de energia e conectividade do sistema.
+Os lembretes são enviados pelo backend entre os horários definidos, a cada intervalo selecionado, no fuso `America/Sao_Paulo`. Aos sábados e domingos, o início é às 8h ou no horário configurado, se ele for posterior. O serviço para os avisos do dia quando o consumo registrado atinge a meta. O push precisa estar permitido e ativado em cada aparelho; no iPhone, o TUUDO deve estar instalado pela opção “Adicionar à Tela de Início”. O navegador pode atrasar notificações por causa das políticas de energia e conectividade do sistema.
 
 Para ativar a rotina no projeto:
 

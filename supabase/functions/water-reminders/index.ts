@@ -49,12 +49,16 @@ Deno.serve(async request => {
     for (const row of subscriptionsResult.data || []) { const item = row as Subscription & { user_id: string }; if (allowedEndpoint(item.endpoint)) subscriptionsByUser.set(item.user_id, [...(subscriptionsByUser.get(item.user_id) || []), item]); }
     const telegramEnabled = new Set((telegramPrefsResult.data || []).map(row => row.user_id));
     const chatByUser = new Map((telegramConnectionsResult.data || []).map(row => [row.user_id, String(row.chat_id)]));
+    const weekday = new Date(`${now.date}T12:00:00Z`).getUTCDay();
+    const isWeekend = weekday === 0 || weekday === 6;
     const eligible = (prefsResult.data || []).map(row => {
       const pref = row as WaterPreference;
-      const start = minutes(pref.start_time), end = minutes(pref.end_time), offset = now.minute - start;
+      const configuredStart = minutes(pref.start_time), start = isWeekend ? Math.max(configuredStart, 8 * 60) : configuredStart;
+      const startTime = start < 0 ? pref.start_time : `${String(Math.floor(start / 60)).padStart(2, '0')}:${String(start % 60).padStart(2, '0')}`;
+      const end = minutes(pref.end_time), offset = now.minute - start;
       const push = Boolean(pref.enabled && vapid && (subscriptionsByUser.get(pref.user_id) || []).length);
       const telegram = Boolean(telegramEnabled.has(pref.user_id) && telegramToken && chatByUser.has(pref.user_id));
-      return { ...pref, push, telegram, offset, slot: Math.floor(offset / 15), inWindow: start >= 0 && end > start && offset >= 0 && offset < end - start };
+      return { ...pref, start_time: startTime, push, telegram, offset, slot: Math.floor(offset / 15), inWindow: start >= 0 && end > start && offset >= 0 && offset < end - start };
     }).filter(item => item.inWindow && (item.push || item.telegram));
     if (!eligible.length) return Response.json({ sent: 0 });
     const nextDate = new Date(`${now.date}T12:00:00Z`); nextDate.setUTCDate(nextDate.getUTCDate() + 1);
