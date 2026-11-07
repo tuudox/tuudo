@@ -468,13 +468,26 @@ html[data-theme="dark"] .expense-heatmap-day.level-4,html[data-theme="dark"] .ex
 .report-budget-row>div:first-child { display:flex; justify-content:space-between; gap:10px; margin-bottom:7px; }
 .report-budget-row b { color:var(--ink); font-size:.86rem; }.report-budget-row span { color:var(--muted); font-size:.78rem; text-align:right; }
 .report-budget-row .budget-track { margin-top:0; height:7px; }
+.report-category-budget-panel { grid-column:1/-1; }
+.report-category-budget-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px 28px; margin-top:20px; }
+.report-category-budget-row { display:grid; gap:7px; min-width:0; }
+.report-category-budget-heading,.report-category-budget-meta { display:flex; align-items:baseline; justify-content:space-between; gap:10px; }
+.report-category-budget-heading b { color:var(--ink); font-size:.9rem; }
+.report-category-budget-heading span,.report-category-budget-meta { color:var(--muted); font-size:.78rem; }
+.report-category-budget-meta b { color:#4e9b8d; font-size:.76rem; }
+.report-category-budget-meta b.near { color:#d1a33c; }
+.report-category-budget-meta b.over { color:#d76d66; }
+.report-category-budget-row .budget-track,.report-category-budget-row .report-bar-track { height:8px; margin-top:0; }
+.report-category-budget-row .budget-track i { display:block; height:100%; border-radius:inherit; background:#4e9b8d; }
+.report-category-budget-row .budget-track i.near { background:#dcae45; }
+.report-category-budget-row .budget-track i.over { background:#c85d56; }
 .reports-insights { display:grid; grid-template-columns:42px minmax(0,1fr); gap:14px; padding:20px 22px; border:1px solid var(--line); border-radius:17px; background:#f4f8f9; }
 .reports-insights-icon { display:grid; place-items:center; width:40px; height:40px; border-radius:13px; color:var(--deep); background:#f2ce63; }
 .reports-insights .eyebrow { color:var(--muted); font-size:.72rem; }
 .reports-insights h3 { margin:3px 0 10px; color:var(--ink); font:500 1.05rem Sora,sans-serif; }
 .reports-insights ul { display:grid; gap:7px; margin:0; padding-left:19px; color:var(--muted); font-size:.9rem; line-height:1.45; }
 .reports-insights li::marker { color:#4e9b8d; }
-@media(max-width:900px) { .reports-overview { grid-template-columns:repeat(2,minmax(0,1fr)); }.reports-grid { grid-template-columns:minmax(0,1fr); }.report-trend-panel,.report-category-panel { grid-column:auto; }.report-comparison-value { margin-top:12px; } }
+@media(max-width:900px) { .reports-overview { grid-template-columns:repeat(2,minmax(0,1fr)); }.reports-grid { grid-template-columns:minmax(0,1fr); }.report-trend-panel,.report-category-panel,.report-category-budget-panel { grid-column:auto; }.report-category-budget-list { grid-template-columns:1fr; }.report-comparison-value { margin-top:12px; } }
 @media(max-width:600px) { .reports-hero { grid-template-columns:minmax(0,1fr) auto; padding:20px; gap:12px; }.reports-hero>svg { width:28px; }.reports-hero-controls { align-items:flex-start; flex-wrap:wrap; gap:10px; }.reports-hero-controls .finance-month { gap:5px; }.reports-hero-controls .finance-month h3 { min-width:112px; font-size:.88rem; }.reports-hero-controls .finance-month button { width:32px; height:32px; }.reports-overview { grid-template-columns:1fr 1fr; gap:9px; }.reports-overview article { padding:14px; }.reports-overview article strong { font-size:1.05rem; }.reports-overview article small { line-height:1.4; }.reports-projection { align-items:flex-start; flex-direction:column; gap:14px; padding:17px; }.reports-projection-value { justify-items:start; max-width:none; text-align:left; }.report-panel { padding:17px; }.report-trend-chart { gap:4px; height:155px; }.report-trend-bars { gap:3px; padding:0 2px; }.report-trend-panel .finance-section-title { flex-direction:column; }.reports-insights { grid-template-columns:34px minmax(0,1fr); gap:10px; padding:16px; }.reports-insights-icon { width:34px; height:34px; }.reports-insights ul { font-size:.84rem; } }
 @media(max-width:600px) { .expense-heatmap-panel { gap:13px; }.expense-heatmap-weekdays,.expense-heatmap-grid { gap:5px; }.expense-heatmap-day { min-height:54px; padding:6px 5px; border-radius:9px; }.expense-heatmap-day>b { font-size:.7rem; }.expense-heatmap-empty { min-height:54px; }.expense-heatmap-footer { align-items:flex-start; flex-direction:column; gap:9px; }.expense-heatmap-footer>p { text-align:left; }.expense-heatmap-detail { grid-template-columns:1fr; gap:12px; }.expense-heatmap-detail>p { grid-column:1; } }
 .investment-list article { grid-template-columns:1fr; }

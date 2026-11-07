@@ -48,6 +48,9 @@ export function ReportsScreen({ data, month: initialMonth, currency: initialCurr
   const hasTransactions = current.income !== 0 || current.expenses !== 0 || current.investmentBuys !== 0 || current.investmentSales !== 0;
   const budgetKey = `${userId || ''}:${month}:${currency}`;
   const budgets = budgetState.key === budgetKey ? budgetState.rows : {};
+  const categoryRows = [...new Set([...current.byCategory.map(([category])=>category),...Object.entries(budgets).filter(([,limit])=>limit>0).map(([category])=>category)])]
+    .map(category=>{const spent=currentCategoryValues.get(category)||0,limit=budgets[category]||0;return {category,spent,limit,share:categorySpend?Math.round(spent/categorySpend*100):0,limitPercent:limit?Math.round(spent/limit*100):0};})
+    .sort((a,b)=>b.spent-a.spent||a.category.localeCompare(b.category,'pt-BR'));
 
   useEffect(() => {
     let active = true;
@@ -133,22 +136,14 @@ export function ReportsScreen({ data, month: initialMonth, currency: initialCurr
         {categoryChanges.length > 0 && <div className="report-category-changes"><h4>Maiores mudanças por categoria</h4>{categoryChanges.map(item => <div key={item.category}><span>{item.category}</span><b className={item.cents > 0 ? 'is-negative' : 'is-positive'}>{item.cents > 0 ? '+' : '−'}{money(Math.abs(item.cents), currency)}</b></div>)}<small>Diferença entre os valores registrados nos dois meses.</small></div>}
       </section>
 
-      <section className="panel report-panel report-category-panel" aria-labelledby="report-category-title">
-        <div className="finance-section-title"><div><h3 id="report-category-title"><PieChart size={18}/> Despesas por categoria</h3><p>{monthLabel(month)} · conta e cartão sem duplicar pagamentos</p></div><span>{current.byCategory.length} categorias</span></div>
-        {current.byCategory.length ? <div className="report-bars">{current.byCategory.map(([category, value]) => {
-          const percent = categorySpend ? Math.round(value / categorySpend * 100) : 0;
-          return <div className="report-bar-row" key={category}><div><b>{category}</b><span>{money(value, currency)} · {percent}%</span></div><div className="report-bar-track"><i style={{ width: `${Math.max(2, percent)}%` }}/></div></div>;
-        })}</div> : <p className="finance-empty">Ainda não há despesas para analisar neste mês.</p>}
+      <section className="panel report-panel report-category-panel report-category-budget-panel" aria-labelledby="report-category-title">
+        <div className="finance-section-title"><div><h3 id="report-category-title"><PieChart size={18}/> Despesas e limites por categoria</h3><p>{monthLabel(month)} · valores sem duplicar pagamentos</p></div><span>{categoryRows.length} categorias</span></div>
+        {categoryRows.length ? <div className="report-category-budget-list">{categoryRows.map(({category,spent,limit,share,limitPercent})=>{
+          const hasLimit=limit>0&&currency==='BRL';
+          const barPercent=hasLimit?limitPercent:share;
+          return <article className="report-category-budget-row" key={category}><div className="report-category-budget-heading"><b>{category}</b><span>{money(spent,currency)} · {share}% do total</span></div><div className="report-category-budget-meta">{hasLimit?<><span>Limite {money(limit,currency)}</span><b className={limitPercent>=100?'over':limitPercent>=80?'near':''}>{limitPercent}% utilizado</b></>:<span>Sem limite definido</span>}</div><div className={hasLimit?'budget-track':'report-bar-track'} aria-label={hasLimit?`${limitPercent}% do limite utilizado`:`${share}% do total de despesas`}><i className={hasLimit?(limitPercent>=100?'over':limitPercent>=80?'near':''):''} style={{width:`${Math.min(100,Math.max(0,barPercent))}%`}}/></div></article>;
+        })}</div> : <p className="finance-empty">Ainda não há despesas nem limites para analisar neste mês.</p>}
       </section>
-
-      {Object.values(budgets).some(limit => limit > 0) && currency === 'BRL' ? <section className="panel report-panel report-budget-panel" aria-labelledby="report-budget-title">
-        <div className="finance-section-title"><div><h3 id="report-budget-title">Orçamento do mês</h3><p>Realizado e previsto por categoria</p></div></div>
-        <div className="report-budget-list">{Object.entries(budgets).filter(([, limit]) => limit > 0).sort((a, b) => (current.byCategory.find(([name]) => name === b[0])?.[1] || 0) - (current.byCategory.find(([name]) => name === a[0])?.[1] || 0)).map(([category, limit]) => {
-          const spent = current.byCategory.find(([name]) => name === category)?.[1] || 0;
-          const percent = Math.round(spent / limit * 100);
-          return <div className="report-budget-row" key={category}><div><b>{category}</b><span>{money(spent, currency)} de {money(limit, currency)} · {percent}%</span></div><div className="budget-track"><span className={percent >= 100 ? 'over' : percent >= 80 ? 'near' : ''} style={{ width: `${Math.min(100, Math.max(0, percent))}%` }}/></div></div>;
-        })}</div>
-      </section> : null}
 
       {currency === 'BRL' && (current.investmentBuys || current.investmentSales || current.dividends) ? <section className="panel report-panel report-investment-panel" aria-labelledby="report-investment-title">
         <div className="finance-section-title"><div><h3 id="report-investment-title">Movimentos de investimentos</h3><p>Operações registradas no período · valores convertidos para reais</p></div></div>
