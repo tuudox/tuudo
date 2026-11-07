@@ -1,8 +1,9 @@
 import {useMemo,useRef,useState,type ChangeEvent,type FormEvent} from 'react';
 import {AlertTriangle,CheckCircle2,ClipboardCheck,FileUp,Link2,Unlink2,UploadCloud} from 'lucide-react';
 import {money,type FinanceData,type StatementImport,type StatementLine} from './finance-data';
-import {importStatement,importUnmatchedStatementLines,linkStatementLine,parseStatementBalance,parseStatementCsv,removeStatementImport,saveAccountReconciliation,statementCandidates,unlinkStatementLine,type StatementCandidate} from './reconciliation-actions';
+import {importStatement,importUnmatchedStatementLines,linkStatementLine,parseStatementBalance,parseStatementCsv,parseStatementPdfText,removeStatementImport,saveAccountReconciliation,statementCandidates,unlinkStatementLine,type StatementCandidate} from './reconciliation-actions';
 import {maskAmount} from './entry-actions';
+import {extractStatementPdfText} from './statement-pdf';
 
 function todayLocal(){const date=new Date();return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;}
 function displayDate(value:string){return value.split('-').reverse().join('/');}
@@ -23,6 +24,7 @@ export function AccountReconciliation({data,onChange}:{data:FinanceData;onChange
   const [notice,setNotice]=useState('');
   const [statementError,setStatementError]=useState('');
   const [statementNotice,setStatementNotice]=useState('');
+  const [statementProcessing,setStatementProcessing]=useState(false);
   const [selectedImportId,setSelectedImportId]=useState('');
   const [selectedCandidates,setSelectedCandidates]=useState<Record<string,string>>({});
   const [statementCategories,setStatementCategories]=useState<Record<string,string>>({});
@@ -51,15 +53,17 @@ export function AccountReconciliation({data,onChange}:{data:FinanceData;onChange
       setStatementBalance('');setNote('');setNotice('Conferência registrada. O saldo da conta não foi alterado.');
     }catch(err){setError(err instanceof Error?err.message:'Confira os dados e tente novamente.');}
   }
-  function uploadStatement(event:ChangeEvent<HTMLInputElement>){
+  async function uploadStatement(event:ChangeEvent<HTMLInputElement>){
     const file=event.target.files?.[0];if(!file||!account)return;
-    setStatementError('');setStatementNotice('');
-    void file.text().then(raw=>{
-      const lines=parseStatementCsv(raw);const batchId=crypto.randomUUID();
+    setStatementError('');setStatementNotice('');setStatementProcessing(true);
+    try{
+      const isPdf=file.type==='application/pdf'||file.name.toLocaleLowerCase('pt-BR').endsWith('.pdf');
+      const raw=isPdf?await extractStatementPdfText(file):await file.text();
+      const lines=isPdf?parseStatementPdfText(raw):parseStatementCsv(raw);const batchId=crypto.randomUUID();
       const next=importStatement(data,{accountId:account.id,sourceName:file.name,raw,lines,id:batchId,rowIds:lines.map(()=>crypto.randomUUID())});
       onChange(next);setSelectedImportId(batchId);setSelectedCandidates({});setStatementNotice(`Extrato importado: ${lines.length} linhas, ${next.statementImports?.find(batch=>batch.id===batchId)?.rows.filter(row=>row.matchedMovementId||row.matchedTransferId).length||0} vínculos automáticos.`);
-    }).catch(reason=>setStatementError(reason instanceof Error?reason.message:'Não foi possível ler o CSV.'))
-      .finally(()=>{if(fileRef.current)fileRef.current.value='';});
+    }catch(reason){setStatementError(reason instanceof Error?reason.message:'Não foi possível ler o extrato.');}
+    finally{setStatementProcessing(false);if(fileRef.current)fileRef.current.value='';}
   }
   function linkLine(batch:StatementImport,line:StatementLine){
     const key=selectedCandidates[line.id];const candidate=statementCandidates(data,batch.accountId,line,line.id).find(item=>`${item.kind}:${item.id}`===key);
@@ -85,10 +89,10 @@ export function AccountReconciliation({data,onChange}:{data:FinanceData;onChange
     <header className="reconciliation-hero"><div><span className="eyebrow">SALDOS E EXTRATOS</span><h2 id="reconciliation-title">Conciliação de contas</h2><p>Compare os itens do extrato com seus lançamentos, encontre diferenças e confira o saldo final da conta.</p></div><ClipboardCheck size={34} aria-hidden="true"/></header>
     {!activeAccounts.length?<p className="panel reconciliation-empty">Cadastre uma conta em Cadastros para começar a conferir saldos.</p>:<>
       <section className="panel statement-match-panel" aria-labelledby="statement-match-title">
-        <div className="finance-section-title"><div><h3 id="statement-match-title">Conciliar lançamentos do extrato</h3><p>Importe um CSV do banco; o TUUDO sugere vínculos por valor e data para você revisar.</p></div><button type="button" className="secondary statement-upload-trigger" onClick={()=>fileRef.current?.click()}><UploadCloud size={17}/>Importar extrato</button></div>
-        <input ref={fileRef} className="statement-file-input" type="file" accept=".csv,text/csv" aria-label="Selecionar extrato CSV" onChange={uploadStatement}/>
+        <div className="finance-section-title"><div><h3 id="statement-match-title">Conciliar lançamentos do extrato</h3><p>Importe um extrato em CSV ou PDF. O TUUDO sugere vínculos por valor e data para você revisar.</p></div><button type="button" className="secondary statement-upload-trigger" disabled={statementProcessing} onClick={()=>fileRef.current?.click()}><UploadCloud size={17}/>{statementProcessing?'Lendo extrato…':'Importar extrato'}</button></div>
+        <input ref={fileRef} className="statement-file-input" type="file" accept=".csv,text/csv,.pdf,application/pdf" aria-label="Selecionar extrato CSV ou PDF" onChange={event=>void uploadStatement(event)}/>
         <label className="statement-account-label">Conta do extrato<select aria-label="Conta da conciliação" value={account?.id||''} onChange={event=>{setAccountId(event.target.value);setSelectedImportId('');setStatementError('');setStatementNotice('');}}>{activeAccounts.map(item=><option key={item.id} value={item.id}>{item.name} · {item.currency}</option>)}</select></label>
-        <p className="statement-import-hint"><FileUp size={15}/> CSV com colunas <b>Data, Descrição e Valor</b> ou <b>Data, Descrição, Débito e Crédito</b>. Débitos podem vir negativos ou identificados como “D”; créditos como positivos ou “C”. O arquivo fica no TUUDO e entra no backup completo.</p>
+        <p className="statement-import-hint"><FileUp size={15}/> <span><b>CSV:</b> Data, Descrição e Valor ou colunas Débito e Crédito. <b>PDF:</b> extrato digital com texto selecionável, até 10 MB e 100 páginas; PDF escaneado não é lido. Revise as linhas antes de importar itens. O arquivo original não é enviado a terceiros.</span></p>
         {batches.length>0&&<>
           <div className="statement-batch-controls"><label>Extrato importado<select aria-label="Extrato importado" value={currentBatch?.id||''} onChange={event=>setSelectedImportId(event.target.value)}>{batches.map(batch=><option key={batch.id} value={batch.id}>{batch.sourceName} · {displayDate(batch.startDate)} a {displayDate(batch.endDate)}</option>)}</select></label>{currentBatch&&<button type="button" className="statement-remove" onClick={()=>removeBatch(currentBatch)}>Excluir extrato</button>}</div>
           {currentBatch&&<>
@@ -108,7 +112,7 @@ export function AccountReconciliation({data,onChange}:{data:FinanceData;onChange
             <section className="statement-app-only" aria-labelledby="statement-app-only-title"><div className="finance-section-title"><div><h4 id="statement-app-only-title">Lançamentos do TUUDO sem par no extrato</h4><p>Itens pagos da conta entre {displayDate(currentBatch.startDate)} e {displayDate(currentBatch.endDate)}.</p></div></div>{matchingTotals.appOnly.length?<ul>{matchingTotals.appOnly.map(item=><li key={`${item.kind}:${item.id}`}><span>{item.description}<small>{displayDate(item.date)} · {item.kind==='transfer'?'Transferência':'Lançamento'}</small></span><strong>{money(item.signedCents,account?.currency)}</strong></li>)}</ul>:<p className="reconciliation-empty">Nenhum lançamento pago sem correspondência nesse período.</p>}</section>
           </>}
         </>}
-        {!batches.length&&<div className="statement-empty"><FileUp size={22}/><p>Nenhum extrato importado para esta conta.</p><small>Ao importar, os valores serão comparados sem alterar o saldo nem criar lançamentos automaticamente.</small><button type="button" className="secondary" onClick={()=>fileRef.current?.click()}>Escolher arquivo CSV</button></div>}
+        {!batches.length&&<div className="statement-empty"><FileUp size={22}/><p>Nenhum extrato importado para esta conta.</p><small>Os lançamentos serão comparados sem alterar saldo ou criar registros automaticamente. Aceita CSV e PDF digital.</small><button type="button" className="secondary" disabled={statementProcessing} onClick={()=>fileRef.current?.click()}>{statementProcessing?'Lendo extrato…':'Escolher CSV ou PDF'}</button></div>}
         {statementError&&<p role="alert" className="form-error">{statementError}</p>}{statementNotice&&<p role="status" className="entry-feedback">{statementNotice}</p>}
       </section>
       <section className="panel reconciliation-form-panel" aria-label="Nova conferência de saldo">

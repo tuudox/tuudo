@@ -91,8 +91,8 @@ As posições importadas são uma fotografia do saldo-base. Para evitar reaplica
 Validação: testes cobrem compra, venda, provento em USD, limite da posição, data-base, débito/crédito da conta, edição e exclusão sem duplicar o efeito, moeda incompatível, preservação das contas vinculadas e backup completo; teste de fluxo em celular confirma a atualização do saldo NOMAD.
 
 
-## Importação assistida de extrato CSV
-Na Conciliação, os itens sem correspondência podem ser revisados por categoria e importados em lote como receitas ou despesas pagas conforme o sinal do extrato. Descrições idênticas a um lançamento existente, na mesma conta, data, tipo e valor, são vinculadas em vez de duplicadas. Os saldos atuais não são alterados, pois a importação serve para completar o histórico já representado pelo saldo-base. Itens ambíguos devem ser revisados antes de importar; extratos em CSV, não PDF/OFX, são aceitos nesta etapa.
+## Importação assistida de extrato CSV ou PDF
+Na Conciliação, os itens sem correspondência podem ser revisados por categoria e importados em lote como receitas ou despesas pagas conforme o sinal do extrato. Descrições idênticas a um lançamento existente, na mesma conta, data, tipo e valor, são vinculadas em vez de duplicadas. Os saldos atuais não são alterados, pois a importação serve para completar o histórico já representado pelo saldo-base. Itens ambíguos devem ser revisados antes de importar. Além de CSV, são aceitos PDFs digitais de até 10 MB e 100 páginas com texto selecionável; a extração é local no aparelho, sem IA e sem envio do arquivo a terceiros. PDFs escaneados sem camada de texto e OFX não são aceitos. A integração do Telegram não importa extratos: nela, fotos de comprovantes geram prévias de despesas separadas da conciliação.
 
 ## Metas e simulador
 A nova visão Metas e custos guarda metas de economia dentro do snapshot financeiro e acompanha o valor atualizado manualmente. Criar ou atualizar meta não movimenta contas. O simulador estima o custo acumulado a partir do gasto mensal, período e inflação anual informada; a inflação é uma hipótese editável, sem previsão de mercado ou cálculo de rendimento.

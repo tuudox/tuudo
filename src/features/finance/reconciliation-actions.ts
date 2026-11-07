@@ -96,6 +96,43 @@ export function parseStatementCsv(raw:string):ParsedStatementLine[]{
   return parsed;
 }
 
+const statementDatePattern=/\b(\d{1,2}[/.\-]\d{1,2}[/.\-]\d{4}|\d{4}-\d{2}-\d{2})\b/;
+const statementMoneyPattern=/(?:R\$\s*)?[+-]?\(?\d{1,3}(?:\.\d{3})*(?:,\d{2})\)?|(?:R\$\s*)?[+-]?\(?\d+(?:,\d{2})\)?/g;
+const statementDebitPattern=/\b(debito|d[eé]bito|sa[ií]da|saque|compra|pagamento|tarifa|enviado|enviada|transfer[eê]ncia enviada)\b/i;
+const statementCreditPattern=/\b(cr[eé]dito|entrada|dep[oó]sito|recebido|recebida|sal[aá]rio|estorno|transfer[eê]ncia recebida)\b/i;
+
+export function parseStatementPdfText(raw:string):ParsedStatementLine[]{
+  const text=raw.replace(/\u0000/g,' ').replace(/[\t ]+/g,' ').trim();
+  if(!text)throw new Error('O PDF não contém texto selecionável. Envie um PDF digital ou um extrato CSV.');
+  if(text.length>5_000_000)throw new Error('O texto do PDF ultrapassa o limite de 5 MB.');
+  const rows:string[]=[];let active='';
+  for(const line of text.split(/\r?\n/).map(value=>value.trim()).filter(Boolean)){
+    if(statementDatePattern.test(line)){if(active)rows.push(active);active=line;}
+    else if(active&&!/^(saldo (?:anterior|final|do dia)|total|p[aá]gina \d+)/i.test(line))active+=` ${line}`;
+  }
+  if(active)rows.push(active);
+  const parsed:ParsedStatementLine[]=[];
+  for(const row of rows){
+    const dateMatch=row.match(statementDatePattern);if(!dateMatch)continue;
+    const amountMatches=[...row.matchAll(statementMoneyPattern)];if(!amountMatches.length)continue;
+    const amounts=amountMatches.map(match=>({text:match[0],index:match.index||0}));
+    // Extratos com coluna de saldo costumam trazer o valor da operação antes do saldo final.
+    const amount=amounts.length>1?amounts.at(-2)!:amounts.at(-1)!;
+    const description=row.slice((dateMatch.index||0)+dateMatch[0].length,amount.index).replace(/[|•·-]+$/g,'').trim();
+    if(!description||/^(data|descri[cç][aã]o|hist[oó]rico|lan[cç]amento)$/i.test(description))continue;
+    try{
+      let signedCents=parseStatementAmount(amount.text);
+      const context=description.toLocaleLowerCase('pt-BR');
+      if(statementDebitPattern.test(context))signedCents=-Math.abs(signedCents);
+      else if(statementCreditPattern.test(context))signedCents=Math.abs(signedCents);
+      parsed.push({date:parseStatementDate(dateMatch[0]),description:description.slice(0,240),signedCents});
+    }catch{/* títulos, saldos e textos que não correspondem a lançamentos são ignorados */}
+  }
+  if(!parsed.length)throw new Error('Não encontrei linhas de movimentação reconhecíveis neste PDF. Use um extrato digital com data, descrição e valor, ou importe um CSV.');
+  if(parsed.length>5000)throw new Error('O PDF pode conter até 5.000 lançamentos por vez.');
+  return parsed;
+}
+
 function fingerprint(raw:string){let hash=2166136261;for(let i=0;i<raw.length;i++){hash^=raw.charCodeAt(i);hash=Math.imul(hash,16777619);}return (hash>>>0).toString(16).padStart(8,'0');}
 function targetKey(candidate:StatementCandidate){return `${candidate.kind}:${candidate.id}`;}
 function matchedKeys(data:FinanceData){return new Set((data.statementImports||[]).flatMap(batch=>batch.rows.flatMap(line=>line.matchedMovementId?[`movement:${line.matchedMovementId}`]:line.matchedTransferId?[`transfer:${line.matchedTransferId}`]:[])));}
