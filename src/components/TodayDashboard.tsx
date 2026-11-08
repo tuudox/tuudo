@@ -269,7 +269,7 @@ export function TodayDashboard({ tasks, loading, error, taskList, calendar, demo
             </div>
           </div>
           {doneThisWeek && <div className="today-movement-progress">
-            <div className="today-movement-progress-label"><strong>{doneThisWeek.weeklyWorkouts} de {doneThisWeek.weeklyTarget} treinos nesta semana</strong><span>Nível {doneThisWeek.level} · {doneThisWeek.xp} XP{doneThisWeek.weeklyCardioMinutes ? ` · ${doneThisWeek.weeklyCardioMinutes} min de cardio` : ''}</span></div>
+            <div className="today-movement-progress-label"><strong>{doneThisWeek.weeklyWorkouts} de {doneThisWeek.weeklyTarget} treinos nesta semana</strong><span>Nível {doneThisWeek.level} · {doneThisWeek.xp} XP{doneThisWeek.weeklyCardioMinutes ? ` · ${doneThisWeek.weeklyCardioMinutes.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} min de cardio` : ''}</span></div>
             <progress max={doneThisWeek.weeklyTarget} value={Math.min(doneThisWeek.weeklyWorkouts, doneThisWeek.weeklyTarget)} aria-label={`${Math.min(doneThisWeek.weeklyWorkouts, doneThisWeek.weeklyTarget)} de ${doneThisWeek.weeklyTarget} treinos nesta semana`} />
             <p>{doneThisWeek.weeklyWorkouts >= doneThisWeek.weeklyTarget ? 'Meta semanal alcançada. Continue no seu ritmo!' : `Falta${doneThisWeek.weeklyTarget - doneThisWeek.weeklyWorkouts === 1 ? '' : 'm'} ${doneThisWeek.weeklyTarget - doneThisWeek.weeklyWorkouts} treino${doneThisWeek.weeklyTarget - doneThisWeek.weeklyWorkouts === 1 ? '' : 's'} para alcançar sua meta.`}</p>
           </div>}
