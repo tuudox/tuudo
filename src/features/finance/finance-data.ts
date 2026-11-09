@@ -24,7 +24,7 @@ export type StatementLine = {id:string;date:string;description:string;signedCent
 export type StatementImport = {id:string;accountId:string;sourceName:string;fingerprint:string;importedAt:string;startDate:string;endDate:string;rows:StatementLine[]};
 export type FinancialGoal = {id:string;title:string;targetCents:number;currentCents:number;targetDate?:string;monthlyContributionCents?:number;createdAt:string};
 export type AllocationBucket = 'essential'|'important'|'flexible'|'reserve'|'goals'|'investments';
-export type FinancialAllocationPlan = {percentages:Record<AllocationBucket,number>;updatedAt:string};
+export type FinancialAllocationPlan = {percentages:Record<AllocationBucket,number>;categoryBuckets?:Record<string,AllocationBucket>;updatedAt:string};
 export type FinanceData = { accounts: Account[]; movements: Movement[]; transfers:Transfer[]; cards: Card[]; charges: CardCharge[]; imported: boolean; balanceDate: string | null; edited?:boolean; cardRecurring?:CardRecurring[]; expenseRecurring?:ExpenseRecurring[]; invoiceLinks?:InvoiceLink[]; investments?:Investment[]; investmentOperations?:InvestmentOperation[]; investmentQuotes?:InvestmentQuote[]; investmentHistory?:InvestmentHistoryPoint[]; exchanges?:Exchange[]; accountReconciliations?:AccountReconciliation[]; statementImports?:StatementImport[]; financialGoals?:FinancialGoal[]; financialAllocationPlan?:FinancialAllocationPlan };
 type Row = Record<string, unknown>;
 const object = (v: unknown): Row => {
