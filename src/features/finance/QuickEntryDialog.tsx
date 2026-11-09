@@ -3,10 +3,10 @@ import { ArrowDownLeft, ArrowUpRight, CreditCard, Eye, EyeOff, Wallet } from 'lu
 import { maskAmount, readAmount, saveCardPurchase, saveEntry } from './entry-actions';
 import { suggestInvoiceMonth } from './card-actions';
 import { useUiPreferences } from '../../preferences/ui-preferences';
-import type { FinanceData } from './finance-data';
+import { inferExpenseClassification, type ExpenseFrequency, type ExpensePriority, type FinanceData } from './finance-data';
 
 type QuickKind = 'despesa' | 'receita' | 'cartao';
-type Suggestion = { title: string; category: string; cents: number; recordedAt?: string; accountId?: string; cardId?: string };
+type Suggestion = { title: string; category: string; cents: number; recordedAt?: string; accountId?: string; cardId?: string; expensePriority?:ExpensePriority; expenseFrequency?:ExpenseFrequency };
 type Props = { data: FinanceData; onChange: (data: FinanceData) => void; onClose: () => void; onManageAccounts: () => void };
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR');
@@ -19,6 +19,9 @@ export function QuickEntryDialog({ data, onChange, onClose, onManageAccounts }: 
   const [amount, setAmount] = useState('');
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState('Outros');
+  const initialClassification=inferExpenseClassification('Outros');
+  const [expensePriority,setExpensePriority]=useState<ExpensePriority>(initialClassification.expensePriority);
+  const [expenseFrequency,setExpenseFrequency]=useState<ExpenseFrequency>(initialClassification.expenseFrequency);
   const [accountId, setAccountId] = useState(() => data.accounts.find(account => !account.archived && !/nomad|rico/i.test(account.name) && !data.investments?.some(item => item.accountId === account.id) && !data.investmentOperations?.some(item => item.accountId === account.id))?.id || '');
   const [cardId, setCardId] = useState('');
   const [date] = useState(today);
@@ -28,8 +31,8 @@ export function QuickEntryDialog({ data, onChange, onClose, onManageAccounts }: 
   const [showAmount, setShowAmount] = useState(false);
   const accounts = useMemo(() => data.accounts.filter(account => !account.archived && !/nomad|rico/i.test(account.name) && !data.investments?.some(item => item.accountId === account.id) && !data.investmentOperations?.some(item => item.accountId === account.id)), [data.accounts, data.investments, data.investmentOperations]);
   const history = useMemo<Suggestion[]>(() => kind === 'cartao'
-    ? data.charges.filter(item => !item.refundOf).map(item => ({ title: item.title, category: item.category, cents: item.cents, recordedAt: item.recordedAt || item.date, cardId: item.cardId }))
-    : data.movements.filter(item => item.type === kind).map(item => ({ title: item.title, category: item.category, cents: item.cents, recordedAt: item.recordedAt || item.date, accountId: item.accountId })), [data.charges, data.movements, kind]);
+    ? data.charges.filter(item => !item.refundOf).map(item => ({ title: item.title, category: item.category, cents: item.cents, recordedAt: item.recordedAt || item.date, cardId: item.cardId,expensePriority:item.expensePriority,expenseFrequency:item.expenseFrequency }))
+    : data.movements.filter(item => item.type === kind).map(item => ({ title: item.title, category: item.category, cents: item.cents, recordedAt: item.recordedAt || item.date, accountId: item.accountId,expensePriority:item.expensePriority,expenseFrequency:item.expenseFrequency })), [data.charges, data.movements, kind]);
   const suggestions = useMemo(() => {
     const seen = new Set<string>();
     return [...history].sort((a, b) => Number(normalize(b.title) === normalize(title.trim())) - Number(normalize(a.title) === normalize(title.trim())) || (b.recordedAt || '').localeCompare(a.recordedAt || '')).filter(item => {
@@ -49,6 +52,7 @@ export function QuickEntryDialog({ data, onChange, onClose, onManageAccounts }: 
 
   function choose(item: Suggestion) {
     setTitle(item.title); setCategory(item.category); setAmount(maskAmount(String(item.cents)));
+    const inferred=inferExpenseClassification(item.category,item.title);setExpensePriority(item.expensePriority||inferred.expensePriority);setExpenseFrequency(item.expenseFrequency||inferred.expenseFrequency);
     if (item.accountId && accounts.some(account => account.id === item.accountId)) setAccountId(item.accountId);
     if (item.cardId && data.cards.some(card => card.active && card.id === item.cardId)) setCardId(item.cardId);
     setShowSuggestions(false);
@@ -63,10 +67,12 @@ export function QuickEntryDialog({ data, onChange, onClose, onManageAccounts }: 
       if (kind === 'cartao') {
         const card = data.cards.find(item => item.id === cardId && item.active);
         if (!card) throw new Error('Escolha um cartão ativo.');
-        onChange(saveCardPurchase(data, { id, cardId, title: cleanTitle, category: category.trim() || 'Outros', date, month: suggestInvoiceMonth(data, cardId, date), cents, installments: 1, amountMode: 'total' }));
+        const cleanCategory=category.trim()||'Outros';
+        onChange(saveCardPurchase(data, { id, cardId, title: cleanTitle, category: cleanCategory, date, month: suggestInvoiceMonth(data, cardId, date), cents, installments: 1, amountMode: 'total',expensePriority,expenseFrequency }));
       } else {
         if (!accounts.some(account => account.id === accountId)) throw new Error('Escolha uma conta do dia a dia.');
-        onChange(saveEntry(data, { id, type: kind, title: cleanTitle, date, cents, accountId, toId: '', category: category.trim() || 'Outros', status: 'pago' }));
+        const cleanCategory=category.trim()||'Outros';
+        onChange(saveEntry(data, { id, type: kind, title: cleanTitle, date, cents, accountId, toId: '', category: cleanCategory, status: 'pago',expensePriority,expenseFrequency }));
       }
       setSaved(true);
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'Não foi possível salvar. Confira os campos.'); }
@@ -85,7 +91,8 @@ export function QuickEntryDialog({ data, onChange, onClose, onManageAccounts }: 
       <div className="quick-amount"><div className="quick-amount-label"><label htmlFor="quick-entry-amount">Valor</label>{preferences.hideValues && <button type="button" aria-label={showAmount ? 'Ocultar valor do lançamento' : 'Mostrar valor do lançamento'} onClick={() => setShowAmount(value => !value)}>{showAmount ? <EyeOff size={16}/> : <Eye size={16}/>}<span>{showAmount ? 'Ocultar' : 'Revelar'}</span></button>}</div><input id="quick-entry-amount" aria-label="Valor do lançamento" type={preferences.hideValues && !showAmount ? 'password' : 'text'} inputMode="numeric" autoComplete="off" placeholder="R$ 0,00" value={amount} onChange={event => { try { setAmount(maskAmount(event.target.value)); setError(''); } catch (reason) { setError(reason instanceof Error ? reason.message : 'Valor inválido.'); } }}/></div>
       <div className="quick-entry-fields">
         {kind === 'cartao' ? <label>Cartão<select aria-label="Cartão do lançamento" required value={cardId} onChange={event => setCardId(event.target.value)}><option value="">Escolha o cartão</option>{data.cards.filter(card => card.active).map(card => <option key={card.id} value={card.id}>{card.name}</option>)}</select></label> : accounts.length ? <label>Conta<select aria-label="Conta do lançamento" required value={accountId || accounts[0]?.id || ''} onChange={event => setAccountId(event.target.value)}>{accounts.map(account => <option key={account.id} value={account.id}>{account.name}</option>)}</select></label> : <div className="quick-no-account"><p>Cadastre uma conta para lançar receita ou despesa.</p><button type="button" className="capture" onClick={onManageAccounts}>Abrir contas</button></div>}
-        <label>Categoria<select aria-label="Categoria do lançamento" value={category} onChange={event => setCategory(event.target.value)}>{categories.map(item => <option key={item} value={item}>{item}</option>)}</select></label>
+        <label>Categoria<select aria-label="Categoria do lançamento" value={category} onChange={event => {setCategory(event.target.value);const inferred=inferExpenseClassification(event.target.value,title);setExpensePriority(inferred.expensePriority);setExpenseFrequency(inferred.expenseFrequency);}}>{categories.map(item => <option key={item} value={item}>{item}</option>)}</select></label>
+        {(kind==='despesa'||kind==='cartao')&&<><label>Prioridade<select aria-label="Prioridade do gasto" value={expensePriority} onChange={event=>setExpensePriority(event.target.value as ExpensePriority)}><option value="essential">Essencial</option><option value="important">Importante</option><option value="flexible">Flexível</option></select></label><label>Frequência<select aria-label="Frequência do gasto" value={expenseFrequency} onChange={event=>setExpenseFrequency(event.target.value as ExpenseFrequency)}><option value="fixed">Fixo</option><option value="variable">Variável</option><option value="occasional">Ocasional</option></select></label></>}
       </div>
       <p className="quick-entry-hint">{kind === 'cartao' ? 'Compra à vista na próxima fatura. Para parcelar, use Lançamentos.' : 'Registrado como realizado e refletido no saldo.'}</p>
       {error && <p className="form-error" role="alert">{error}</p>}

@@ -32,7 +32,7 @@ export function materializeRecurring(data:FinanceData,through:string):FinanceDat
       if(ids.has(id)||plan.skippedMonths.includes(month))continue;
       const dateMonth=shiftMonth(plan.startDate.slice(0,7),i),[year,n]=dateMonth.split('-').map(Number);
       const day=Math.min(Number(plan.startDate.slice(8)),new Date(Date.UTC(year,n,0)).getUTCDate());
-      charges.push({id,cardId:plan.cardId,title:plan.title,category:plan.category,cents:plan.cents,date:`${dateMonth}-${String(day).padStart(2,'0')}`,month,installment:1,installments:1,status:'aberta',recurringId:plan.id,occurrenceMonth:month,recordedAt:plan.recordedAt});ids.add(id);
+      charges.push({id,cardId:plan.cardId,title:plan.title,category:plan.category,cents:plan.cents,date:`${dateMonth}-${String(day).padStart(2,'0')}`,month,installment:1,installments:1,status:'aberta',recurringId:plan.id,occurrenceMonth:month,recordedAt:plan.recordedAt,expensePriority:plan.expensePriority,expenseFrequency:'fixed'});ids.add(id);
     }
   }
   return charges.length===data.charges.length?data:{...data,charges};

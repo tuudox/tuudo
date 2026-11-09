@@ -1,9 +1,17 @@
 export type Account = { id: string; name: string; currency: string; balance: number; archived?:boolean };
-export type Movement = { id: string; accountId: string; category: string; title: string; date: string; cents: number; type: 'receita' | 'despesa'; status: 'pago' | 'pendente'; recordedAt?:string; notes?:string; recurringId?:string; occurrenceMonth?:string };
+export type ExpensePriority = 'essential' | 'important' | 'flexible';
+export type ExpenseFrequency = 'fixed' | 'variable' | 'occasional';
+export function inferExpenseClassification(category:string,title=''): {expensePriority:ExpensePriority;expenseFrequency:ExpenseFrequency} {
+  const text=`${category} ${title}`.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR');
+  const expensePriority:ExpensePriority=/moradia|alimenta|mercado|supermercado|saude|farmacia|transporte|educa|trabalho|agua|luz|energia|gas|internet|telefone|contas/.test(text)?'essential':/roupa|lazer|presente|assinatura|beleza|restaurante|viagem|delivery/.test(text)?'flexible':'important';
+  const expenseFrequency:ExpenseFrequency=/aluguel|condominio|condomino|internet|telefone|mensalidade|assinatura|academia|seguro|prestacao|parcela|recorrente/.test(text)?'fixed':/presente|viagem|manutencao|consulta|material|roupa/.test(text)?'occasional':'variable';
+  return {expensePriority,expenseFrequency};
+}
+export type Movement = { id: string; accountId: string; category: string; title: string; date: string; cents: number; type: 'receita' | 'despesa'; status: 'pago' | 'pendente'; recordedAt?:string; notes?:string; recurringId?:string; occurrenceMonth?:string; expensePriority?:ExpensePriority; expenseFrequency?:ExpenseFrequency };
 export type Card = { id: string; name: string; bank: string; limit: number; closingDay: number; dueDay: number; active: boolean; defaultAccountId?:string };
-export type CardCharge = { id: string; cardId: string; title: string; category: string; date: string; month: string; installment: number; installments: number; cents: number; status: 'aberta' | 'paga'; purchaseId?:string; recurringId?:string; occurrenceMonth?:string; refundOf?:string; recordedAt?:string };
-export type CardRecurring = {id:string;cardId:string;title:string;category:string;cents:number;startMonth:string;startDate:string;endMonth?:string;skippedMonths:string[];recordedAt?:string};
-export type ExpenseRecurring = {id:string;accountId:string;title:string;category:string;cents:number;startMonth:string;startDate:string;endMonth?:string;skippedMonths:string[];firstStatus:'pago'|'pendente';recordedAt?:string};
+export type CardCharge = { id: string; cardId: string; title: string; category: string; date: string; month: string; installment: number; installments: number; cents: number; status: 'aberta' | 'paga'; purchaseId?:string; recurringId?:string; occurrenceMonth?:string; refundOf?:string; recordedAt?:string; expensePriority?:ExpensePriority; expenseFrequency?:ExpenseFrequency };
+export type CardRecurring = {id:string;cardId:string;title:string;category:string;cents:number;startMonth:string;startDate:string;endMonth?:string;skippedMonths:string[];recordedAt?:string;expensePriority?:ExpensePriority;expenseFrequency?:ExpenseFrequency};
+export type ExpenseRecurring = {id:string;accountId:string;title:string;category:string;cents:number;startMonth:string;startDate:string;endMonth?:string;skippedMonths:string[];firstStatus:'pago'|'pendente';recordedAt?:string;expensePriority?:ExpensePriority;expenseFrequency?:ExpenseFrequency};
 export type Investment = {id:string;ticker:string;name:string;type:string;quantity:number;currency:string;broker:string;accountId?:string;currentValueBrl:number;costValueBrl:number;active:boolean};
 export type InvestmentOperation = { id:string; kind:'compra'|'venda'|'dividendo'; date:string; broker:string; accountId?:string; ticker:string; name:string; assetType:string; quantity:number; amountCents:number; feeCents:number; currency:'BRL'|'USD'; fxRateToBrl:number; dividendType?:'dividendo'|'jcp'|'rendimento'|'outro'; notes?:string; cashApplied?:boolean };
 export type InvestmentQuote = {ticker:string;price:number;currency:'BRL'|'USD';fxRateToBrl?:number;fetchedAt:string;marketTime?:string;source?:'manual'|'automatic'};
@@ -14,8 +22,10 @@ export type InvoiceLink = {cardId:string;month:string;accountId:string;movementI
 export type AccountReconciliation = {id:string;accountId:string;date:string;appBalanceCents:number;statementBalanceCents:number;note:string;recordedAt:string};
 export type StatementLine = {id:string;date:string;description:string;signedCents:number;matchedMovementId?:string;matchedTransferId?:string};
 export type StatementImport = {id:string;accountId:string;sourceName:string;fingerprint:string;importedAt:string;startDate:string;endDate:string;rows:StatementLine[]};
-export type FinancialGoal = {id:string;title:string;targetCents:number;currentCents:number;targetDate?:string;createdAt:string};
-export type FinanceData = { accounts: Account[]; movements: Movement[]; transfers:Transfer[]; cards: Card[]; charges: CardCharge[]; imported: boolean; balanceDate: string | null; edited?:boolean; cardRecurring?:CardRecurring[]; expenseRecurring?:ExpenseRecurring[]; invoiceLinks?:InvoiceLink[]; investments?:Investment[]; investmentOperations?:InvestmentOperation[]; investmentQuotes?:InvestmentQuote[]; investmentHistory?:InvestmentHistoryPoint[]; exchanges?:Exchange[]; accountReconciliations?:AccountReconciliation[]; statementImports?:StatementImport[]; financialGoals?:FinancialGoal[] };
+export type FinancialGoal = {id:string;title:string;targetCents:number;currentCents:number;targetDate?:string;monthlyContributionCents?:number;createdAt:string};
+export type AllocationBucket = 'essential'|'important'|'flexible'|'reserve'|'goals'|'investments';
+export type FinancialAllocationPlan = {percentages:Record<AllocationBucket,number>;updatedAt:string};
+export type FinanceData = { accounts: Account[]; movements: Movement[]; transfers:Transfer[]; cards: Card[]; charges: CardCharge[]; imported: boolean; balanceDate: string | null; edited?:boolean; cardRecurring?:CardRecurring[]; expenseRecurring?:ExpenseRecurring[]; invoiceLinks?:InvoiceLink[]; investments?:Investment[]; investmentOperations?:InvestmentOperation[]; investmentQuotes?:InvestmentQuote[]; investmentHistory?:InvestmentHistoryPoint[]; exchanges?:Exchange[]; accountReconciliations?:AccountReconciliation[]; statementImports?:StatementImport[]; financialGoals?:FinancialGoal[]; financialAllocationPlan?:FinancialAllocationPlan };
 type Row = Record<string, unknown>;
 const object = (v: unknown): Row => {
   if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error('Estrutura do backup inválida.');
@@ -106,6 +116,10 @@ export function projectBalance(data: FinanceData, month: string, accountIds: Set
   const transfers=data.transfers.filter(t=>t.status==='pendente'&&t.date.slice(0,7)<=month);
   const transferIn=transfers.filter(t=>accountIds.has(t.toId)).reduce((n,t)=>n+t.cents,0);
   const transferOut=transfers.filter(t=>accountIds.has(t.fromId)).reduce((n,t)=>n+t.cents,0);
+  const {cardPayable,unassignedInvoices}=pendingCardCommitments(data,month,accountIds);
+  return { balance, receivable: totals.receivable, payable: totals.payable, transferIn, transferOut, cardPayable,unassignedInvoices, projected: balance + totals.receivable - totals.payable + transferIn - transferOut-cardPayable };
+}
+export function pendingCardCommitments(data:FinanceData,month:string,accountIds:Set<string>){
   let cardPayable=0,unassignedInvoices=0;
   for(const card of data.cards) for(const invoiceMonth of new Set(data.charges.filter(c=>c.cardId===card.id&&c.month<=month).map(c=>c.month))){
     const remaining=invoiceOutstanding(data,card.id,invoiceMonth);
@@ -117,7 +131,7 @@ export function projectBalance(data: FinanceData, month: string, accountIds: Set
     const alreadyPending=data.movements.filter(m=>link?.movementIds.includes(m.id)&&m.status==='pendente'&&m.date.slice(0,7)<=month).reduce((n,m)=>n+m.cents,0);
     cardPayable+=Math.max(0,remaining-alreadyPending);
   }
-  return { balance, receivable: totals.receivable, payable: totals.payable, transferIn, transferOut, cardPayable,unassignedInvoices, projected: balance + totals.receivable - totals.payable + transferIn - transferOut-cardPayable };
+  return {cardPayable,unassignedInvoices};
 }
 export function invoiceOutstanding(data:FinanceData,cardId:string,month:string){
   const open=data.charges.filter(c=>c.cardId===cardId&&c.month===month&&c.status==='aberta').reduce((n,c)=>n+c.cents,0);
