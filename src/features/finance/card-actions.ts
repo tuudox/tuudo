@@ -32,7 +32,7 @@ export function materializeRecurring(data:FinanceData,through:string):FinanceDat
       if(ids.has(id)||plan.skippedMonths.includes(month))continue;
       const dateMonth=shiftMonth(plan.startDate.slice(0,7),i),[year,n]=dateMonth.split('-').map(Number);
       const day=Math.min(Number(plan.startDate.slice(8)),new Date(Date.UTC(year,n,0)).getUTCDate());
-      charges.push({id,cardId:plan.cardId,title:plan.title,category:plan.category,cents:plan.cents,date:`${dateMonth}-${String(day).padStart(2,'0')}`,month,installment:1,installments:1,status:'aberta',recurringId:plan.id,occurrenceMonth:month,recordedAt:plan.recordedAt,expensePriority:plan.expensePriority,expenseFrequency:'fixed'});ids.add(id);
+      charges.push({id,cardId:plan.cardId,title:plan.title,category:plan.category,cents:plan.cents,date:`${dateMonth}-${String(day).padStart(2,'0')}`,month,installment:1,installments:1,status:'aberta',recurringId:plan.id,occurrenceMonth:month,recordedAt:plan.recordedAt,expensePriority:plan.expensePriority,expenseFrequency:'fixed',reimbursable:plan.reimbursable});ids.add(id);
     }
   }
   return charges.length===data.charges.length?data:{...data,charges};
@@ -49,12 +49,14 @@ export function editCardCharge(data:FinanceData,id:string,scope:CardScope,patch:
   if(charge.cents>0){const refunded=-data.charges.filter(c=>c.refundOf===id).reduce((n,c)=>n+c.cents,0);if(patch.cents<refunded)throw new Error('O valor não pode ficar abaixo dos estornos registrados.');}
   if(charge.refundOf){const original=data.charges.find(c=>c.id===charge.refundOf);const other=-data.charges.filter(c=>c.refundOf===charge.refundOf&&c.id!==id).reduce((n,c)=>n+c.cents,0);if(!original||patch.cents+other>original.cents)throw new Error('O estorno excede o valor da compra.');}
   const targets=cardTargets(data,charge,scope),ids=new Set(targets.map(c=>c.id));
+  for(const target of targets){const linked=data.movements.filter(item=>item.reimbursementOf===`charge:${target.id}`).reduce((sum,item)=>sum+item.cents,0);if(linked>patch.cents)throw new Error('O novo valor ficaria menor que os reembolsos já vinculados a esta compra.');}
   for(const target of targets){const refunded=-data.charges.filter(c=>c.refundOf===target.id).reduce((n,c)=>n+c.cents,0);if(target.cents>0&&patch.cents<refunded)throw new Error('Há parcelas com estorno maior que o novo valor.');}
   return {...data,edited:true,charges:data.charges.map(c=>ids.has(c.id)?{...c,recordedAt:new Date().toISOString(),title:patch.title.trim(),category:patch.category.trim()||'Sem categoria',cents:c.cents<0?-patch.cents:patch.cents,...(scope==='one'?{date:patch.date,month:patch.month}:{})}:c),cardRecurring:(data.cardRecurring||[]).map(p=>p.id===charge.recurringId&&scope!=='one'?{...p,title:patch.title.trim(),category:patch.category.trim()||'Sem categoria',cents:patch.cents}:p)};
 }
 export function deleteCardCharge(data:FinanceData,id:string,scope:CardScope):FinanceData{
   const charge=data.charges.find(c=>c.id===id);if(!charge)throw new Error('Lançamento não encontrado.');
-  const ids=new Set(cardTargets(data,charge,scope).map(c=>c.id));
+  const targets=cardTargets(data,charge,scope),ids=new Set(targets.map(c=>c.id));
+  if(targets.some(target=>data.movements.some(item=>item.reimbursementOf===`charge:${target.id}`)))throw new Error('Há reembolsos vinculados a esta compra. Desvincule os recebimentos antes de excluir.');
   return {...data,edited:true,charges:data.charges.filter(c=>!ids.has(c.id)&&(!c.refundOf||!ids.has(c.refundOf))),cardRecurring:(data.cardRecurring||[]).map(p=>p.id!==charge.recurringId?p:scope==='one'?{...p,skippedMonths:[...p.skippedMonths,charge.occurrenceMonth||charge.month]}:{...p,endMonth:p.endMonth&&p.endMonth<charge.month?p.endMonth:shiftMonth(charge.month,-1)})};
 }
 export function refundCardCharge(data:FinanceData,id:string,cents:number,month:string,date:string,refundId:string):FinanceData{

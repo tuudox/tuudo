@@ -71,6 +71,7 @@ export function ReportsScreen({ data, month: initialMonth, currency: initialCurr
       <article className={net < 0 ? 'reports-negative' : 'reports-positive'}><span>{net < 0 ? <TrendingDown size={16}/> : <TrendingUp size={16}/>} Resultado registrado</span><strong>{money(net, currency)}</strong><small>Inclui valores pendentes; consulte o impacto pendente e a projeção de caixa</small></article>
       <article><span><WalletCards size={16}/> Impacto pendente</span><strong>{money(current.pendingNet, currency)}</strong><small>{money(current.pendingExpenses - current.pendingCardExpenses, currency)} a pagar em contas · {money(current.pendingCardExpenses, currency)} em faturas · {money(current.pendingIncome, currency)} a receber</small></article>
     </div>
+    {(current.reimbursableExpenses>0||current.reimbursementReceived>0||current.reimbursementPending>0)&&<p className="report-reimbursement-note">Despesas reembolsáveis ficam fora dos gastos pessoais: {money(current.reimbursableExpenses,currency)} em despesas · {money(current.reimbursementReceived,currency)} recebidos · {money(current.reimbursementPending,currency)} pendentes de reembolso.</p>}
 
     <section className="panel report-panel expense-heatmap-panel" aria-labelledby="expense-heatmap-title">
       <div className="finance-section-title"><div><h3 id="expense-heatmap-title"><CalendarDays size={18}/> Mapa de gastos</h3><p>Cada dia mostra o total de despesas em {monthLabel(month)} · {currency}.</p></div><span>{dailySpending.length} dias com lançamentos</span></div>

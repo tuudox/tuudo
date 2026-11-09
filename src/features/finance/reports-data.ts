@@ -1,5 +1,6 @@
 import { invoiceOutstanding, type FinanceData } from './finance-data';
 import { investmentOperationBrl } from './investment-actions';
+import {isReimbursableExpense,isReimbursementIncome} from './reimbursements';
 
 export type ReportMonth = {
   month: string;
@@ -14,6 +15,9 @@ export type ReportMonth = {
   pendingExpenses: number;
   pendingCardExpenses: number;
   pendingIncome: number;
+  reimbursementReceived:number;
+  reimbursementPending:number;
+  reimbursableExpenses:number;
   pendingNet: number;
   byCategory: [string, number][];
 };
@@ -51,9 +55,9 @@ export function budgetSpendingByCategory(data: FinanceData, month: string, curre
   const totals = new Map<string, number>();
   const add = (category: string, cents: number) => totals.set(category, (totals.get(category) || 0) + cents);
   data.movements
-    .filter(item => item.type === 'despesa' && item.date.startsWith(month) && accountIds.has(item.accountId) && !linkedInvoicePayments.has(item.id))
+    .filter(item => item.type === 'despesa' && !isReimbursableExpense(item) && item.date.startsWith(month) && accountIds.has(item.accountId) && !linkedInvoicePayments.has(item.id))
     .forEach(item => add(item.category, item.cents));
-  if (currency === 'BRL') data.charges.filter(item => item.month === month).forEach(item => add(item.category, item.cents));
+  if (currency === 'BRL') data.charges.filter(item => item.month === month&&!isReimbursableExpense(item)).forEach(item => add(item.category, item.cents));
   return totals;
 }
 
@@ -72,9 +76,13 @@ export function analyzeMonth(data: FinanceData, month: string, currency: string)
   const accountIds = new Set(data.accounts.filter(account => account.currency === currency).map(account => account.id));
   const linkedInvoicePayments = new Set((data.invoiceLinks || []).flatMap(link => link.movementIds));
   const movements = data.movements.filter(item => item.date.startsWith(month) && accountIds.has(item.accountId) && !linkedInvoicePayments.has(item.id));
-  const accountIncome = movements.filter(item => item.type === 'receita').reduce((sum, item) => sum + item.cents, 0);
-  const accountExpenses = movements.filter(item => item.type === 'despesa').reduce((sum, item) => sum + item.cents, 0);
-  const accountPendingExpenses = movements.filter(item => item.type === 'despesa' && item.status === 'pendente').reduce((sum, item) => sum + item.cents, 0);
+  const accountIncome = movements.filter(item => item.type === 'receita'&&!isReimbursementIncome(item)).reduce((sum, item) => sum + item.cents, 0);
+  const accountReimbursements=movements.filter(item=>isReimbursementIncome(item));
+  const reimbursementReceived=accountReimbursements.filter(item=>item.status==='pago').reduce((sum,item)=>sum+item.cents,0);
+  const reimbursementPending=accountReimbursements.filter(item=>item.status==='pendente').reduce((sum,item)=>sum+item.cents,0);
+  const accountExpenses = movements.filter(item => item.type === 'despesa'&&!isReimbursableExpense(item)).reduce((sum, item) => sum + item.cents, 0);
+  const accountPendingExpenses = movements.filter(item => item.type === 'despesa' && !isReimbursableExpense(item) && item.status === 'pendente').reduce((sum, item) => sum + item.cents, 0);
+  const reimbursableAccountExpenses=movements.filter(item=>item.type==='despesa'&&isReimbursableExpense(item)).reduce((sum,item)=>sum+item.cents,0);
   const pendingIncome = movements.filter(item => item.type === 'receita' && item.status === 'pendente').reduce((sum, item) => sum + item.cents, 0);
 
   // Card purchases belong to the invoice month. Invoice payments are excluded above,
@@ -82,15 +90,16 @@ export function analyzeMonth(data: FinanceData, month: string, currency: string)
   const invoiceLinks = (data.invoiceLinks || []).filter(link => link.month === month);
   const adjustments = currency === 'BRL' ? invoiceLinks.flatMap(link => link.adjustments || []).reduce((sum, item) => sum + item.cents, 0) : 0;
   const cardExpenses = currency === 'BRL'
-    ? data.charges.filter(item => item.month === month).reduce((sum, item) => sum + item.cents, 0) + adjustments
+    ? data.charges.filter(item => item.month === month&&!isReimbursableExpense(item)).reduce((sum, item) => sum + item.cents, 0) + adjustments
     : 0;
+  const reimbursableCardExpenses=currency==='BRL'?data.charges.filter(item=>item.month===month&&isReimbursableExpense(item)).reduce((sum,item)=>sum+item.cents,0):0;
   const pendingCardExpenses = currency === 'BRL'
     ? [...new Set(data.charges.filter(item => item.month === month).map(item => item.cardId))].reduce((sum, cardId) => sum + invoiceOutstanding(data, cardId, month), 0)
     : 0;
   const pendingExpenses = accountPendingExpenses + pendingCardExpenses;
   const categoryTotals = new Map<string, number>();
-  movements.filter(item => item.type === 'despesa').forEach(item => categoryTotals.set(item.category, (categoryTotals.get(item.category) || 0) + item.cents));
-  if (currency === 'BRL') data.charges.filter(item => item.month === month).forEach(item => categoryTotals.set(item.category, (categoryTotals.get(item.category) || 0) + item.cents));
+  movements.filter(item => item.type === 'despesa'&&!isReimbursableExpense(item)).forEach(item => categoryTotals.set(item.category, (categoryTotals.get(item.category) || 0) + item.cents));
+  if (currency === 'BRL') data.charges.filter(item => item.month === month&&!isReimbursableExpense(item)).forEach(item => categoryTotals.set(item.category, (categoryTotals.get(item.category) || 0) + item.cents));
   if (adjustments) categoryTotals.set('Ajuste de fatura', (categoryTotals.get('Ajuste de fatura') || 0) + adjustments);
 
   const investmentOperations = (data.investmentOperations || []).filter(item => item.date.startsWith(month));
@@ -110,6 +119,9 @@ export function analyzeMonth(data: FinanceData, month: string, currency: string)
     pendingExpenses,
     pendingCardExpenses,
     pendingIncome,
+    reimbursementReceived,
+    reimbursementPending,
+    reimbursableExpenses:reimbursableAccountExpenses+reimbursableCardExpenses,
     pendingNet: pendingIncome - pendingExpenses,
     byCategory: [...categoryTotals.entries()].sort((a, b) => b[1] - a[1]),
   };

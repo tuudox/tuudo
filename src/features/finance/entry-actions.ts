@@ -1,6 +1,7 @@
 import type {ExpenseFrequency,ExpensePriority,ExpenseRecurring,FinanceData,Movement,Transfer} from './finance-data';
 import {materializeRecurring,monthIndex,shiftMonth,suggestInvoiceMonth} from './card-actions';
-export type EntryInput = {id:string;type:'receita'|'despesa'|'transferencia';title:string;date:string;cents:number;accountId:string;toId:string;category:string;status:'pago'|'pendente';recurring?:boolean;recurrenceScope?:'one'|'future';recurringId?:string;occurrenceMonth?:string;expensePriority?:ExpensePriority;expenseFrequency?:ExpenseFrequency};
+import {isParentExpenseCategory,isReimbursableExpense,reimbursementClaims} from './reimbursements';
+export type EntryInput = {id:string;type:'receita'|'despesa'|'transferencia';title:string;date:string;cents:number;accountId:string;toId:string;category:string;status:'pago'|'pendente';recurring?:boolean;recurrenceScope?:'one'|'future';recurringId?:string;occurrenceMonth?:string;expensePriority?:ExpensePriority;expenseFrequency?:ExpenseFrequency;reimbursable?:boolean;reimbursementOf?:string};
 export type ExpenseScope='one'|'future';
 const normalizeSeriesValue=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().replace(/\s+/g,' ').toLocaleLowerCase('pt-BR');
 type ExpenseSeriesCandidate={id:string;accountId:string;title:string;category:string;date:string;type:string;recurringId?:string};
@@ -17,7 +18,7 @@ export function maskAmount(value:string) {
   if(digits.length>11) throw new Error('O valor máximo é 999.999.999,99.');
   return digits ? new Intl.NumberFormat('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(digits)/100) : '';
 }
-export type CardPurchaseInput={id:string;cardId:string;title:string;category:string;date:string;month:string;cents:number;installments:number;amountMode?:'total'|'installment';recurring?:boolean;expensePriority?:ExpensePriority;expenseFrequency?:ExpenseFrequency};
+export type CardPurchaseInput={id:string;cardId:string;title:string;category:string;date:string;month:string;cents:number;installments:number;amountMode?:'total'|'installment';recurring?:boolean;expensePriority?:ExpensePriority;expenseFrequency?:ExpenseFrequency;reimbursable?:boolean};
 export function saveCardPurchase(data:FinanceData,input:CardPurchaseInput):FinanceData {
   if(!data.cards.some(c=>c.id===input.cardId&&c.active))throw new Error('Escolha um cartão ativo.');
   const title=input.title.trim();
@@ -26,19 +27,20 @@ export function saveCardPurchase(data:FinanceData,input:CardPurchaseInput):Finan
   if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(input.month)||input.month<input.date.slice(0,7))throw new Error('A primeira fatura deve ser no mês da compra ou depois.');
   if(!Number.isInteger(input.installments)||input.installments<1||input.installments>120)throw new Error('Escolha de 1 a 120 parcelas.');
   if(!Number.isSafeInteger(input.cents)||input.cents<(input.amountMode==='installment'||input.recurring?1:input.installments)||input.cents>99999999999)throw new Error('O valor total deve permitir parcelas de pelo menos um centavo.');
+  const reimbursable=Boolean(input.reimbursable||isParentExpenseCategory(input.category));
   if(data.charges.some(c=>c.id.startsWith(`${input.id}-`)))throw new Error('Esta compra já foi registrada.');
   const earliest=suggestInvoiceMonth(data,input.cardId,input.date);
   if(input.month<earliest)throw new Error('Esta fatura já está fechada ou paga. A primeira fatura disponível é '+earliest+'.');
   if(input.recurring){
     if((data.cardRecurring||[]).some(p=>p.id===input.id))throw new Error('Esta recorrência já foi registrada.');
-    return materializeRecurring({...data,edited:true,cardRecurring:[...(data.cardRecurring||[]),{id:input.id,cardId:input.cardId,title,category:input.category.trim()||'Sem categoria',cents:input.cents,startMonth:input.month,startDate:input.date,skippedMonths:[],recordedAt:new Date().toISOString(),expensePriority:input.expensePriority,expenseFrequency:'fixed'}]},shiftMonth(input.month,11));
+    return materializeRecurring({...data,edited:true,cardRecurring:[...(data.cardRecurring||[]),{id:input.id,cardId:input.cardId,title,category:input.category.trim()||'Sem categoria',cents:input.cents,startMonth:input.month,startDate:input.date,skippedMonths:[],recordedAt:new Date().toISOString(),expensePriority:input.expensePriority,expenseFrequency:'fixed',reimbursable}]},shiftMonth(input.month,11));
   }
   const total=input.amountMode==='installment'?input.cents*input.installments:input.cents;
   if(!Number.isSafeInteger(total)||total>99999999999)throw new Error('O total da compra excede o limite suportado.');
   const [year,month]=input.month.split('-').map(Number),base=Math.floor(total/input.installments),remainder=total%input.installments;
   const charges=Array.from({length:input.installments},(_,i)=>{
     const index=year*12+month-1+i;
-    return {id:`${input.id}-${i+1}`,recordedAt:new Date().toISOString(),purchaseId:input.id,cardId:input.cardId,title,category:input.category.trim()||'Sem categoria',date:input.date,month:`${Math.floor(index/12)}-${String(index%12+1).padStart(2,'0')}`,installment:i+1,installments:input.installments,cents:base+(i<remainder?1:0),status:'aberta' as const,expensePriority:input.expensePriority,expenseFrequency:input.expenseFrequency};
+    return {id:`${input.id}-${i+1}`,recordedAt:new Date().toISOString(),purchaseId:input.id,cardId:input.cardId,title,category:input.category.trim()||'Sem categoria',date:input.date,month:`${Math.floor(index/12)}-${String(index%12+1).padStart(2,'0')}`,installment:i+1,installments:input.installments,cents:base+(i<remainder?1:0),status:'aberta' as const,expensePriority:input.expensePriority,expenseFrequency:input.expenseFrequency,reimbursable};
   });
   return {...data,charges:[...data.charges,...charges],edited:true};
 }
@@ -57,6 +59,8 @@ export function saveEntry(data:FinanceData,input:EntryInput):FinanceData {
   if(!Number.isSafeInteger(input.cents)||input.cents<=0) throw new Error('Informe um valor válido.');
   const account=data.accounts.find(a=>a.id===input.accountId);
   if(!account) throw new Error('Escolha uma conta.');
+  if(input.reimbursementOf&&input.type!=='receita')throw new Error('Um reembolso precisa ser lançado como receita vinculada à despesa reembolsável.');
+  if(input.type==='receita'&&input.reimbursementOf){const claim=reimbursementClaims(data,{currency:account.currency,excludeMovementId:input.id}).find(item=>item.key===input.reimbursementOf);if(!claim)throw new Error('A despesa selecionada não está disponível para reembolso.');if(input.cents>claim.available)throw new Error(`O valor excede o saldo a receber desta despesa (${(claim.available/100).toLocaleString('pt-BR',{minimumFractionDigits:2})}).`);}
   const target=data.accounts.find(a=>a.id===input.toId);
   if(input.type==='transferencia'&&(!target||target.id===account.id||target.currency!==account.currency)) throw new Error('Escolha duas contas diferentes da mesma moeda. Câmbio será tratado em outra etapa.');
   const deltas=new Map<string,number>();
@@ -67,13 +71,15 @@ export function saveEntry(data:FinanceData,input:EntryInput):FinanceData {
     else delta(entry.accountId,entry.cents*(entry.type==='receita'?1:-1)*sign);
   };
   const oldMovement=data.movements.find(m=>m.id===input.id), oldTransfer=data.transfers.find(t=>t.id===input.id);
+  if(oldMovement&&isReimbursableExpense(oldMovement)&&!Boolean(input.type==='despesa'&&(input.reimbursable||isParentExpenseCategory(input.category)))&&data.movements.some(item=>item.reimbursementOf===`movement:${oldMovement.id}`))throw new Error('Esta despesa tem reembolsos vinculados. Mantenha-a marcada como reembolsável ou desvincule os recebimentos primeiro.');
   if(oldMovement)affect(oldMovement,-1);if(oldTransfer)affect(oldTransfer,-1);
   const movements=data.movements.filter(m=>m.id!==input.id), transfers=data.transfers.filter(t=>t.id!==input.id);
   if(input.type==='transferencia'){
     const transfer:Transfer={id:input.id,fromId:input.accountId,toId:input.toId,title,date:input.date,cents:input.cents,status:input.status};
     transfers.push(transfer);affect(transfer,1);
   }else{
-    const movement:Movement={id:input.id,accountId:input.accountId,title,date:input.date,cents:input.cents,type:input.type,status:input.status,category:input.category.trim()||'Sem categoria',recordedAt:new Date().toISOString(),recurringId:oldMovement?.recurringId,occurrenceMonth:oldMovement?.occurrenceMonth,expensePriority:input.type==='despesa'?input.expensePriority:undefined,expenseFrequency:input.type==='despesa'?input.expenseFrequency:undefined};
+    const category=input.category.trim()||'Sem categoria';
+    const movement:Movement={id:input.id,accountId:input.accountId,title,date:input.date,cents:input.cents,type:input.type,status:input.status,category,recordedAt:new Date().toISOString(),recurringId:oldMovement?.recurringId,occurrenceMonth:oldMovement?.occurrenceMonth,expensePriority:input.type==='despesa'?input.expensePriority:undefined,expenseFrequency:input.type==='despesa'?input.expenseFrequency:undefined,reimbursable:input.type==='despesa'&&Boolean(input.reimbursable||isParentExpenseCategory(category)),reimbursementOf:input.type==='receita'?input.reimbursementOf:undefined};
     movements.push(movement);affect(movement,1);
   }
   const accounts=data.accounts.map(a=>{const balance=a.balance+(deltas.get(a.id)||0);if(!Number.isSafeInteger(balance))throw new Error('O saldo excede o limite suportado.');return {...a,balance};});
@@ -91,7 +97,7 @@ export function materializeExpenseRecurring(data:FinanceData,through:string):Fin
       if(plan.skippedMonths.includes(month)||movements.some(item=>item.recurringId===plan.id&&item.occurrenceMonth===month)||ids.has(id))continue;
       const dateMonth=shiftMonth(plan.startDate.slice(0,7),i),[year,n]=dateMonth.split('-').map(Number);
       const day=Math.min(Number(plan.startDate.slice(8)),new Date(Date.UTC(year,n,0)).getUTCDate());
-    movements.push({id,accountId:plan.accountId,title:plan.title,category:plan.category,date:`${dateMonth}-${String(day).padStart(2,'0')}`,cents:plan.cents,type:'despesa',status:month===plan.startMonth?plan.firstStatus:'pendente',recurringId:plan.id,occurrenceMonth:month,recordedAt:plan.recordedAt,expensePriority:plan.expensePriority,expenseFrequency:plan.expenseFrequency});ids.add(id);
+    movements.push({id,accountId:plan.accountId,title:plan.title,category:plan.category,date:`${dateMonth}-${String(day).padStart(2,'0')}`,cents:plan.cents,type:'despesa',status:month===plan.startMonth?plan.firstStatus:'pendente',recurringId:plan.id,occurrenceMonth:month,recordedAt:plan.recordedAt,expensePriority:plan.expensePriority,expenseFrequency:plan.expenseFrequency,reimbursable:plan.reimbursable||isParentExpenseCategory(plan.category)});ids.add(id);
     }
   }
   return movements.length===data.movements.length?data:{...data,movements};
@@ -103,8 +109,9 @@ export function createRecurringExpense(data:FinanceData,input:EntryInput):Financ
   if((data.expenseRecurring||[]).some(plan=>plan.id===id))throw new Error('Esta recorrência já foi registrada.');
   const month=input.date.slice(0,7),category=input.category.trim()||'Sem categoria',recordedAt=new Date().toISOString();
   const base=saveEntry(data,{...input,recurring:false,recurrenceScope:undefined,recurringId:undefined,occurrenceMonth:undefined});
-  const plan:ExpenseRecurring={id,accountId:input.accountId,title:input.title.trim(),category,cents:input.cents,startMonth:month,startDate:input.date,skippedMonths:[],firstStatus:input.status,recordedAt,expensePriority:input.expensePriority,expenseFrequency:'fixed'};
-  const linked={...base,movements:base.movements.map(item=>item.id===input.id?{...item,recurringId:id,occurrenceMonth:month}:item),expenseRecurring:[...(base.expenseRecurring||[]),plan]};
+  const reimbursable=Boolean(input.reimbursable||isParentExpenseCategory(category));
+  const plan:ExpenseRecurring={id,accountId:input.accountId,title:input.title.trim(),category,cents:input.cents,startMonth:month,startDate:input.date,skippedMonths:[],firstStatus:input.status,recordedAt,expensePriority:input.expensePriority,expenseFrequency:'fixed',reimbursable};
+  const linked={...base,movements:base.movements.map(item=>item.id===input.id?{...item,recurringId:id,occurrenceMonth:month,reimbursable}:item),expenseRecurring:[...(base.expenseRecurring||[]),plan]};
   return materializeExpenseRecurring(linked,shiftMonth(month,11));
 }
 
@@ -130,11 +137,11 @@ export function editRecurringExpense(data:FinanceData,input:EntryInput,scope:Exp
       addDelta(item.accountId,item.cents);
       addDelta(input.accountId,-input.cents);
     }
-    return {...item,accountId:input.accountId,title,cents:input.cents,category,date:`${dateMonth}-${String(clampedDay).padStart(2,'0')}`,recordedAt:new Date().toISOString(),expensePriority:input.expensePriority,expenseFrequency:'fixed' as const};
+    return {...item,accountId:input.accountId,title,cents:input.cents,category,date:`${dateMonth}-${String(clampedDay).padStart(2,'0')}`,recordedAt:new Date().toISOString(),expensePriority:input.expensePriority,expenseFrequency:'fixed' as const,reimbursable:Boolean(input.reimbursable||isParentExpenseCategory(category))};
   });
   const updatedIds=new Set(updated.map(item=>item.id));
   const accounts=data.accounts.map(item=>{const balance=item.balance+(deltas.get(item.id)||0);if(!Number.isSafeInteger(balance))throw new Error('O saldo excede o limite suportado.');return {...item,balance};});
-  const nextPlan={...plan,accountId:input.accountId,title,cents:input.cents,category,startDate:`${plan.startMonth}-${String(day).padStart(2,'0')}`,recordedAt:new Date().toISOString(),expensePriority:input.expensePriority,expenseFrequency:'fixed' as const};
+  const nextPlan={...plan,accountId:input.accountId,title,cents:input.cents,category,startDate:`${plan.startMonth}-${String(day).padStart(2,'0')}`,recordedAt:new Date().toISOString(),expensePriority:input.expensePriority,expenseFrequency:'fixed' as const,reimbursable:Boolean(input.reimbursable||isParentExpenseCategory(category))};
   return {...data,accounts,movements:data.movements.map(item=>updatedIds.has(item.id)?updated.find(value=>value.id===item.id)!:item),expenseRecurring:(data.expenseRecurring||[]).map(item=>item.id===plan.id?nextPlan:item),edited:true};
 }
 
@@ -154,11 +161,13 @@ export function editLegacyRecurringExpense(data:FinanceData,input:EntryInput):Fi
   const updated=targets.map(item=>{
     const month=item.date.slice(0,7),[year,n]=month.split('-').map(Number),clampedDay=Math.min(day,new Date(Date.UTC(year,n,0)).getUTCDate());
     if(item.status==='pago'){addDelta(item.accountId,item.cents);addDelta(input.accountId,-input.cents);}
-    return {...item,accountId:input.accountId,title:input.title.trim(),category:input.category.trim()||'Sem categoria',cents:input.cents,date:month===current.date.slice(0,7)?input.date:`${month}-${String(clampedDay).padStart(2,'0')}`,recurringId,occurrenceMonth:month,recordedAt:new Date().toISOString(),expensePriority:input.expensePriority,expenseFrequency:'fixed' as const};
+    const category=input.category.trim()||'Sem categoria';
+    return {...item,accountId:input.accountId,title:input.title.trim(),category,cents:input.cents,date:month===current.date.slice(0,7)?input.date:`${month}-${String(clampedDay).padStart(2,'0')}`,recurringId,occurrenceMonth:month,recordedAt:new Date().toISOString(),expensePriority:input.expensePriority,expenseFrequency:'fixed' as const,reimbursable:Boolean(input.reimbursable||isParentExpenseCategory(category))};
   });
   const updatedById=new Map(updated.map(item=>[item.id,item]));
   const accounts=data.accounts.map(item=>{const balance=item.balance+(deltas.get(item.id)||0);if(!Number.isSafeInteger(balance))throw new Error('O saldo excede o limite suportado.');return {...item,balance};});
-  const plan={id:recurringId,accountId:input.accountId,title:input.title.trim(),category:input.category.trim()||'Sem categoria',cents:input.cents,startMonth:current.date.slice(0,7),startDate:input.date,skippedMonths:[],firstStatus:current.status,recordedAt:new Date().toISOString(),expensePriority:input.expensePriority,expenseFrequency:'fixed' as const};
+  const planCategory=input.category.trim()||'Sem categoria';
+  const plan={id:recurringId,accountId:input.accountId,title:input.title.trim(),category:planCategory,cents:input.cents,startMonth:current.date.slice(0,7),startDate:input.date,skippedMonths:[],firstStatus:current.status,recordedAt:new Date().toISOString(),expensePriority:input.expensePriority,expenseFrequency:'fixed' as const,reimbursable:Boolean(input.reimbursable||isParentExpenseCategory(planCategory))};
   return materializeExpenseRecurring({...data,accounts,movements:data.movements.map(item=>updatedById.get(item.id)||item),expenseRecurring:[...(data.expenseRecurring||[]),plan],edited:true},shiftMonth(plan.startMonth,11));
 }
 
@@ -172,6 +181,7 @@ export function removeEntry(data: FinanceData, id: string, scope: ExpenseScope =
       ?legacyExpenseSeries(data,movement).filter(item=>item.date.slice(0,7)>=movement.date.slice(0,7))
     :movement?[movement]:[];
   const targetIds=new Set(targets.map(item=>item.id));
+  if(targets.some(item=>isReimbursableExpense(item)&&data.movements.some(movement=>movement.reimbursementOf===`movement:${item.id}`)))throw new Error('Há reembolsos vinculados a esta despesa. Exclua ou desvincule os recebimentos antes.');
   if (data.invoiceLinks?.some(link => link.movementIds.some(movementId=>targetIds.has(movementId)||movementId===id))) throw new Error('Desvincule este pagamento em Faturas antes de excluir. A despesa será preservada.');
   const accounts = data.accounts.map(account => {
     let delta = targets.filter(item=>item.status==='pago'&&item.accountId===account.id).reduce((sum,item)=>sum+(item.type==='receita'?-item.cents:item.cents),0);
