@@ -24,9 +24,10 @@ export function FinancialGoalsScreen({data,onChange,month,currency,accountIds}:P
   const linkedInvoicePayments=new Set((data.invoiceLinks||[]).flatMap(link=>link.movementIds));
   const categoryNames=new Set<string>();
   const expenseByCategory=new Map<string,{paid:number;planned:number}>();
+  const isInvoiceCategory=(category:string)=>{const normalized=category.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR').replace(/[^a-z0-9]+/g,' ').trim();return /^(?:pagamento (?:de|da) )?fatura(?: (?:(?:de|do) )?cartao(?: de credito)?)?$/.test(normalized);};
   const addExpense=(category:string,amount:number,paid:boolean)=>{const name=category.trim()||'Sem categoria';categoryNames.add(name);const value=expenseByCategory.get(name)||{paid:0,planned:0};value[paid?'paid':'planned']+=amount;expenseByCategory.set(name,value);};
-  data.movements.filter(item=>item.type==='despesa'&&accountIds.has(item.accountId)).forEach(item=>{categoryNames.add(item.category.trim()||'Sem categoria');if(item.date.startsWith(month)&&!linkedInvoicePayments.has(item.id))addExpense(item.category,item.cents,item.status==='pago');});
-  if(currency==='BRL')data.charges.forEach(item=>{categoryNames.add(item.category.trim()||'Sem categoria');if(item.month===month)addExpense(item.category,item.cents,item.status==='paga');});
+  data.movements.filter(item=>item.type==='despesa'&&accountIds.has(item.accountId)).forEach(item=>{if(linkedInvoicePayments.has(item.id)||isInvoiceCategory(item.category))return;categoryNames.add(item.category.trim()||'Sem categoria');if(item.date.startsWith(month))addExpense(item.category,item.cents,item.status==='pago');});
+  if(currency==='BRL')data.charges.forEach(item=>{if(isInvoiceCategory(item.category))return;categoryNames.add(item.category.trim()||'Sem categoria');if(item.month===month)addExpense(item.category,item.cents,item.status==='paga');});
   const sortedExpenseCategories=[...categoryNames].sort((a,b)=>a.localeCompare(b,'pt-BR'));
   const visibleExpenseCategories=sortedExpenseCategories;
   const categoryGroup=(category:string)=>categoryBuckets[category]||priorityBucket[inferExpenseClassification(category).expensePriority];
