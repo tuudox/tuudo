@@ -26,8 +26,8 @@ type Props = {
   calendar: GoogleCalendarState; demo: boolean;
   onCapture: () => void; onEnter: () => void;
 };
-type WaterSummary = { target: number; total: number; loading: boolean; currentWeek: number; previousWeek: number; daily: number[] };
-const EMPTY_WATER: WaterSummary = { target: 2000, total: 0, loading: false, currentWeek: 0, previousWeek: 0, daily: Array(7).fill(0) };
+type WaterSummary = { target: number; total: number; loading: boolean; currentWeek: number; previousWeek: number; currentWeekDays:number; previousWeekDays:number; daily: number[] };
+const EMPTY_WATER: WaterSummary = { target: 2000, total: 0, loading: false, currentWeek: 0, previousWeek: 0, currentWeekDays:0, previousWeekDays:0, daily: Array(7).fill(0) };
 const EMPTY_WATER_LOADING: WaterSummary = { ...EMPTY_WATER, loading: true };
 const readDemoShiftPlanner=():ShiftPlannerData|null=>{try{const value=JSON.parse(localStorage.getItem('tuudo.demo.shift-planner.v1')||'null');return isShiftPlannerData(value)?value:null;}catch{return null;}};
 
@@ -85,7 +85,7 @@ export function TodayDashboard({ tasks, loading, error, taskList, calendar, demo
     const onWaterRegistered = (event: Event) => {
       const amount = (event as CustomEvent<{ amount?: number }>).detail?.amount;
       if (!Number.isInteger(amount) || !amount || amount < 50 || amount > 2000) return;
-      setWater(current => ({ ...current, total: current.total + amount, currentWeek: current.currentWeek + amount, daily: current.daily.map((value, index) => index === 6 ? value + amount : value) }));
+      setWater(current => ({ ...current, total: current.total + amount, currentWeek: current.currentWeek + amount, currentWeekDays:current.currentWeekDays+(current.daily[6]===0?1:0), daily: current.daily.map((value, index) => index === 6 ? value + amount : value) }));
       setWaterNotice(`${amount} ml registrados.`);
     };
     window.addEventListener('tuudo:water-registered', onWaterRegistered);
@@ -116,7 +116,8 @@ export function TodayDashboard({ tasks, loading, error, taskList, calendar, demo
         // Keep daily values oldest-to-newest so they line up with the chart's weekday labels.
         const currentDates = Array.from({ length: 7 }, (_, index) => { const day = new Date(`${date}T12:00:00Z`); day.setUTCDate(day.getUTCDate() - (6 - index)); return day.toISOString().slice(0, 10); });
         const previousDates = currentDates.map(item => { const day = new Date(`${item}T12:00:00Z`); day.setUTCDate(day.getUTCDate() - 7); return day.toISOString().slice(0, 10); });
-        setWater({ target: preference.data?.target_ml || 2000, total: totals.get(date) || 0, loading: false, currentWeek: currentDates.reduce((sum, key) => sum + (totals.get(key) || 0), 0), previousWeek: previousDates.reduce((sum, key) => sum + (totals.get(key) || 0), 0), daily: currentDates.map(key => totals.get(key) || 0) });
+        const daily=currentDates.map(key=>totals.get(key)||0),previousDaily=previousDates.map(key=>totals.get(key)||0);
+        setWater({ target: preference.data?.target_ml || 2000, total: totals.get(date) || 0, loading: false, currentWeek: daily.reduce((sum,value)=>sum+value,0), previousWeek: previousDaily.reduce((sum,value)=>sum+value,0), currentWeekDays:daily.filter(value=>value>0).length, previousWeekDays:previousDaily.filter(value=>value>0).length, daily });
       }
     }).catch(() => active && setWater(current => ({ ...current, loading: false })));
     return () => { active = false; };
@@ -130,7 +131,7 @@ export function TodayDashboard({ tasks, loading, error, taskList, calendar, demo
     try {
       const { error: saveError } = await supabase.from('water_intakes').insert({ user_id: userId, amount_ml: amount });
       if (saveError) setWaterNotice('Não foi possível registrar. Tente novamente.');
-      else { setWater(current => ({ ...current, total: current.total + amount, currentWeek: current.currentWeek + amount, daily: current.daily.map((value, index) => index === 6 ? value + amount : value) })); setWaterNotice(`${amount} ml registrados.`); }
+      else { setWater(current => ({ ...current, total: current.total + amount, currentWeek: current.currentWeek + amount, currentWeekDays:current.currentWeekDays+(current.daily[6]===0?1:0), daily: current.daily.map((value, index) => index === 6 ? value + amount : value) })); setWaterNotice(`${amount} ml registrados.`); }
     } catch { setWaterNotice('Não foi possível registrar. Tente novamente.'); }
     finally { savingWaterRef.current = false; setSavingWater(false); }
   }
@@ -217,6 +218,8 @@ export function TodayDashboard({ tasks, loading, error, taskList, calendar, demo
   const previousWorkoutCount = completedSessions.filter(session => session.finishedAt && previousSevenDates.includes(sessionDate(session.finishedAt))).length;
   const currentWeeklyExpenses = lastSevenExpenses.reduce((sum, day) => sum + day.cents, 0);
   const previousWeeklyExpenses = previousSevenExpenses.reduce((sum, day) => sum + day.cents, 0);
+  const currentWaterAverage=water.currentWeekDays?water.currentWeek/water.currentWeekDays:0;
+  const previousWaterAverage=water.previousWeekDays?water.previousWeek/water.previousWeekDays:0;
   const weekDelta = (current: number, previous: number, format: (value: number) => string) => previous === 0 ? 'Sem registros na semana anterior' : `${current >= previous ? '+' : '−'}${format(Math.abs(current - previous))} vs. semana anterior`;
   const completedToday = completedWorkoutSessions(sessions).some(session => {
     const date = new Date(session.startedAt);
@@ -282,7 +285,7 @@ export function TodayDashboard({ tasks, loading, error, taskList, calendar, demo
       <article className="summary-workout"><span>Treinos concluídos</span><strong>{currentWorkoutCount}</strong><div className="today-workout-week" role="img" aria-label={`Treinos concluídos nos últimos sete dias: ${currentWorkoutsByDay.map((count, index) => `${weeklyDayLabels[index]} ${count}`).join(', ')}`}>
         {currentWorkoutsByDay.map((count, index) => <span key={`${lastSevenDates[index]}-workout`} title={`${weeklyDayLabels[index]}: ${count} ${count === 1 ? 'treino' : 'treinos'}`}><i className={count > 0 ? 'is-trained' : ''}>{count > 1 ? count : count === 1 ? <Check size={13} strokeWidth={3}/> : null}</i><small>{weeklyDayLabels[index]}</small></span>)}
       </div><small>{weekDelta(currentWorkoutCount, previousWorkoutCount, value => `${value} ${value === 1 ? 'treino' : 'treinos'}`)}</small></article>
-      <article className="summary-water"><span>Água registrada</span><strong>{water.loading ? '—' : `${(water.currentWeek / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} L`}</strong><WeekBars values={water.daily} labels={weeklyDayLabels} label="Consumo de água em cada um dos últimos sete dias" format={value => `${(value / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} litros`}/><small>{water.loading ? 'Carregando registros' : weekDelta(water.currentWeek, water.previousWeek, value => `${(value / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} L`)}</small></article>
+      <article className="summary-water"><span>Média diária de água</span><strong>{water.loading||!water.currentWeekDays?'—':`${(currentWaterAverage / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} L/dia`}</strong><WeekBars values={water.daily} labels={weeklyDayLabels} label="Consumo de água em cada um dos últimos sete dias" format={value => `${(value / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} litros`}/><small>{water.loading?'Carregando registros':!water.currentWeekDays?'Sem registros nesta semana':`${water.currentWeekDays} ${water.currentWeekDays===1?'dia com registro':'dias com registro'} · ${weekDelta(currentWaterAverage,previousWaterAverage,value=>`${(value/1000).toLocaleString('pt-BR',{maximumFractionDigits:1})} L/dia`)}`}</small></article>
     </div></section>
     {visibleSections.assistant && <NavLink className="today-assistant" to="/assistente"><span className="today-tile-icon"><Sparkles size={20} /></span><span>Um próximo passo, de cada vez.</span><b>Organizar minhas ideias</b><ArrowUpRight size={18} /></NavLink>}
     <div className="today-data-note"><Check size={14}/><span>{demo ? 'Demonstração · tarefas de exemplo neste dispositivo' : 'Seu espaço pessoal · dados da sua conta'}</span><CalendarDays size={14}/><span>{calendar.connected ? 'Google Agenda conectado' : 'Agenda não conectada'}</span></div>
