@@ -129,7 +129,6 @@ export function nextRecoveryReadyWorkout(
     const splitDays = matchingDays.length ? matchingDays : days.filter(day => day.weekday === session.weekday);
     for (const day of splitDays) lastSplitUsedAt.set(day.weekday, Math.max(lastSplitUsedAt.get(day.weekday) || 0, finishedAt));
   }
-  let deferredBy: RecoveryBlock[] | undefined;
   const focusHours = (focus: WorkoutFocus) => {
     const last = lastWorkByFocus.get(focus);
     return last === undefined ? undefined : Math.max(0, (now.getTime() - last) / (60 * 60 * 1000));
@@ -155,27 +154,25 @@ export function nextRecoveryReadyWorkout(
   // otherwise a recently used split can outrank an older untouched split.
   const oldestSplitFirst = (a: typeof rankedDays[number], b: typeof rankedDays[number]) =>
     a.lastUsedAt - b.lastUsedAt || b.score - a.score;
-  const readyDay = rankedDays.filter(item => item.ready).sort(oldestSplitFirst)[0];
-  // If no split is fully recovered, honor the user's fallback rule: choose
-  // the split that has gone longest without a completed session, rather than
-  // the split whose least-recovered muscle happens to have a larger score.
-  const mostRecoveredNow = readyDay || rankedDays.slice().sort(oldestSplitFirst)[0];
+  // Keep the split rotation intact even when planned workouts share muscles.
+  // Recovery is surfaced as guidance below; using it as a hard filter can make
+  // the app repeatedly skip the oldest split in plans with overlapping work.
+  const mostRecoveredNow = rankedDays.slice().sort(oldestSplitFirst)[0];
   if (!mostRecoveredNow) return undefined;
   const recommendation = {
     ...mostRecoveredNow,
     ...(mostRecoveredNow.lastUsedAt ? { lastPerformedAt: new Date(mostRecoveredNow.lastUsedAt).toISOString() } : {}),
   };
-  if (mostRecoveredNow.ready) return { day: mostRecoveredNow.day, date: now, mostRecoveredNow: recommendation };
-
-  const remainingMs = Math.max(0, ...workoutFocusGroups(mostRecoveredNow.day.exercises).map(focus => {
-    const last = lastWorkByFocus.get(focus);
-    return last === undefined ? 0 : recoveryMs - (now.getTime() - last);
-  }));
-  deferredBy = workoutFocusGroups(mostRecoveredNow.day.exercises).flatMap(focus => {
+  const deferredBy = workoutFocusGroups(mostRecoveredNow.day.exercises).flatMap(focus => {
     const last = lastWorkByFocus.get(focus);
     if (last === undefined) return [];
     const hours = Math.ceil((recoveryMs - (now.getTime() - last)) / (60 * 60 * 1000));
     return hours > 0 ? [{ focus, remainingHours: hours }] : [];
   });
-  return { day: mostRecoveredNow.day, date: new Date(now.getTime() + remainingMs), deferredBy, mostRecoveredNow: recommendation };
+  return {
+    day: mostRecoveredNow.day,
+    date: now,
+    ...(deferredBy.length ? { deferredBy } : {}),
+    mostRecoveredNow: recommendation,
+  };
 }
