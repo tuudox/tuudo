@@ -2,22 +2,46 @@
 <section class="lesson"><h2>Operações com números decimais</h2>
 <details open><summary>Adição e subtração</summary><p>Alinhe vírgula com vírgula. Complete com zeros quando necessário: 3,5 = 3,50.</p><p><strong>Exemplo:</strong> 2,35 + 1,40 = 3,75. Em 5,00 − 2,25 = 2,75, subtraia centésimos, décimos e unidades respeitando as casas.</p></details>
 <details><summary>Multiplicação</summary><p>Multiplique como números naturais e depois conte as casas decimais do número decimal.</p><p><strong>Exemplo:</strong> 1,2 × 3 = 3,6. A vírgula separa uma casa decimal.</p></details>
-<details><summary>Divisão</summary><p>Faça a divisão prestando atenção à vírgula. Confira multiplicando quociente pelo divisor.</p><p><strong>Exemplo:</strong> 4,8 ÷ 2 = 2,4; conferindo: 2,4 × 2 = 4,8.</p></details></section><section class="quiz"><h2>🎯 Desafios com correção na hora</h2><p>Faça uma rodada de 10 questões sobre os conteúdos desta página. Você pode começar outra rodada quando quiser.</p><button class="btn" id="start">Começar 10 desafios</button><div id="play"></div></section><p class="muted">Esta revisão AV2 fica separada das fases e do conteúdo anterior.</p></main><script>
+<details><summary>Divisão</summary><p>Faça a divisão prestando atenção à vírgula. Confira multiplicando quociente pelo divisor.</p><p><strong>Exemplo:</strong> 4,8 ÷ 2 = 2,4; conferindo: 2,4 × 2 = 4,8.</p></details></section><section class="quiz"><h2>🎯 Desafios com correção na hora</h2><p>Banco com 60 questões geradas com variações a cada rodada, em quatro formatos: múltipla escolha, resposta digitada, verdadeiro ou falso e associação. Cada rodada mistura os formatos e sorteia 10.</p><button class="btn" id="start">Começar 10 desafios</button><div id="play"></div></section><p class="muted">Esta revisão AV2 fica separada das fases e do conteúdo anterior.</p></main><script>
 const profile=JSON.parse(localStorage.getItem('vini-study-profile-v1')||'null');
 if(!profile||!profile.nickname)location.replace('/estudos/vinicius/');
 else document.getElementById('greeting').textContent='Bom estudo, '+profile.nickname+'!';
 const play=document.getElementById('play'),start=document.getElementById('start');
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 let round=[],at=0,score=0,locked=false;
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function norm(s){return String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().replace(/[.!?]+$/,'').replace(/\s+/g,' ').replace(/^r\$\s*/i,'').replace(/,/g,'.').toLocaleLowerCase('pt-BR')}
+function questionBank(){return makeBank()}
 function showQuestion(){
- if(at>=round.length){play.innerHTML='<div class="feedback"><h3>Rodada concluída! 🌟</h3><p>Você acertou <strong>'+score+' de '+round.length</strong>.</p><button class="btn" onclick="startRound()">Jogar de novo com novos desafios</button></div>';return}
- const q=round[at];play.innerHTML='<div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="'+round.length+'" aria-valuenow="'+at+'"><i style="width:'+at*100/round.length+'%"></i></div><p><strong>Desafio '+(at+1)+' de '+round.length+' · '+q.topic+'</strong></p><h3>'+q.q+'</h3><div id="answers">'+q.options.map((x,i)=>'<button type="button" onclick="answer('+i+')">'+x+'</button>').join('')+'</div><div id="result" aria-live="polite"></div>'}
-function answer(i){if(locked)return;locked=true;const q=round[at],chosen=q.options[i],ok=chosen===q.a;if(ok)score++;const buttons=[...document.querySelectorAll('#answers button')];buttons.forEach((b,j)=>{b.disabled=true;if(q.options[j]===q.a)b.classList.add('good');if(j===i&&!ok)b.classList.add('bad')});document.getElementById('result').innerHTML='<div class="feedback"><strong>'+(ok?'✓ Acertou!':'Vamos aprender: a resposta correta é “'+q.a+'”.')+'</strong><p>'+q.why+'</p><button class="btn" onclick="at++;locked=false;showQuestion()">'+(at===round.length-1?'Ver resultado':'Próximo desafio')+'</button></div>'}
-function startRound(){round=shuffle(makeBank()).slice(0,10).map(q=>({...q,options:shuffle([...new Set([q.a,...q.options])]).slice(0,4)}));at=0;score=0;locked=false;showQuestion()}
-start.onclick=startRound;
+ if(at>=round.length){play.innerHTML='<div class="feedback"><h3>Rodada concluída! 🌟</h3><p>Você acertou <strong>'+score+' de '+round.length+'</strong>.</p><button class="btn" onclick="startRound()">Jogar de novo com novos desafios</button></div>';return}
+ const q=round[at],labels={choice:'Múltipla escolha',write:'Resposta digitada',fill:'Complete',tf:'Verdadeiro ou falso',match:'Associação'};
+ let ui='';
+ if(q.mode==='write'||q.mode==='fill')ui='<label for="typedAnswer">Digite sua resposta:</label><input id="typedAnswer" type="text" inputmode="text" autocomplete="off" style="width:100%;min-height:54px;padding:12px;border:2px solid #c4d3e9;border-radius:10px;font:inherit"><button class="btn" style="margin-top:10px" onclick="submitTyped()">Conferir resposta</button>';
+ else if(q.mode==='match')ui='<label for="matchedAnswer">Escolha a opção que combina:</label><select id="matchedAnswer" style="width:100%;min-height:54px;padding:12px;font:inherit;border:2px solid #c4d3e9;border-radius:10px"><option value="">Toque para escolher</option>'+q.options.map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join('')+'</select><button class="btn" style="margin-top:10px" onclick="submitMatched()">Conferir associação</button>';
+ else ui='<div id="answers">'+q.options.map((x,i)=>'<button type="button" onclick="answer('+i+')">'+esc(x)+'</button>').join('')+'</div>';
+ play.innerHTML='<div class="bar" role="progressbar" aria-label="Progresso da rodada" aria-valuemin="0" aria-valuemax="10" aria-valuenow="'+at+'"><i style="width:'+at*10+'%"></i></div><p><strong>Desafio '+(at+1)+' de 10 · '+esc(q.topic)+' · '+labels[q.mode]+'</strong></p><h3>'+esc(q.q)+'</h3>'+ui+'<div id="result" aria-live="polite"></div>'
+}
+function grade(value){
+ if(locked)return;const q=round[at];if(q.mode==='write'&&!String(value).trim())return;
+ locked=true;const ok=norm(value)===norm(q.a);if(ok)score++;
+ document.querySelectorAll('#answers button').forEach((b,i)=>{b.disabled=true;if(norm(q.options[i])===norm(q.a))b.classList.add('good');if(norm(q.options[i])===norm(value)&&!ok)b.classList.add('bad')});
+ const field=document.getElementById('typedAnswer')||document.getElementById('matchedAnswer');if(field)field.disabled=true;
+ const response=q.mode==='write'||q.mode==='match'?' Sua resposta: “'+esc(value)+'”.':'';
+ document.getElementById('result').innerHTML='<div class="feedback"><strong>'+(ok?'✓ Acertou!':'Vamos aprender: a resposta correta é “'+esc(q.a)+'”.')+'</strong>'+response+'<p>'+esc(q.why)+'</p><button class="btn" onclick="at++;locked=false;showQuestion()">'+(at===9?'Ver resultado':'Próximo desafio')+'</button></div>'
+}
+function answer(i){grade(round[at].options[i])}
+function submitTyped(){grade(document.getElementById('typedAnswer').value)}
+function submitMatched(){const el=document.getElementById('matchedAnswer');if(el.value)grade(el.value)}
+function startRound(){
+ const pool=questionBank(),modes=['choice','write','tf','match'],per=2,picked=[];
+ modes.forEach(m=>picked.push(...shuffle(pool.filter(q=>q.mode===m)).slice(0,per)));
+ picked.push(...shuffle(pool.filter(q=>!picked.includes(q))).slice(0,10-picked.length));
+ round=shuffle(picked).map(q=>({...q,options:q.mode==='tf'?['Verdadeiro','Falso']:q.mode==='write'?[]:shuffle([...new Set([q.a,...q.options])]).slice(0,4)}));at=0;score=0;locked=false;showQuestion()
+}
+document.getElementById('start').onclick=startRound;
 function makeBank(){
  const fmt=n=>(n/100).toFixed(2).replace('.',','),items=[];
- for(let i=0;i<18;i++){
+ for(let i=0;i<60;i++){
   const op=i%4;let a,b,answer,q,why;
   if(op===0){a=Math.floor(Math.random()*9000)+100;b=Math.floor(Math.random()*7000)+100;answer=fmt(a+b);q=fmt(a)+' + '+fmt(b)+' = ?';why='Alinhe as vírgulas e some: '+fmt(a)+' + '+fmt(b)+' = '+answer+'.'}
   else if(op===1){a=Math.floor(Math.random()*9000)+100;b=Math.floor(Math.random()*a);answer=fmt(a-b);q=fmt(a)+' − '+fmt(b)+' = ?';why='Alinhe as vírgulas e subtraia: '+fmt(a)+' − '+fmt(b)+' = '+answer+'.'}
@@ -26,6 +50,17 @@ function makeBank(){
   const n=Math.round(Number(answer.replace(',','.'))*100);
   items.push({topic:['Adição','Subtração','Multiplicação','Divisão'][op],q,a:answer,why,options:[fmt(n+1),fmt(Math.max(0,n-1)),fmt(n+10)]})
  }
- return items
+ return items.map((x,i)=>{
+  const oldQ=x.q,oldWhy=x.why,truth=Math.floor(i/4)%2===0;
+  if(i%4===0){x.mode='write';x.q='Digite a resposta para: '+oldQ}
+  else if(i%4===1){
+   const falseAnswer=x.options.find(y=>y!==x.a),claim=truth?x.a:falseAnswer;
+   x.mode='tf';x.q='Verdadeiro ou falso: '+oldQ+' A resposta proposta é '+claim+'.';
+   x.a=truth?'Verdadeiro':'Falso';x.options=['Verdadeiro','Falso'];
+   x.why=(truth?'A afirmação está correta. ':'A afirmação não está correta. ')+oldWhy
+  }else if(i%4===2){x.mode='match';x.q='Associe a conta ou situação à resposta correta: '+oldQ}
+  else{x.mode='choice'}
+  return x
+ })
 }
 </script></body></html>
