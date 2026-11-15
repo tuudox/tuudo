@@ -76,7 +76,8 @@ function startRound(){
  round=shuffle(picked).map(q=>({...q,options:q.mode==='tf'?['Verdadeiro','Falso']:q.mode==='write'?[]:shuffle([...new Set([q.a,...q.options])]).slice(0,4)}));at=0;score=0;locked=false;studyView.hidden=true;exerciseView.hidden=false;showQuestion()
 }
 document.getElementById('start').onclick=startRound;
-function questionBank(){return makeBank()}\nfunction makeBank(){
+function questionBank(){return makeBank()}
+function makeBank(){
  const fmt=n=>(n/100).toFixed(2).replace('.',','),items=[];
  for(let i=0;i<60;i++){
   const op=i%4;let a,b,answer,q,why;
