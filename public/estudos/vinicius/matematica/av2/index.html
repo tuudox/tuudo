@@ -53,7 +53,10 @@ function norm(s){let v=String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'')
 function leaveExercises(){exerciseView.hidden=true;studyView.hidden=false;locked=false;window.scrollTo({top:0,behavior:'instant'});document.getElementById('start').focus({preventScroll:true})}
 function showQuestion(){
  const subject=document.querySelector('#studyView h1').textContent;
- if(at>=round.length){exerciseView.innerHTML='<header class="exercise-header"><button type="button" onclick="leaveExercises()">← Voltar ao conteúdo</button><strong>'+esc(subject)+' · Revisão AV2</strong><span>Rodada concluída</span></header><div class="exercise-card exercise-result"><h1>🌟 Rodada concluída!</h1><p>Você acertou <strong>'+score+' de '+round.length</strong>.</p><p>Quer praticar de novo ou rever a matéria?</p><div class="exercise-actions"><button type="button" onclick="startRound()">Jogar outra rodada</button><button type="button" class="secondary" onclick="leaveExercises()">Voltar ao conteúdo</button></div></div>';return}
+ if(at>=round.length){
+  const finish=['<header class="exercise-header"><button type="button" onclick="leaveExercises()">← Voltar ao conteúdo</button><strong>',esc(subject),' · Revisão AV2</strong><span>Rodada concluída</span></header><div class="exercise-card exercise-result"><h1>🌟 Rodada concluída!</h1><p>Você acertou <strong>',score,' de ',round.length,'</strong>.</p><p>Quer praticar de novo ou rever a matéria?</p><div class="exercise-actions"><button type="button" onclick="startRound()">Jogar outra rodada</button><button type="button" class="secondary" onclick="leaveExercises()">Voltar ao conteúdo</button></div></div>'].join('');
+  exerciseView.innerHTML=finish;return
+ }
  const q=round[at],labels={choice:'Múltipla escolha',write:'Resposta digitada',fill:'Complete',tf:'Verdadeiro ou falso',match:'Associação'};
  let ui='';
  if(q.mode==='write'||q.mode==='fill')ui='<label for="typedAnswer">'+(q.mode==='fill'?'Complete a resposta:':'Digite sua resposta:')+'</label><input id="typedAnswer" type="text" autocomplete="off"><button class="check-answer" type="button" onclick="submitTyped()">Conferir resposta</button>';
