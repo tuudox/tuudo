@@ -22,12 +22,7 @@ import {
   Wallet,
 } from "lucide-react";
 import "./App.css";
-import { CaptureDialog } from "./components/CaptureDialog";
 import { PwaStatus } from "./components/PwaStatus";
-import { SystemDiagnostics } from "./components/SystemDiagnostics";
-import { WaterScreen } from "./features/water/WaterScreen";
-import { GlobalSearch } from "./components/GlobalSearch";
-import { NotificationsCenter } from "./components/NotificationsCenter";
 import { useGoogleCalendar } from "./features/calendar/useGoogleCalendar";
 import { BrandMark } from "./components/DayOverview";
 import { TodayDashboard } from "./components/TodayDashboard";
@@ -36,12 +31,10 @@ const ShiftScheduleScreen = lazy(() => import("./features/calendar/ShiftSchedule
 const OffshoreScreen = lazy(() => import("./features/offshore/OffshoreScreen").then(m => ({ default: m.OffshoreScreen })));
 import { AuthProvider } from "./features/auth/AuthContext";
 import { useAuth } from "./features/auth/auth-state";
-import { AuthScreen } from "./features/auth/AuthScreen";
-import { AccountProfileEditor } from "./features/auth/AccountProfileEditor";
 import { useTasks } from "./features/tasks/useTasks";
 import { supabase } from "./lib/supabase";
 
-function lazyWithRecovery<T extends ComponentType<object>>(load: () => Promise<{ default: T }>, moduleName: string) {
+function lazyWithRecovery<T extends ComponentType<any>>(load: () => Promise<{ default: T }>, moduleName: string) {
   return lazy(async () => {
     const marker = `tuudo:module-retry:${moduleName}`;
     try {
@@ -96,6 +89,13 @@ const WorkoutScreen = lazyWithRecovery(() => import("./features/workouts/Workout
 const AppDataScreen = lazyWithRecovery(() => import("./features/data/AppDataScreen").then(m => ({ default: m.AppDataScreen })), "data");
 const TelegramSettings = lazyWithRecovery(() => import("./features/telegram/TelegramSettings").then(m => ({ default: m.TelegramSettings })), "telegram");
 const EnglishScreen = lazyWithRecovery(() => import("./features/english/EnglishScreen").then(m => ({ default: m.EnglishScreen })), "english");
+const WaterScreen = lazyWithRecovery(() => import("./features/water/WaterScreen").then(m => ({ default: m.WaterScreen })), "water");
+const CaptureDialog = lazyWithRecovery(() => import("./components/CaptureDialog").then(m => ({ default: m.CaptureDialog })), "capture");
+const GlobalSearch = lazyWithRecovery(() => import("./components/GlobalSearch").then(m => ({ default: m.GlobalSearch })), "search");
+const NotificationsCenter = lazyWithRecovery(() => import("./components/NotificationsCenter").then(m => ({ default: m.NotificationsCenter })), "notifications");
+const SystemDiagnostics = lazyWithRecovery(() => import("./components/SystemDiagnostics").then(m => ({ default: m.SystemDiagnostics })), "diagnostics");
+const AuthScreen = lazyWithRecovery(() => import("./features/auth/AuthScreen").then(m => ({ default: m.AuthScreen })), "auth");
+const AccountProfileEditor = lazyWithRecovery(() => import("./features/auth/AccountProfileEditor").then(m => ({ default: m.AccountProfileEditor })), "profile");
 import { useUiPreferences, updateUiPreferences, uiAccents, type UiAccent } from "./preferences/ui-preferences";
 const modules = [
   { path: "/", title: "Hoje", icon: House },
@@ -336,9 +336,9 @@ function AppContent() {
               path="/financas"
               element={<Suspense fallback={<p role="status" className="task-feedback">Abrindo Finanças…</p>}><FinanceScreen /></Suspense>}
             />
-            <Route path="/agua" element={<WaterScreen mode="tracking"/>}/>
-            <Route path="/mais/agua" element={<WaterScreen mode="settings"/>}/>
-            <Route path="/mais" element={<div className="more-hub"><AccountProfileEditor/><section className="more-destinations" aria-label="Outros módulos">
+            <Route path="/agua" element={<Suspense fallback={<p role="status" className="task-feedback">Abrindo registro de água…</p>}><WaterScreen mode="tracking"/></Suspense>}/>
+            <Route path="/mais/agua" element={<Suspense fallback={<p role="status" className="task-feedback">Abrindo configurações…</p>}><WaterScreen mode="settings"/></Suspense>}/>
+            <Route path="/mais" element={<div className="more-hub"><Suspense fallback={<p role="status" className="task-feedback">Abrindo perfil…</p>}><AccountProfileEditor/></Suspense><section className="more-destinations" aria-label="Outros módulos">
               <NavLink to="/ingles"><Languages size={26}/><div><h2>Inglês</h2><p>Pratique inglês para sua vida e seu trabalho.</p></div><ArrowUpRight/></NavLink>
               <NavLink className="more-destination-secondary" to="/metas"><Target size={26}/><div><h2>Metas</h2><p>Acompanhe seus objetivos e próximos passos.</p></div><ArrowUpRight/></NavLink>
               <NavLink to="/mais/agua"><Droplets size={26}/><div><h2>Meta e lembretes de água</h2><p>Ajuste a meta diária e o intervalo dos avisos.</p></div><ArrowUpRight/></NavLink>
@@ -351,11 +351,11 @@ function AppContent() {
               <NavLink to="/financas?view=reconciliation"><ClipboardCheck size={26}/><div><h2>Conciliação financeira</h2><p>Confira os saldos das contas com seus extratos.</p></div><ArrowUpRight/></NavLink>
               <NavLink to="/financas?view=review"><ClipboardCheck size={26}/><div><h2>Revisão do mês</h2><p>Confira categorias, pendências e lançamentos recentes.</p></div><ArrowUpRight/></NavLink>
               <NavLink to="/dados"><Wallet size={26}/><div><h2>Dados e backup</h2><p>Baixe ou restaure todos os dados do seu espaço.</p></div><ArrowUpRight/></NavLink>
-            </section><section className="more-preferences" aria-labelledby="preferences-title"><div><span className="eyebrow">DO SEU JEITO</span><h2 id="preferences-title">Preferências</h2><p>Ajuste aparência, leitura e privacidade dos seus valores.</p></div><div className="preference-actions"><button type="button" className="preference-action" aria-pressed={preferences.theme === "dark"} onClick={() => updateUiPreferences({ theme: preferences.theme === "dark" ? "light" : "dark" })}>{preferences.theme === "dark" ? <Sun size={21}/> : <Moon size={21}/>}<span><b>{preferences.theme === "dark" ? "Usar modo claro" : "Ativar modo escuro"}</b><small>Aparência atual: {preferences.theme === "dark" ? "escura" : "clara"}</small></span></button><button type="button" className="preference-action" aria-pressed={preferences.hideValues} onClick={() => updateUiPreferences({ hideValues: !preferences.hideValues })}>{preferences.hideValues ? <Eye size={21}/> : <EyeOff size={21}/>}<span><b>{preferences.hideValues ? "Mostrar valores" : "Ocultar valores"}</b><small>Privacidade para saldos e lançamentos</small></span></button><button type="button" className="preference-action" aria-pressed={preferences.largeText} onClick={() => updateUiPreferences({ largeText: !preferences.largeText })}><span aria-hidden="true" className="preference-letter">A+</span><span><b>{preferences.largeText ? "Usar texto padrão" : "Aumentar texto"}</b><small>Amplia textos definidos por escala</small></span></button><button type="button" className="preference-action" aria-pressed={preferences.highContrast} onClick={() => updateUiPreferences({ highContrast: !preferences.highContrast })}><span aria-hidden="true" className="preference-letter">◐</span><span><b>{preferences.highContrast ? "Contraste padrão" : "Aumentar contraste"}</b><small>Reforça textos, bordas e foco</small></span></button></div></section><AccentPicker preferences={preferences}/><SystemDiagnostics/></div>}/>
+            </section><section className="more-preferences" aria-labelledby="preferences-title"><div><span className="eyebrow">DO SEU JEITO</span><h2 id="preferences-title">Preferências</h2><p>Ajuste aparência, leitura e privacidade dos seus valores.</p></div><div className="preference-actions"><button type="button" className="preference-action" aria-pressed={preferences.theme === "dark"} onClick={() => updateUiPreferences({ theme: preferences.theme === "dark" ? "light" : "dark" })}>{preferences.theme === "dark" ? <Sun size={21}/> : <Moon size={21}/>}<span><b>{preferences.theme === "dark" ? "Usar modo claro" : "Ativar modo escuro"}</b><small>Aparência atual: {preferences.theme === "dark" ? "escura" : "clara"}</small></span></button><button type="button" className="preference-action" aria-pressed={preferences.hideValues} onClick={() => updateUiPreferences({ hideValues: !preferences.hideValues })}>{preferences.hideValues ? <Eye size={21}/> : <EyeOff size={21}/>}<span><b>{preferences.hideValues ? "Mostrar valores" : "Ocultar valores"}</b><small>Privacidade para saldos e lançamentos</small></span></button><button type="button" className="preference-action" aria-pressed={preferences.largeText} onClick={() => updateUiPreferences({ largeText: !preferences.largeText })}><span aria-hidden="true" className="preference-letter">A+</span><span><b>{preferences.largeText ? "Usar texto padrão" : "Aumentar texto"}</b><small>Amplia textos definidos por escala</small></span></button><button type="button" className="preference-action" aria-pressed={preferences.highContrast} onClick={() => updateUiPreferences({ highContrast: !preferences.highContrast })}><span aria-hidden="true" className="preference-letter">◐</span><span><b>{preferences.highContrast ? "Contraste padrão" : "Aumentar contraste"}</b><small>Reforça textos, bordas e foco</small></span></button></div></section><AccentPicker preferences={preferences}/><Suspense fallback={<p role="status" className="task-feedback">Verificando o sistema…</p>}><SystemDiagnostics/></Suspense></div>}/>
             <Route path="/dados" element={<Suspense fallback={<p role="status" className="task-feedback">Abrindo dados…</p>}><AppDataScreen/></Suspense>}/>
             <Route path="/telegram" element={<Suspense fallback={<p role="status" className="task-feedback">Abrindo Telegram…</p>}><TelegramSettings/></Suspense>}/>
             <Route path="/ingles" element={<Suspense fallback={<p role="status" className="task-feedback">Abrindo Inglês…</p>}><EnglishScreen key={auth.session?.user.id||'demo'} userId={auth.session?.user.id}/></Suspense>}/>
-            <Route path="/notificacoes" element={<NotificationsCenter tasks={tasks}/>}/>
+            <Route path="/notificacoes" element={<Suspense fallback={<p role="status" className="task-feedback">Abrindo notificações…</p>}><NotificationsCenter tasks={tasks}/></Suspense>}/>
             <Route
               path="/agenda"
               element={<Suspense fallback={<p role="status" className="task-feedback">Abrindo Agenda…</p>}>
@@ -405,7 +405,7 @@ function AppContent() {
         </main>
       </div>
       {capture && (
-        <CaptureDialog
+        <Suspense fallback={<p role="status" className="task-feedback">Abrindo captura…</p>}><CaptureDialog
           onClose={() => setCapture(false)}
           busy={busy}
           error={error}
@@ -414,9 +414,9 @@ function AppContent() {
           onSave={async (title) => {
             if (await add(title)) setCapture(false);
           }}
-        />
+        /></Suspense>
       )}
-      {searchOpen && <GlobalSearch open onClose={() => setSearchOpen(false)} tasks={tasks} googleEvents={calendar.events}/>}
+      {searchOpen && <Suspense fallback={<p role="status" className="task-feedback">Abrindo busca…</p>}><GlobalSearch open onClose={() => setSearchOpen(false)} tasks={tasks} googleEvents={calendar.events}/></Suspense>}
       {!capture && currentPath!=="/treinos" && currentPath!=="/financas" && currentPath!=="/agenda" && currentPath!=="/escalas" && <button className="quick-entry-fab" type="button" aria-label="Fazer lançamento rápido" onClick={() => { navigate("/financas?view=quick"); window.dispatchEvent(new Event("tuudo:open-quick-entry")); }}><Plus size={21}/><span>Lançar</span></button>}
       <PwaStatus />
     </>
@@ -430,7 +430,7 @@ function AuthGate() {
         Abrindo seu espaço…
       </div>
     );
-  if (auth.recovery || (!auth.session && !auth.demo)) return <AuthScreen />;
+  if (auth.recovery || (!auth.session && !auth.demo)) return <Suspense fallback={<p role="status" className="task-feedback">Abrindo acesso…</p>}><AuthScreen /></Suspense>;
   return <AppContent key={auth.session?.user.id ?? "demo"} />;
 }
 export default function App() {

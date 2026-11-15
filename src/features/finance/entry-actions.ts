@@ -71,7 +71,7 @@ export function saveEntry(data:FinanceData,input:EntryInput):FinanceData {
     else delta(entry.accountId,entry.cents*(entry.type==='receita'?1:-1)*sign);
   };
   const oldMovement=data.movements.find(m=>m.id===input.id), oldTransfer=data.transfers.find(t=>t.id===input.id);
-  if(oldMovement&&isReimbursableExpense(oldMovement)&&!Boolean(input.type==='despesa'&&(input.reimbursable||isParentExpenseCategory(input.category)))&&data.movements.some(item=>item.reimbursementOf===`movement:${oldMovement.id}`))throw new Error('Esta despesa tem reembolsos vinculados. Mantenha-a marcada como reembolsável ou desvincule os recebimentos primeiro.');
+  if(oldMovement&&isReimbursableExpense(oldMovement)&&!(input.type==='despesa'&&(input.reimbursable||isParentExpenseCategory(input.category)))&&data.movements.some(item=>item.reimbursementOf===`movement:${oldMovement.id}`))throw new Error('Esta despesa tem reembolsos vinculados. Mantenha-a marcada como reembolsável ou desvincule os recebimentos primeiro.');
   if(oldMovement)affect(oldMovement,-1);if(oldTransfer)affect(oldTransfer,-1);
   const movements=data.movements.filter(m=>m.id!==input.id), transfers=data.transfers.filter(t=>t.id!==input.id);
   if(input.type==='transferencia'){

@@ -7,16 +7,27 @@ function readDemo():ShiftPlannerData{try{const parsed=JSON.parse(localStorage.ge
 export function useShiftPlanner(userId?:string){
   const [data,setData]=useState<ShiftPlannerData>(()=>userId?defaultShiftPlanner():readDemo());
   const [version,setVersion]=useState(0),[loading,setLoading]=useState(Boolean(userId&&supabase)),[busy,setBusy]=useState(false),[error,setError]=useState('');
+  const load=useCallback(async()=>{
+    if(!userId||!supabase)return null;
+    return supabase.from('shift_planner_state').select('state,version').eq('user_id',userId).maybeSingle();
+  },[userId]);
+  const applyLoaded=useCallback((row:{state:unknown;version:number}|null,loadError:unknown)=>{
+    if(loadError){setError('Não foi possível carregar suas escalas.');}
+    else if(row){if(isShiftPlannerData(row.state))setData(row.state);setVersion(row.version);setError('');}
+    else{setData(defaultShiftPlanner());setVersion(0);setError('');}
+    setLoading(false);
+  },[]);
   const refresh=useCallback(async()=>{
     if(!userId||!supabase)return;
-    setLoading(true);setError('');
-    const {data:row,error:loadError}=await supabase.from('shift_planner_state').select('state,version').eq('user_id',userId).maybeSingle();
-    if(loadError){setError('Não foi possível carregar suas escalas.');}
-    else if(row){if(isShiftPlannerData(row.state))setData(row.state);setVersion(row.version);}
-    else{setData(defaultShiftPlanner());setVersion(0);}
-    setLoading(false);
-  },[userId]);
-  useEffect(()=>{if(userId&&supabase)void refresh();},[userId,refresh]);
+    const result=await load();
+    if(result)applyLoaded(result.data,result.error);
+  },[userId,load,applyLoaded]);
+  useEffect(()=>{
+    if(!userId||!supabase)return;
+    let active=true;
+    void load().then(result=>{if(active&&result)applyLoaded(result.data,result.error);});
+    return()=>{active=false;};
+  },[userId,load,applyLoaded]);
   const save=useCallback(async(next:ShiftPlannerData)=>{
     setBusy(true);setError('');
     try{

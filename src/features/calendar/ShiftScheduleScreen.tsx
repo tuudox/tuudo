@@ -20,8 +20,8 @@ export function ShiftScheduleScreen({userId,demo}:Props){
   const [newProfileName,setNewProfileName]=useState(''),[newTypeName,setNewTypeName]=useState(''),[newTypeColor,setNewTypeColor]=useState('#54C6A5');
   const [editGenerated,setEditGenerated]=useState<GeneratedShift|null>(null),[overrideType,setOverrideType]=useState(''),[editingRuleId,setEditingRuleId]=useState<string|null>(null),[editingEventId,setEditingEventId]=useState<string|null>(null),[exportReminder,setExportReminder]=useState(15);
   const year=month.getFullYear(),monthIndex=month.getMonth(),monthDays=useMemo(()=>shiftMonthDays(year,monthIndex),[year,monthIndex]);
-  const dateRange=[monthDays[0],monthDays[monthDays.length-1]];
-  const generated=useMemo(()=>generateShifts(planner.data,dateRange[0],dateRange[1]),[planner.data,dateRange]);
+  const firstMonthDay=monthDays[0],lastMonthDay=monthDays[monthDays.length-1];
+  const generated=useMemo(()=>generateShifts(planner.data,firstMonthDay,lastMonthDay),[planner.data,firstMonthDay,lastMonthDay]);
   const filtered=profileFilter==='all'?generated:generated.filter(item=>item.profileId===profileFilter);
   const onSelected=filtered.filter(item=>item.date===selected);
   const profiles=planner.data.profiles;

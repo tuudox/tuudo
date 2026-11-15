@@ -55,7 +55,7 @@ export function generateShifts(data:ShiftPlannerData,from:string,to:string,profi
 export function newShiftId(){return id();}
 export function nextShiftColor(count:number){return colors[count%colors.length];}
 export function exportShiftsIcs(data:ShiftPlannerData,events:GeneratedShift[],calendarName:string,reminderBeforeHours=0){
-  const escape=(value:string)=>value.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g,'').replace(/\\/g,'\\\\').replace(/\r?\n/g,'\\n').replace(/,/g,'\\,').replace(/;/g,'\\;');
+  const escape=(value:string)=>[...value].filter(character=>{const code=character.charCodeAt(0);return !(code<=8||code===11||code===12||(code>=14&&code<=31)||code===127);}).join('').replace(/\\/g,'\\\\').replace(/\r?\n/g,'\\n').replace(/,/g,'\\,').replace(/;/g,'\\;');
   const date=(value:string)=>value.replaceAll('-','');
   const stamp=new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,'');
   const fold=(line:string)=>{const parts:string[]=[];let part='',bytes=0;for(const character of line){const size=new TextEncoder().encode(character).length;if(bytes+size>72){parts.push(part);part=` ${character}`;bytes=size+1;}else{part+=character;bytes+=size;}}parts.push(part);return parts.join('\r\n');};

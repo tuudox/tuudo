@@ -96,13 +96,13 @@ export function parseStatementCsv(raw:string):ParsedStatementLine[]{
   return parsed;
 }
 
-const statementDatePattern=/\b(\d{1,2}[/.\-]\d{1,2}[/.\-]\d{4}|\d{4}-\d{2}-\d{2})\b/;
+const statementDatePattern=/\b(\d{1,2}[/.-]\d{1,2}[/.-]\d{4}|\d{4}-\d{2}-\d{2})\b/;
 const statementMoneyPattern=/(?:R\$\s*)?[+-]?\(?\d{1,3}(?:\.\d{3})*(?:,\d{2})\)?|(?:R\$\s*)?[+-]?\(?\d+(?:,\d{2})\)?/g;
 const statementDebitPattern=/\b(debito|d[eé]bito|sa[ií]da|saque|compra|pagamento|tarifa|enviado|enviada|transfer[eê]ncia enviada)\b/i;
 const statementCreditPattern=/\b(cr[eé]dito|entrada|dep[oó]sito|recebido|recebida|sal[aá]rio|estorno|transfer[eê]ncia recebida)\b/i;
 
 export function parseStatementPdfText(raw:string):ParsedStatementLine[]{
-  const text=raw.replace(/\u0000/g,' ').replace(/[\t ]+/g,' ').trim();
+  const text=raw.replaceAll(String.fromCharCode(0),' ').replaceAll(String.fromCharCode(9),' ').replace(/ +/g,' ').trim();
   if(!text)throw new Error('O PDF não contém texto selecionável. Envie um PDF digital ou um extrato CSV.');
   if(text.length>5_000_000)throw new Error('O texto do PDF ultrapassa o limite de 5 MB.');
   const rows:string[]=[];let active='';

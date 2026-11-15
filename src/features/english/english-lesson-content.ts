@@ -55,6 +55,60 @@ export const englishLessonVocabulary:Record<string,EnglishWordCard[]>={
     {word:'subtle',meaning:'sutil',memoryLink:'É cognato de “sutil”: uma diferença pequena, mas perceptível.',example:'There is a subtle distinction.'},
     {word:'dismissive',meaning:'desdenhoso; que desconsidera',memoryLink:'Descreve uma resposta que trata a ideia de outra pessoa como se não importasse.',example:'Being direct is different from being dismissive.'},
   ],
+  'daily-plans':[
+    {word:'available',meaning:'disponível; livre',memoryLink:'Pergunte Are you available? para saber se a pessoa tem horário.',example:'Are you available on Saturday?'},
+    {word:'going to',meaning:'vai; pretende',memoryLink:'Use be going to para um plano que já está em mente.',example:"I'm going to visit my family."},
+    {word:'should',meaning:'deveria; devemos',memoryLink:'Should ajuda a sugerir uma boa ideia ou combinar um plano.',example:'What time should we meet?'},
+    {word:'a little later',meaning:'um pouco mais tarde',memoryLink:'Later é mais tarde; a little suaviza a mudança para “um pouco”.',example:'Could we meet a little later?'},
+  ],
+  'b1-explain-delay':[
+    {word:'delivery',meaning:'entrega',memoryLink:'É cognato de “delivery” e aparece em logística e pedidos.',example:'The delivery was delayed.'},
+    {word:'because of',meaning:'por causa de',memoryLink:'Guarde como bloco para apresentar uma causa.',example:'Because of bad weather.'},
+    {word:'affect',meaning:'afetar',memoryLink:'Affect costuma ser verbo: algo afeta outra coisa.',example:'This may affect the schedule.'},
+    {word:'as soon as',meaning:'assim que',memoryLink:'Conecta uma ação ao momento em que outra acontecer.',example:'As soon as I have an update.'},
+  ],
+  'b1-personal-experience':[
+    {word:'ever',meaning:'já; alguma vez',memoryLink:'Em perguntas de experiência, ever pergunta se algo ocorreu alguma vez.',example:'Have you ever travelled abroad?'},
+    {word:'abroad',meaning:'no exterior',memoryLink:'Abroad descreve estar em outro país.',example:'I travelled abroad.'},
+    {word:'independent',meaning:'independente',memoryLink:'É cognato de “independente”.',example:'I learned to be more independent.'},
+    {word:'definitely',meaning:'com certeza',memoryLink:'Use para confirmar com convicção uma intenção.',example:'I would definitely do it again.'},
+  ],
+  'b2-negotiate-priorities':[
+    {word:'workload',meaning:'carga de trabalho',memoryLink:'Work + load: o volume de trabalho que alguém tem.',example:'Given our current workload…'},
+    {word:'deadline',meaning:'prazo final',memoryLink:'É a data limite para concluir uma tarefa.',example:'Adjust the deadline.'},
+    {word:'provided that',meaning:'desde que',memoryLink:'Memorize como expressão de uma condição necessária.',example:'Provided that the parts arrive today.'},
+    {word:'compromise',meaning:'acordo; meio-termo',memoryLink:'Uma solução que acomoda parcialmente os lados envolvidos.',example:'A reasonable compromise.'},
+  ],
+  'b2-handle-feedback':[
+    {word:'appreciate',meaning:'agradecer; valorizar',memoryLink:'I appreciate reconhece algo recebido com respeito.',example:'I appreciate you bringing this to my attention.'},
+    {word:'fair point',meaning:'ponto válido',memoryLink:'Use para reconhecer que uma observação faz sentido.',example:'That is a fair point.'},
+    {word:'make sure',meaning:'certificar-se',memoryLink:'Make sure to introduz uma ação que você vai garantir.',example:'I will make sure to clarify the process.'},
+    {word:'follow up',meaning:'acompanhar; retomar',memoryLink:'Follow up é voltar a um assunto para verificar o andamento.',example:'Could we follow up after the review?'},
+  ],
+  'c1-executive-summary':[
+    {word:'findings',meaning:'resultados; constatações',memoryLink:'Findings são o que uma análise encontrou.',example:'The findings point to an improvement.'},
+    {word:'that said',meaning:'ainda assim; dito isso',memoryLink:'Use para apresentar uma ressalva ao que acabou de dizer.',example:'That said, the sample remains small.'},
+    {word:'measurable',meaning:'mensurável',memoryLink:'É algo cujo efeito pode ser medido.',example:'A measurable impact on costs.'},
+    {word:'wider adoption',meaning:'adoção mais ampla',memoryLink:'Wider indica maior alcance; adoption é adoção ou implementação.',example:'Before wider adoption.'},
+  ],
+  'c1-diplomatic-disagreement':[
+    {word:'merit',meaning:'mérito; valor',memoryLink:'The merit in an idea é o que ela tem de válido ou útil.',example:'I can see the merit in that approach.'},
+    {word:'overlook',meaning:'deixar de considerar',memoryLink:'Uma pessoa pode overlook um detalhe sem perceber.',example:'It may overlook a key constraint.'},
+    {word:'phased rollout',meaning:'implementação gradual',memoryLink:'Phased sugere etapas; rollout é a implantação de algo.',example:'A phased rollout.'},
+    {word:'commit fully',meaning:'comprometer-se totalmente',memoryLink:'Commit to algo é assumir o compromisso com aquilo.',example:'Before committing fully.'},
+  ],
+  'c2-evaluate-claim':[
+    {word:'available evidence',meaning:'evidências disponíveis',memoryLink:'Available limita a afirmação ao que está acessível agora.',example:'The available evidence lends some support.'},
+    {word:'causal relationship',meaning:'relação de causa e efeito',memoryLink:'Causal indica que uma coisa produz ou influencia outra.',example:'Establish a causal relationship.'},
+    {word:'rule out',meaning:'descartar; excluir uma hipótese',memoryLink:'Cannot be ruled out significa que a hipótese ainda é possível.',example:'An alternative cannot be ruled out.'},
+    {word:'with caution',meaning:'com cautela',memoryLink:'Recomenda interpretar algo sem exagerar a certeza.',example:'Treat the conclusion with caution.'},
+  ],
+  'c2-nuanced-recommendation':[
+    {word:'on balance',meaning:'considerando o conjunto',memoryLink:'Apresenta uma conclusão depois de pesar vantagens e riscos.',example:'On balance, the proposal offers a benefit.'},
+    {word:'insofar as',meaning:'na medida em que',memoryLink:'Delimita até onde uma afirmação continua válida.',example:'Only insofar as safeguards remain effective.'},
+    {word:'mitigate',meaning:'reduzir; atenuar',memoryLink:'Mitigate descreve reduzir impacto ou gravidade, não necessariamente eliminar.',example:'Mitigate the risk of disruption.'},
+    {word:'revisit',meaning:'rever; reconsiderar',memoryLink:'Revisit uma decisão quando as condições mudam.',example:'The arrangement should be revisited.'},
+  ],
 };
 
 export const englishLessonStructures:Record<string,EnglishStructure>={
@@ -67,4 +121,13 @@ export const englishLessonStructures:Record<string,EnglishStructure>={
   'opinions-solutions':{pattern:'From my perspective… / I would recommend + verbo-ing',explanation:'A primeira expressão apresenta seu ponto de vista. Depois de recommend, o verbo costuma terminar em -ing.',example:'From my perspective, we should review the schedule.'},
   'present-ideas':{pattern:'The evidence suggests that…',explanation:'Suggests concorda com evidence, que funciona como sujeito singular. Nevertheless introduz contraste formal.',example:'The evidence suggests that we need a different approach.'},
   'nuance-precision':{pattern:'…, though not entirely…',explanation:'Though introduz uma ressalva. Essa estrutura ajuda a reconhecer limites sem descartar toda a ideia.',example:'That interpretation is plausible, though not entirely conclusive.'},
+  'daily-plans':{pattern:'be going to + verbo / Should + sujeito + verbo?',explanation:'Use be going to para planos. Em perguntas com should, should vem antes do sujeito.',example:"I'm going to visit my family. / What time should we meet?"},
+  'b1-explain-delay':{pattern:'because of + causa / may + verbo',explanation:'Because of apresenta a causa. May + verbo indica uma consequência possível.',example:'The delivery was delayed because of bad weather. This may affect the schedule.'},
+  'b1-personal-experience':{pattern:'Have you ever + particípio? / would + verbo',explanation:'Use o presente perfeito para perguntar sobre experiências de vida; use would para falar do que faria.',example:'Have you ever travelled abroad? I would do it again.'},
+  'b2-negotiate-priorities':{pattern:'Given + contexto / provided that + condição',explanation:'Given introduz o contexto considerado; provided that especifica uma condição para a proposta.',example:'Given our workload, we can deliver on Friday, provided that the parts arrive today.'},
+  'b2-handle-feedback':{pattern:'make sure to + verbo / follow up',explanation:'Make sure to apresenta uma ação que você vai garantir. Follow up retoma um assunto depois.',example:'I will make sure to clarify the process. Could we follow up next week?'},
+  'c1-executive-summary':{pattern:'That said, … / therefore, I would recommend…',explanation:'That said introduz uma ressalva; therefore liga a análise a uma recomendação.',example:'That said, the sample is small. I would therefore recommend another trial.'},
+  'c1-diplomatic-disagreement':{pattern:'I can see the merit… / Would it be worth + verbo-ing?',explanation:'Reconheça o valor da ideia antes de propor uma alternativa. Depois de worth, use verbo com -ing.',example:'I can see the merit in that approach. Would it be worth testing it first?'},
+  'c2-evaluate-claim':{pattern:'does not establish… / cannot be ruled out',explanation:'Essas construções separam o que os dados mostram do que ainda é possível, sem alegar certeza excessiva.',example:'This does not establish causation; an alternative cannot be ruled out.'},
+  'c2-nuanced-recommendation':{pattern:'on balance… / insofar as…',explanation:'On balance resume uma avaliação equilibrada; insofar as deixa explícita a condição que limita a conclusão.',example:'On balance, the proposal is useful insofar as safeguards remain effective.'},
 };

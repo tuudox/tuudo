@@ -13,7 +13,7 @@
 ## Preferences
 
 - Theme and value visibility are device preferences stored in `localStorage` under `tuudo.ui-preferences.v1`; they do not change financial records or sync to another device.
-- Light theme is the default. Theme selection is available in Mais → Preferências and is applied before the app renders to avoid a flash of the wrong theme.
+- Dark theme is the default. Theme selection is available in Mais → Preferências and is applied before the app renders to avoid a flash of the wrong theme. The first migration to the approved appearance preserves privacy settings and subsequent theme choices.
 - The header eye control toggles monetary amounts across the app, including quick-entry history and the amount field. The quick-entry field can be revealed locally when editing. It preserves the underlying values and does not hide dates, percentages, quantities, or counts.
 
 ## Quick financial entry

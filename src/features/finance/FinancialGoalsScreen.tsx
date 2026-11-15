@@ -1,4 +1,4 @@
-import {useEffect,useMemo,useState,type FormEvent} from 'react';
+import {useCallback,useMemo,useState,type FormEvent} from 'react';
 import {Calculator,Plus,Target,Trash2,Wallet} from 'lucide-react';
 import {inferExpenseClassification,money,pendingCardCommitments,projectBalance,type AllocationBucket,type ExpensePriority,type FinanceData,type FinancialGoal} from './finance-data';
 import {isReimbursableExpense,isReimbursementIncome,reimbursementClaims} from './reimbursements';
@@ -12,11 +12,17 @@ const defaultPercentages:Record<AllocationBucket,number>={essential:0,important:
 const expenseGroups:AllocationBucket[]=['essential','important','flexible','reserve'];
 const priorityBucket:Record<ExpensePriority,AllocationBucket>={essential:'essential',important:'important',flexible:'flexible'};
 type Props={data:FinanceData;onChange:(next:FinanceData)=>void;month:string;currency:string;accountIds:Set<string>};
+function useSyncedDraft<T>(source:T,sourceKey:string):[T,(value:T|((current:T)=>T))=>void]{
+  const [draft,setDraft]=useState({sourceKey,value:source});
+  const current=draft.sourceKey===sourceKey?draft.value:source;
+  const update=useCallback((value:T|((current:T)=>T))=>setDraft(previous=>({sourceKey,value:typeof value==='function'?(value as (current:T)=>T)(previous.sourceKey===sourceKey?previous.value:source):value})),[source,sourceKey]);
+  return[current,update];
+}
 export function FinancialGoalsScreen({data,onChange,month,currency,accountIds}:Props){
   const goals=data.financialGoals||[];const plan=data.financialAllocationPlan;const [title,setTitle]=useState('');const [target,setTarget]=useState('');const [current,setCurrent]=useState('');const [monthlyContribution,setMonthlyContribution]=useState('');const [targetDate,setTargetDate]=useState('');const [progress,setProgress]=useState<Record<string,string>>({});const [error,setError]=useState('');
-  const [percentages,setPercentages]=useState<Record<AllocationBucket,number>>(plan?.percentages||defaultPercentages);
-  const [categoryBuckets,setCategoryBuckets]=useState<Record<string,AllocationBucket>>(plan?.categoryBuckets||{});
-  useEffect(()=>{if(plan?.percentages)setPercentages(plan.percentages);if(plan?.categoryBuckets)setCategoryBuckets(plan.categoryBuckets);},[plan?.updatedAt]);
+  const planStamp=plan?.updatedAt||'';
+  const [percentages,setPercentages]=useSyncedDraft<Record<AllocationBucket,number>>(plan?.percentages||defaultPercentages,planStamp);
+  const [categoryBuckets,setCategoryBuckets]=useSyncedDraft<Record<string,AllocationBucket>>(plan?.categoryBuckets||{},planStamp);
   const [monthlyCost,setMonthlyCost]=useState('');const [years,setYears]=useState('5');const [inflation,setInflation]=useState('4');
   const received=data.movements.filter(item=>item.type==='receita'&&!isReimbursementIncome(item)&&item.status==='pago'&&item.date.startsWith(month)&&accountIds.has(item.accountId)).reduce((sum,item)=>sum+item.cents,0);
   const expected=data.movements.filter(item=>item.type==='receita'&&item.status==='pendente'&&item.date.slice(0,7)<=month&&accountIds.has(item.accountId)).reduce((sum,item)=>sum+item.cents,0);

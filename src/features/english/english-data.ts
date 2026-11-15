@@ -101,6 +101,87 @@ export const englishLessons:EnglishLesson[]=[
     {kind:'complete',prompt:'Complete: “I would be ___ to interpret the result more cautiously.”',options:['inclined','incline','including'],answer:'inclined',explanation:'Would be inclined to significa “tenderia a”.'},
     {kind:'order',prompt:'Monte uma frase que compare nuances.',tokens:['distinction','direct','a','There','being','is','between','subtle','and','dismissive.','being'],answer:'There is a subtle distinction between being direct and being dismissive.',explanation:'Subtle distinction nomeia uma diferença pequena, mas significativa.'},
   ]},
+  {id:'daily-plans',title:'Fale sobre planos próximos',subtitle:'Combine horários e conte o que pretende fazer.',minutes:8,focus:'personal',level:'A2',phrases:[
+    {id:'a2-plan-going',english:"I'm going to visit my family this weekend.",portuguese:'Vou visitar minha família neste fim de semana.',tip:'Going to é comum para falar de planos já pensados.'},
+    {id:'a2-plan-available',english:'Are you available on Saturday?',portuguese:'Você está disponível no sábado?',tip:'Available significa disponível ou livre.'},
+    {id:'a2-plan-time',english:'What time should we meet?',portuguese:'A que horas devemos nos encontrar?',tip:'Should ajuda a sugerir ou combinar algo.'},
+    {id:'a2-plan-change',english:'Could we meet a little later?',portuguese:'Poderíamos nos encontrar um pouco mais tarde?',tip:'Could we é uma forma gentil de propor uma mudança.'},
+  ],question:'Qual frase pergunta se alguém está livre no sábado?',options:['Are you available on Saturday?','Do you work Saturday yesterday?','You available Saturday?'],answer:0,explanation:'Are you available on Saturday? é uma pergunta natural sobre disponibilidade.',activities:[
+    {kind:'complete',prompt:'Complete: “I’m ___ to visit my family this weekend.”',options:['going','go','went'],answer:'going',explanation:'Use am/is/are going to + verbo para um plano.'},
+    {kind:'order',prompt:'Combine um horário.',tokens:['time','we','What','meet?','should'],answer:'What time should we meet?',explanation:'Em perguntas com should, o sujeito vem depois de should.'},
+  ]},
+  {id:'b1-explain-delay',title:'Explique um atraso com clareza',subtitle:'Conte o que aconteceu, o impacto e a próxima ação.',minutes:10,focus:'work',level:'B1',phrases:[
+    {id:'b1-delay-cause',english:'The delivery was delayed because of bad weather.',portuguese:'A entrega atrasou por causa do mau tempo.',tip:'Because of vem antes de um substantivo ou grupo nominal.'},
+    {id:'b1-delay-impact',english:'This may affect the inspection schedule.',portuguese:'Isso pode afetar o cronograma da inspeção.',tip:'May indica possibilidade, sem afirmar que algo certamente acontecerá.'},
+    {id:'b1-delay-action',english:'We have arranged an alternative.',portuguese:'Organizamos uma alternativa.',tip:'Have arranged conecta a ação concluída à situação atual.'},
+    {id:'b1-delay-update',english:'I will let you know as soon as I have an update.',portuguese:'Avisarei assim que tiver uma atualização.',tip:'As soon as introduz o momento em que a ação acontecerá.'},
+  ],question:'Qual expressão apresenta a causa do atraso?',options:['because of bad weather','as soon as possible','in my opinion'],answer:0,explanation:'Because of bad weather significa “por causa do mau tempo”.',activities:[
+    {kind:'complete',prompt:'Complete: “This ___ affect the inspection schedule.”',options:['may','must to','did'],answer:'may',explanation:'May expressa uma possibilidade.'},
+    {kind:'order',prompt:'Organize uma atualização.',tokens:['know','as','I','update.','soon','have','an','you','let','I','will'],answer:'I will let you know as soon as I have an update.',explanation:'As soon as I have an update marca quando a pessoa será avisada.'},
+  ]},
+  {id:'b1-personal-experience',title:'Conte uma experiência marcante',subtitle:'Relate uma experiência e explique o que aprendeu.',minutes:10,focus:'personal',level:'B1',phrases:[
+    {id:'b1-exp-ever',english:'Have you ever travelled abroad?',portuguese:'Você já viajou para o exterior?',tip:'Have you ever pergunta se algo já aconteceu alguma vez na vida.'},
+    {id:'b1-exp-first',english:'It was my first time travelling alone.',portuguese:'Foi minha primeira vez viajando sozinho.',tip:'It was my first time descreve uma experiência passada.'},
+    {id:'b1-exp-learned',english:'I learned to be more independent.',portuguese:'Aprendi a ser mais independente.',tip:'Learned to é seguido de um verbo: aprendi a fazer algo.'},
+    {id:'b1-exp-again',english:'I would definitely do it again.',portuguese:'Com certeza faria isso de novo.',tip:'Would descreve uma intenção ou hipótese.'},
+  ],question:'Qual pergunta significa “Você já viajou para o exterior?”',options:['Have you ever travelled abroad?','Did you ever travel tomorrow?','Have you travel abroad?'],answer:0,explanation:'Have you ever + particípio pergunta sobre uma experiência de vida.',activities:[
+    {kind:'complete',prompt:'Complete: “It was my first time ___ alone.”',options:['travelling','travel','travelled'],answer:'travelling',explanation:'Depois de time, use o verbo com -ing nesta estrutura.'},
+    {kind:'order',prompt:'Conte o que faria novamente.',tokens:['definitely','do','I','again.','would','it'],answer:'I would definitely do it again.',explanation:'Would + verbo expressa o que você faria.'},
+  ]},
+  {id:'b2-negotiate-priorities',title:'Negocie prioridades e prazos',subtitle:'Explique restrições e proponha um acordo profissional.',minutes:11,focus:'work',level:'B2',phrases:[
+    {id:'b2-priority-capacity',english:'Given our current workload, we may need to adjust the deadline.',portuguese:'Considerando nossa carga atual, talvez precisemos ajustar o prazo.',tip:'Given introduz uma condição ou contexto relevante.'},
+    {id:'b2-priority-rather',english:'I would rather prioritize safety over speed.',portuguese:'Eu preferiria priorizar a segurança em vez da rapidez.',tip:'Would rather + verbo expressa preferência.'},
+    {id:'b2-priority-unless',english:'We can deliver on Friday, provided that the parts arrive today.',portuguese:'Podemos entregar na sexta, desde que as peças cheguem hoje.',tip:'Provided that introduz uma condição necessária.'},
+    {id:'b2-priority-compromise',english:'Would an extra day be a reasonable compromise?',portuguese:'Um dia a mais seria um acordo razoável?',tip:'Compromise é uma solução acordada entre interesses diferentes.'},
+  ],question:'Qual frase apresenta uma condição para a entrega?',options:['provided that the parts arrive today','over speed','an extra day'],answer:0,explanation:'Provided that significa “desde que” e introduz uma condição.',activities:[
+    {kind:'complete',prompt:'Complete: “We may need to ___ the deadline.”',options:['adjust','adjusting','adjusted'],answer:'adjust',explanation:'Depois de need to, use o verbo na forma básica.'},
+    {kind:'order',prompt:'Proponha um acordo.',tokens:['a','be','Would','compromise?','day','reasonable','extra'],answer:'Would an extra day be a reasonable compromise?',explanation:'Would inicia a pergunta; o sujeito vem antes de be.'},
+  ]},
+  {id:'b2-handle-feedback',title:'Responda a feedback profissional',subtitle:'Reconheça uma crítica e explique como vai agir.',minutes:11,focus:'work',level:'B2',phrases:[
+    {id:'b2-feedback-appreciate',english:'I appreciate you bringing this to my attention.',portuguese:'Agradeço por chamar minha atenção para isso.',tip:'I appreciate reconhece uma contribuição de forma profissional.'},
+    {id:'b2-feedback-point',english:'That is a fair point, and I can see how it affected the team.',portuguese:'É um ponto válido, e entendo como isso afetou a equipe.',tip:'Fair point reconhece que a observação é razoável.'},
+    {id:'b2-feedback-action',english:'I will make sure to clarify the process next time.',portuguese:'Vou me certificar de esclarecer o processo na próxima vez.',tip:'Make sure to enfatiza que uma ação será tomada.'},
+    {id:'b2-feedback-follow',english:'Could we follow up after the next review?',portuguese:'Podemos retomar o assunto depois da próxima revisão?',tip:'Follow up significa acompanhar ou retomar um assunto.'},
+  ],question:'Qual frase agradece uma observação recebida?',options:['I appreciate you bringing this to my attention.','I am bringing your attention.','I appreciate to bring this.'],answer:0,explanation:'I appreciate you bringing this to my attention é uma forma natural de agradecer.',activities:[
+    {kind:'complete',prompt:'Complete: “I will make sure ___ clarify the process.”',options:['to','for','that'],answer:'to',explanation:'Make sure to é seguido pelo verbo na forma básica.'},
+    {kind:'order',prompt:'Combine uma conversa de acompanhamento.',tokens:['we','after','Could','review?','up','the','next','follow'],answer:'Could we follow up after the next review?',explanation:'Follow up é um phrasal verb que significa acompanhar ou retomar.'},
+  ]},
+  {id:'c1-executive-summary',title:'Faça um resumo executivo',subtitle:'Sintetize dados, implicações e recomendação para uma decisão.',minutes:12,focus:'work',level:'C1',phrases:[
+    {id:'c1-summary-findings',english:'The findings point to a consistent improvement in response times.',portuguese:'Os resultados apontam para uma melhora consistente nos tempos de resposta.',tip:'Point to apresenta evidências que sugerem uma conclusão.'},
+    {id:'c1-summary-caveat',english:'That said, the sample remains too small to draw firm conclusions.',portuguese:'Ainda assim, a amostra continua pequena demais para conclusões definitivas.',tip:'That said introduz uma ressalva ao argumento anterior.'},
+    {id:'c1-summary-implication',english:'This is likely to have a measurable impact on operating costs.',portuguese:'É provável que isso tenha impacto mensurável nos custos operacionais.',tip:'Likely to expressa probabilidade; measurable significa mensurável.'},
+    {id:'c1-summary-recommend',english:'I would therefore recommend a further trial before wider adoption.',portuguese:'Por isso, eu recomendaria um novo teste antes de uma adoção mais ampla.',tip:'Therefore liga a evidência à recomendação.'},
+  ],question:'Qual frase reconhece uma limitação dos dados?',options:['The sample remains too small to draw firm conclusions.','The results prove everything beyond doubt.','The sample has no relevance.'],answer:0,explanation:'A frase informa que a amostra é pequena demais para uma conclusão firme.',activities:[
+    {kind:'complete',prompt:'Complete: “The findings ___ to a consistent improvement.”',options:['point','points','pointing'],answer:'point',explanation:'Findings é plural, então o verbo fica sem -s.'},
+    {kind:'order',prompt:'Conclua com uma recomendação ponderada.',tokens:['recommend','a','I','trial','would','further','therefore','adoption.','before','wider'],answer:'I would therefore recommend a further trial before wider adoption.',explanation:'Therefore conecta o resumo à recomendação final.'},
+  ]},
+  {id:'c1-diplomatic-disagreement',title:'Discorde com diplomacia',subtitle:'Questione uma proposta sem interromper a colaboração.',minutes:12,focus:'both',level:'C1',phrases:[
+    {id:'c1-disagree-merit',english:'I can see the merit in that approach.',portuguese:'Vejo os méritos dessa abordagem.',tip:'Merit indica o valor ou aspecto positivo de uma ideia.'},
+    {id:'c1-disagree-concern',english:'My concern is that it may overlook a key constraint.',portuguese:'Minha preocupação é que isso possa ignorar uma restrição importante.',tip:'May indica possibilidade; overlook significa deixar de considerar.'},
+    {id:'c1-disagree-alternative',english:'Would it be worth considering a phased rollout?',portuguese:'Valeria a pena considerar uma implantação gradual?',tip:'Would it be worth…? propõe uma alternativa com diplomacia.'},
+    {id:'c1-disagree-align',english:'That would allow us to test the assumption before committing fully.',portuguese:'Isso nos permitiria testar a hipótese antes de nos comprometermos totalmente.',tip:'Allow us to significa permitir que façamos algo.'},
+  ],question:'Qual frase apresenta uma alternativa de maneira diplomática?',options:['Would it be worth considering a phased rollout?','Your idea makes no sense.','We will never do that.'],answer:0,explanation:'Would it be worth…? levanta uma possibilidade sem rejeitar a outra pessoa.',activities:[
+    {kind:'complete',prompt:'Complete: “It may ___ a key constraint.”',options:['overlook','overlooking','overlooked'],answer:'overlook',explanation:'Depois de may, use o verbo na forma básica.'},
+    {kind:'order',prompt:'Explique como testar uma hipótese.',tokens:['test','allow','the','That','before','assumption','us','fully.','would','committing'],answer:'That would allow us to test the assumption before committing fully.',explanation:'Would allow us to + verbo descreve uma possibilidade futura.'},
+  ]},
+  {id:'c2-evaluate-claim',title:'Avalie uma afirmação com precisão',subtitle:'Diferencie evidência, inferência e certeza.',minutes:13,focus:'work',level:'C2',phrases:[
+    {id:'c2-claim-support',english:'The available evidence lends some support to that interpretation.',portuguese:'As evidências disponíveis dão algum respaldo a essa interpretação.',tip:'Lend support to significa dar respaldo; some evita exagerar a força da evidência.'},
+    {id:'c2-claim-correlation',english:'This does not, in itself, establish a causal relationship.',portuguese:'Isso, por si só, não estabelece uma relação causal.',tip:'In itself significa por si só; causal relationship é relação de causa e efeito.'},
+    {id:'c2-claim-alternative',english:'An alternative explanation cannot be ruled out.',portuguese:'Não se pode descartar uma explicação alternativa.',tip:'Cannot be ruled out expressa que uma possibilidade continua aberta.'},
+    {id:'c2-claim-caution',english:'The conclusion should therefore be treated with some caution.',portuguese:'A conclusão deve, portanto, ser tratada com certa cautela.',tip:'Treated with caution recomenda prudência sem afirmar que a conclusão é falsa.'},
+  ],question:'Qual frase evita confundir associação com causalidade?',options:['This does not, in itself, establish a causal relationship.','The two events happened together, so one caused the other.','The claim is certainly true.'],answer:0,explanation:'A frase diferencia evidência observada de uma conclusão causal.',activities:[
+    {kind:'complete',prompt:'Complete: “An alternative explanation cannot be ___ out.”',options:['ruled','rule','ruling'],answer:'ruled',explanation:'Cannot be ruled out usa a voz passiva: ser descartada.'},
+    {kind:'order',prompt:'Recomende cautela na conclusão.',tokens:['therefore','with','The','some','treated','should','conclusion','caution.','be'],answer:'The conclusion should therefore be treated with some caution.',explanation:'Should be treated é uma recomendação na voz passiva.'},
+  ]},
+  {id:'c2-nuanced-recommendation',title:'Faça uma recomendação ponderada',subtitle:'Equilibre benefícios, ressalvas e condições de implementação.',minutes:13,focus:'both',level:'C2',phrases:[
+    {id:'c2-rec-benefit',english:'On balance, the proposal appears to offer a net benefit.',portuguese:'Considerando o conjunto, a proposta parece oferecer um benefício líquido.',tip:'On balance resume uma avaliação que considera prós e contras.'},
+    {id:'c2-rec-condition',english:'This would hold only insofar as the safeguards remain effective.',portuguese:'Isso só seria válido na medida em que as salvaguardas continuassem eficazes.',tip:'Insofar as significa “na medida em que” e limita uma afirmação.'},
+    {id:'c2-rec-implementation',english:'A gradual implementation would mitigate the risk of disruption.',portuguese:'Uma implementação gradual reduziria o risco de interrupção.',tip:'Mitigate significa reduzir a gravidade ou o impacto de um risco.'},
+    {id:'c2-rec-review',english:'The arrangement should be revisited if those conditions change.',portuguese:'O acordo deveria ser revisto se essas condições mudassem.',tip:'Should be revisited recomenda uma revisão futura.'},
+  ],question:'Qual expressão limita a validade de uma recomendação?',options:['only insofar as the safeguards remain effective','on balance','a net benefit'],answer:0,explanation:'Only insofar as condiciona a validade à eficácia contínua das salvaguardas.',activities:[
+    {kind:'complete',prompt:'Complete: “A gradual implementation would ___ the risk.”',options:['mitigate','mitigating','mitigated'],answer:'mitigate',explanation:'Would é seguido do verbo na forma básica.'},
+    {kind:'order',prompt:'Apresente uma condição para revisar o acordo.',tokens:['if','should','The','those','revisited','change.','arrangement','conditions','be'],answer:'The arrangement should be revisited if those conditions change.',explanation:'Should be revisited indica que algo deveria ser revisto.'},
+  ]},
 ];
 
 
@@ -133,7 +214,8 @@ export function englishCourseProgress(lessons:EnglishLesson[],startingLevel:Engl
   const courseLessons=lessons.filter(lesson=>cefrLevelIndex(lesson.level)>=firstLevel);
   const groups=CEFR_LEVELS.slice(firstLevel).map(level=>({level,lessons:courseLessons.filter(lesson=>lesson.level===level.id)})).filter(group=>group.lessons.length>0);
   const passed=(level:EnglishLevel)=>examResults[level]?.passed===true;
-  const currentGroup=groups.find(group=>!group.lessons.every(lesson=>completed.has(lesson.id))||!passed(group.level.id));
+  // A new lesson added later must not revoke a level a learner already passed.
+  const currentGroup=groups.find(group=>!passed(group.level.id));
   const unlockedLevels=new Set(groups.slice(0,currentGroup?groups.indexOf(currentGroup)+1:groups.length).map(group=>group.level.id));
   const currentLessonsDone=Boolean(currentGroup?.lessons.every(lesson=>completed.has(lesson.id)));
   return {courseLessons,groups,completedCount:courseLessons.filter(lesson=>completed.has(lesson.id)).length,currentLevel:currentGroup?.level.id??null,unlockedLevels,nextLesson:currentGroup?.lessons.find(lesson=>!completed.has(lesson.id)),examLevel:currentLessonsDone?currentGroup?.level.id:null,passed};
