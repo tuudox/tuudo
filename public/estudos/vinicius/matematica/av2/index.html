@@ -29,6 +29,38 @@
 .exercise-actions button{font:inherit;font-weight:bold;font-size:19px;min-height:60px;padding:14px 20px;border:0;border-radius:12px;background:#245cce;color:white;cursor:pointer}
 .exercise-actions button.secondary{background:#e5edfa;color:#17334b}
 @media(max-width:650px){.exercise-header{margin-bottom:8px;padding:12px}.exercise-header strong{width:100%;order:2}.exercise-card{min-height:calc(100dvh - 115px);padding:20px 16px}.exercise-card #answers{grid-template-columns:1fr;gap:10px}.exercise-card #answers button{min-height:60px;padding:14px}.exercise-actions button{width:100%}}
+
+/* Keep each exercise and its feedback inside the available screen. */
+.exercise-view{overflow:hidden;gap:clamp(6px,1.2vh,12px);padding:calc(8px + env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
+.exercise-header{display:grid;grid-template-columns:max-content minmax(0,1fr) max-content;flex:0 0 auto;gap:8px;margin:0 auto;padding:8px 12px;min-height:54px}
+.exercise-header button{white-space:nowrap;min-height:42px;padding:8px 10px;font-size:clamp(14px,1.5vw,18px)}
+.exercise-header strong{min-width:0;text-align:center;overflow-wrap:anywhere;font-size:clamp(15px,1.7vw,20px)}
+.exercise-header span{white-space:nowrap;font-size:clamp(13px,1.5vw,17px)}
+.exercise-card{flex:1 1 auto;min-height:0;margin:0 auto;padding:clamp(14px,2.5vw,28px);overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;justify-content:flex-start}
+.exercise-card h1{font-size:clamp(24px,3.2vw,36px);line-height:1.15;margin:10px 0 16px;overflow-wrap:anywhere}
+.exercise-card p{font-size:clamp(15px,1.8vw,18px);margin:8px 0}
+.exercise-card .exercise-progress{flex:0 0 10px;margin:0 0 10px}
+.exercise-card #answers button{min-height:54px;padding:12px;font-size:clamp(16px,1.8vw,19px)}
+.exercise-card #typedAnswer,.exercise-card #matchedAnswer{min-height:54px;font-size:clamp(17px,2vw,20px);padding:10px 12px}
+.exercise-card .check-answer,.exercise-card .next-answer,.exercise-card .result-action{min-height:52px;margin-top:10px;padding:10px 14px;font-size:clamp(16px,1.9vw,19px);width:100%}
+.answer-feedback{margin-top:12px;padding:14px;font-size:clamp(16px,1.9vw,19px)}
+.answer-feedback p{font-size:clamp(14px,1.6vw,17px);margin:8px 0}
+.answer-feedback strong{font-size:clamp(19px,2.5vw,25px);margin-bottom:6px}
+.exercise-result{justify-content:center}
+@media(max-width:650px){
+ .exercise-header{grid-template-columns:minmax(0,1fr) auto;gap:6px;padding:8px}
+ .exercise-header strong{grid-column:1/-1;grid-row:2;text-align:left}
+ .exercise-card{padding:14px}
+ .exercise-card h1{font-size:clamp(23px,6vw,30px);margin:8px 0 12px}
+}
+@media(max-height:560px){
+ .exercise-view{gap:6px}
+ .exercise-header{min-height:46px;padding:6px 10px}
+ .exercise-header button{min-height:36px;padding:6px 8px}
+ .exercise-card{padding:12px}
+ .exercise-card h1{font-size:clamp(22px,3vw,30px);margin:6px 0 10px}
+ .answer-feedback{padding:10px;margin-top:8px}
+}
 </style></head><body><header><a href="/estudos/vinicius/">← Início dos estudos</a><a href="/estudos/vinicius/matematica/">← Matéria anterior</a><a href="/estudos/vinicius/av2/">← Todas as matérias da AV2</a></header><main><div id="studyView"><section class="hero"><p>📘 Revisão do programa da AV2 · 4º ano</p><h1>Matemática</h1><p>Frações, números decimais, perímetro, medidas de massa e sistema monetário.</p><p class="muted" id="greeting"></p><button class="btn" type="button" id="start">Começar 10 desafios</button><p class="muted">As questões abrem em uma tela cheia separada do material.</p></section>
 <section class="lesson"><h2>Frações</h2>
 <details open><summary>Comparar e reconhecer tipos</summary><p>O denominador mostra em quantas partes iguais o inteiro foi dividido; o numerador mostra quantas partes contamos. Com denominadores iguais, a fração de maior numerador é maior. Própria: numerador menor; imprópria: numerador maior; aparente: representa um inteiro.</p></details>
