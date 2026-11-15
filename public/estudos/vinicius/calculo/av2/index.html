@@ -62,6 +62,23 @@
  .answer-feedback{padding:10px;margin-top:8px}
 }
 .exercise-header button{justify-self:start;max-width:100%}.exercise-card.answered #answers button:not(.good):not(.bad){display:none}.exercise-card.answered #answers{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));margin:6px 0}
+
+@media(max-width:650px){
+ .exercise-header{grid-template-columns:minmax(0,1fr) auto;min-height:44px;padding:6px 8px}
+ .exercise-header strong{display:none}
+ .exercise-header button{min-height:38px;font-size:14px}
+ .exercise-header span{font-size:13px}
+ .exercise-card{padding:10px}
+ .exercise-card h1{font-size:clamp(20px,4vw,24px);line-height:1.12;margin:6px 0 8px}
+ .exercise-card p{font-size:15px;line-height:1.35;margin:4px 0}
+ .exercise-card .exercise-progress{height:8px;flex-basis:8px;margin-bottom:6px}
+ .exercise-card #answers{gap:8px;margin:8px 0}
+ .exercise-card #answers button{min-height:46px;padding:9px 10px;font-size:16px}
+ .exercise-card .check-answer,.exercise-card .next-answer,.exercise-card .result-action{min-height:46px;margin-top:6px;padding:8px 10px;font-size:16px}
+ .answer-feedback{margin-top:8px;padding:10px;font-size:16px}
+ .answer-feedback strong{font-size:18px;margin-bottom:4px}
+ .answer-feedback p{font-size:14px;line-height:1.3;margin:4px 0}
+}
 </style></head><body><header><a href="/estudos/vinicius/">← Início dos estudos</a><a href="/estudos/vinicius/calculo/">← Matéria anterior</a><a href="/estudos/vinicius/av2/">← Todas as matérias da AV2</a></header><main><div id="studyView"><section class="hero"><p>📘 Revisão do programa da AV2 · 4º ano</p><h1>Cálculo</h1><p>Cálculos com números decimais: adição, subtração, multiplicação e divisão.</p><p class="muted" id="greeting"></p><button class="btn" type="button" id="start">Começar 10 desafios</button><p class="muted">As questões abrem em uma tela cheia separada do material.</p></section>
 <section class="lesson"><h2>Operações com números decimais</h2>
 <details open><summary>Adição e subtração</summary><p>Alinhe vírgula com vírgula. Complete com zeros quando necessário: 3,5 = 3,50.</p><p><strong>Exemplo:</strong> 2,35 + 1,40 = 3,75. Em 5,00 − 2,25 = 2,75, subtraia centésimos, décimos e unidades respeitando as casas.</p></details>
