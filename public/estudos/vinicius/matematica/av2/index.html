@@ -83,7 +83,8 @@ function startRound(){
  round=shuffle(picked).map(q=>({...q,options:q.mode==='tf'?['Verdadeiro','Falso']:q.mode==='write'?[]:shuffle([...new Set([q.a,...q.options])]).slice(0,4)}));at=0;score=0;locked=false;studyView.hidden=true;exerciseView.hidden=false;showQuestion()
 }
 document.getElementById('start').onclick=startRound;
-function questionBank(){return makeBank()}\nfunction makeBank(){
+function questionBank(){return makeBank()}
+function makeBank(){
  const items=[],r=(n)=>Math.floor(Math.random()*n),dec=x=>(x/100).toFixed(2).replace('.',','),cash=x=>'R$ '+dec(x);
  for(let i=0;i<60;i++){
   const topic=i%6;let q,a,why,options=[];
