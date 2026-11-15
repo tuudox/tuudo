@@ -61,6 +61,7 @@
  .exercise-card h1{font-size:clamp(22px,3vw,30px);margin:6px 0 10px}
  .answer-feedback{padding:10px;margin-top:8px}
 }
+.exercise-header button{justify-self:start;max-width:100%}.exercise-card.answered #answers button:not(.good):not(.bad){display:none}.exercise-card.answered #answers{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));margin:6px 0}
 </style></head><body><header><a href="/estudos/vinicius/av2/">← Todos os conteúdos da AV2</a><a href="/estudos/vinicius/">← Início dos estudos</a></header><main><div id="studyView"><section class="hero"><p>📘 Programa da AV2 · 4º ano</p><h1>Ciências</h1><p>Doenças microbianas e verminoses: causas, transmissão, prevenção e cuidados de saúde.</p><p class="muted" id="greeting"></p><button class="btn" type="button" id="start">Começar 10 desafios</button><p class="muted">As questões abrem em uma tela cheia separada do material.</p></section><section class="lesson"><h2>Doenças microbianas e verminoses</h2><details open><summary>Microrganismos</summary><p>Microrganismos são seres ou agentes muito pequenos. Vírus, bactérias, fungos e alguns protozoários podem causar doenças, mas muitos microrganismos também são úteis.</p></details><details><summary>Verminoses</summary><p>Verminoses são infecções causadas por vermes parasitas. Água, alimentos ou solo contaminados podem transmitir alguns parasitas.</p></details><details><summary>Prevenção e cuidado</summary><p>Lavar as mãos e os alimentos, beber água tratada, cozinhar bem os alimentos, usar calçados e contar a um adulto quando estiver doente ajudam a proteger a saúde. A prevenção também depende de saneamento básico.</p></details></section></div><section id="exerciseView" class="exercise-view" hidden></section></main><script>
 const profile=JSON.parse(localStorage.getItem('vini-study-profile-v1')||'null');
 if(!profile||!profile.nickname)location.replace('/estudos/vinicius/');else document.getElementById('greeting').textContent='Bom estudo, '+profile.nickname+'!';
@@ -85,7 +86,7 @@ function showQuestion(){
 }
 function grade(value){
  if(locked)return;const q=round[at];if((q.mode==='write'||q.mode==='fill')&&!String(value).trim())return;
- locked=true;const ok=norm(value)===norm(q.a);if(ok)score++;
+ locked=true;const card=exerciseView.querySelector('.exercise-card');if(card)card.classList.add('answered');const ok=norm(value)===norm(q.a);if(ok)score++;
  exerciseView.querySelectorAll('#answers button').forEach((b,i)=>{b.disabled=true;if(norm(q.options[i])===norm(q.a))b.classList.add('good');if(norm(q.options[i])===norm(value)&&!ok)b.classList.add('bad')});
  const field=document.getElementById('typedAnswer')||document.getElementById('matchedAnswer');if(field){field.disabled=true;field.classList.add(ok?'good':'bad')}
  const check=exerciseView.querySelector('.check-answer');if(check)check.disabled=true;

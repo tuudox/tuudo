@@ -61,6 +61,7 @@
  .exercise-card h1{font-size:clamp(22px,3vw,30px);margin:6px 0 10px}
  .answer-feedback{padding:10px;margin-top:8px}
 }
+.exercise-header button{justify-self:start;max-width:100%}.exercise-card.answered #answers button:not(.good):not(.bad){display:none}.exercise-card.answered #answers{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));margin:6px 0}
 </style></head><body><header><a href="/estudos/vinicius/">← Início dos estudos</a><a href="/estudos/vinicius/verbos/">← Matéria anterior</a><a href="/estudos/vinicius/av2/">← Todas as matérias da AV2</a></header><main><div id="studyView"><section class="hero"><p>📘 Revisão do programa da AV2 · 4º ano</p><h1>Português</h1><p>Gramática, ortografia, leitura, o livro Operação Resgate e relato pessoal.</p><p class="muted" id="greeting"></p><button class="btn" type="button" id="start">Começar 10 desafios</button><p class="muted">As questões abrem em uma tela cheia separada do material.</p></section>
 <section class="lesson"><h2>Gramática e ortografia</h2>
 <details open><summary>Advérbio</summary><p>É uma palavra que dá informação sobre a ação, como quando, onde ou como: cheguei <strong>cedo</strong>, fiquei <strong>aqui</strong>, correu <strong>rapidamente</strong>.</p></details>
@@ -97,7 +98,7 @@ function showQuestion(){
 }
 function grade(value){
  if(locked)return;const q=round[at];if((q.mode==='write'||q.mode==='fill')&&!String(value).trim())return;
- locked=true;const ok=norm(value)===norm(q.a);if(ok)score++;
+ locked=true;const card=exerciseView.querySelector('.exercise-card');if(card)card.classList.add('answered');const ok=norm(value)===norm(q.a);if(ok)score++;
  exerciseView.querySelectorAll('#answers button').forEach((b,i)=>{b.disabled=true;if(norm(q.options[i])===norm(q.a))b.classList.add('good');if(norm(q.options[i])===norm(value)&&!ok)b.classList.add('bad')});
  const field=document.getElementById('typedAnswer')||document.getElementById('matchedAnswer');if(field){field.disabled=true;field.classList.add(ok?'good':'bad')}
  const check=exerciseView.querySelector('.check-answer');if(check)check.disabled=true;
