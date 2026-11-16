@@ -168,9 +168,10 @@ function AppContent() {
   useEffect(() => {
     let startY = 0;
     let pulling = false;
-    const onStart = (event: TouchEvent) => { if (window.scrollY <= 0) { startY = event.touches[0]?.clientY || 0; pulling = true; } };
-    const onMove = (event: TouchEvent) => { if (!pulling) return; const distance = Math.max(0, Math.min(96, (event.touches[0]?.clientY || 0) - startY)); if (distance > 0) { event.preventDefault(); pullRef.current = distance; setPullDistance(distance); } };
-    const onEnd = () => { if (pulling && pullRef.current >= 64) window.location.reload(); pulling = false; pullRef.current = 0; setPullDistance(0); };
+    const workoutSessionOpen = () => Boolean(document.querySelector('.workout-player'));
+    const onStart = (event: TouchEvent) => { if (!workoutSessionOpen() && window.scrollY <= 0) { startY = event.touches[0]?.clientY || 0; pulling = true; } };
+    const onMove = (event: TouchEvent) => { if (!pulling || workoutSessionOpen()) return; const distance = Math.max(0, Math.min(96, (event.touches[0]?.clientY || 0) - startY)); if (distance > 0) { event.preventDefault(); pullRef.current = distance; setPullDistance(distance); } };
+    const onEnd = () => { if (pulling && !workoutSessionOpen() && pullRef.current >= 64) window.location.reload(); pulling = false; pullRef.current = 0; setPullDistance(0); };
     window.addEventListener('touchstart', onStart, { passive: true }); window.addEventListener('touchmove', onMove, { passive: false }); window.addEventListener('touchend', onEnd, { passive: true });
     return () => { window.removeEventListener('touchstart', onStart); window.removeEventListener('touchmove', onMove); window.removeEventListener('touchend', onEnd); };
   }, []);
