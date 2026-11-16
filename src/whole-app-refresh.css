@@ -89,10 +89,10 @@ html[data-theme="dark"] .sidebar nav a.active { background: var(--app-accent); c
 .workspace .sidebar nav a.active,
 .workspace .sidebar nav .nav-more.active { background: var(--app-accent); color: #18262d; }
 .workspace .sidebar nav a.active svg { color: #18262d; }
-.workspace .workout-screen { --signal: #9de2cf; --app-accent: #9de2cf; --app-accent-soft: #193b39; --workout-effort: #ffbf73; }
+.workspace .workout-screen { --signal: #ff9a32; --app-accent: #ff9a32; --app-accent-soft: #392818; --workout-effort: #ffbf73; }
 .workspace .workout-screen .primary,
-.workspace .workout-screen .primary:hover { background: #9de2cf; border-color: #9de2cf; color: #102b27; }
-.workout-player { --signal: #9de2cf; --app-accent: #9de2cf; --app-accent-soft: #193b39; --workout-effort: #ffbf73; }
+.workspace .workout-screen .primary:hover { background: linear-gradient(110deg,#ff861c,#ffb547); border-color: #ff9a32; color: #251609; }
+.workout-player { --signal: #ff9a32; --app-accent: #ff9a32; --app-accent-soft: #392818; --workout-effort: #ffbf73; }
 .workspace :is(.capture,.panel-heading > a,.finance-help summary,.today-add-task,
   .today-water-actions a,.today-water-link .today-water-settings,
   .today-weekly-spending-heading > a,.more-destinations > a > svg:first-child) {
