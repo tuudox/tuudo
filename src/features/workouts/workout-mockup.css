@@ -143,6 +143,7 @@
 /* Evolution follows the cardio page's clear overview → detail flow. */
 .wm-evolution-page { gap:14px; }
 .wm-evolution-page>.wm-evolution-hero { gap:18px; padding:20px; border-color:color-mix(in srgb,var(--wm-accent) 28%,var(--wm-border)); background:linear-gradient(145deg,color-mix(in srgb,var(--wm-accent) 8%,var(--wm-card)),var(--wm-card) 58%); }
+.workout-mockup .wm-evolution-heading,.workout-mockup .wm-evolution-groups>header { height:auto; min-height:0; margin:0; padding:0; border:0; color:var(--wm-text); background:none; font-size:inherit; }
 .wm-evolution-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:14px; }
 .wm-evolution-heading>div { display:grid; gap:5px; }
 .wm-evolution-heading .eyebrow,.wm-evolution-groups .eyebrow { color:var(--wm-accent); font-size:10px; font-weight:800; letter-spacing:.08em; }
@@ -150,7 +151,7 @@
 .wm-evolution-heading p { color:var(--wm-muted); font-size:13px; line-height:1.45; }
 .wm-evolution-mark { display:grid; width:42px; height:42px; flex:0 0 auto; place-items:center; border-radius:13px; color:var(--wm-accent); background:color-mix(in srgb,var(--wm-accent) 12%,var(--wm-card)); }
 .wm-evolution-stats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:9px; }
-.wm-evolution-stats article { display:grid; align-content:start; gap:4px; min-width:0; padding:12px; border:1px solid var(--wm-border); border-radius:14px; background:color-mix(in srgb,var(--wm-card) 78%,var(--wm-text)); }
+.wm-evolution-stats article { display:grid; align-content:start; gap:4px; min-width:0; padding:12px; border:1px solid var(--wm-border); border-radius:14px; background:color-mix(in srgb,var(--wm-card) 94%,var(--wm-text)); }
 .wm-evolution-stats article>span,.wm-evolution-stats article>small { color:var(--wm-muted); font-size:11px; line-height:1.35; }
 .wm-evolution-stats article>strong { color:var(--wm-text); font-size:23px; font-variant-numeric:tabular-nums; line-height:1.2; }
 .wm-evolution-page>.wm-activity-calendar { gap:13px; }
