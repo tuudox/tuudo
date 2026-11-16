@@ -60,13 +60,15 @@ export function CardioTimer({scope,onComplete}:{scope:string;onComplete:(minutes
   }
   const phase=timer?.rest?position<timer.work?'Esforço':'Recuperação':'Cardio contínuo';
   return <section className={`cardio-timer${timer&&expanded?' cardio-timer-expanded':''}`} aria-label="Cronômetro de cardio">
-    <header className="cardio-timer-heading"><h4>Cronômetro de cardio</h4>{timer&&<button type="button" className="capture" onClick={()=>setExpanded(value=>!value)}>{expanded?'Minimizar':'Ampliar cronômetro'}</button>}</header>
+    <header className="cardio-timer-heading"><div><h4>Cronômetro</h4>{!timer&&<small>Marque o tempo e salve a duração direto no registro.</small>}</div>{timer&&<button type="button" className="capture" onClick={()=>setExpanded(value=>!value)}>{expanded?'Minimizar':'Ampliar'}</button>}</header>
     {!timer?<>
-      <label className="cardio-timer-option"><input type="checkbox" checked={interval} onChange={event=>setIntervalMode(event.target.checked)}/>Treino intervalado</label>
-      {interval&&<div className="workout-analysis-period"><label>Esforço (segundos)<input type="number" min={5} max={3600} value={work} onChange={event=>setWork(Number(event.target.value))}/></label><label>Recuperação (segundos)<input type="number" min={5} max={3600} value={rest} onChange={event=>setRest(Number(event.target.value))}/></label></div>}
-      <label className="cardio-timer-alert">Aviso sonoro<select value={alertEvery} onChange={event=>setAlertEvery(Number(event.target.value) as 0|5|10)}><option value={0}>Sem aviso</option><option value={5}>A cada 5 minutos</option><option value={10}>A cada 10 minutos</option></select></label>
-      {alertEvery>0&&<p>Um bipe curto toca com o app aberto. Em segundo plano, o aviso depende da permissão de notificações.</p>}
-      <button type="button" className="capture" disabled={interval&&(!Number.isInteger(work)||work<5||work>3600||!Number.isInteger(rest)||rest<5||rest>3600)} onClick={start}>Iniciar cronômetro</button>
+      <details className="cardio-timer-settings"><summary>Configurar intervalos e avisos (opcional)</summary><div>
+        <label className="cardio-timer-option"><input type="checkbox" checked={interval} onChange={event=>setIntervalMode(event.target.checked)}/>Treino intervalado</label>
+        {interval&&<div className="workout-analysis-period"><label>Esforço (segundos)<input type="number" min={5} max={3600} value={work} onChange={event=>setWork(Number(event.target.value))}/></label><label>Recuperação (segundos)<input type="number" min={5} max={3600} value={rest} onChange={event=>setRest(Number(event.target.value))}/></label></div>}
+        <label className="cardio-timer-alert">Aviso sonoro<select value={alertEvery} onChange={event=>setAlertEvery(Number(event.target.value) as 0|5|10)}><option value={0}>Sem aviso</option><option value={5}>A cada 5 minutos</option><option value={10}>A cada 10 minutos</option></select></label>
+        {alertEvery>0&&<p>Um bipe curto toca com o app aberto. Em segundo plano, o aviso depende da permissão de notificações.</p>}
+      </div></details>
+      <button type="button" className="primary cardio-timer-start" disabled={interval&&(!Number.isInteger(work)||work<5||work>3600||!Number.isInteger(rest)||rest<5||rest>3600)} onClick={start}>Iniciar cronômetro</button>
     </>:<div className="cardio-timer-active">
       <strong role="timer" aria-label="Tempo de cardio">{Math.floor(seconds/60)}:{String(seconds%60).padStart(2,'0')}</strong>
       <p className="cardio-timer-phase">{timer.paused?'Pausado':phase}{timer.rest>0&&!timer.paused?` · rodada ${Math.floor(seconds/(timer.work+timer.rest))+1}`:''}</p>
