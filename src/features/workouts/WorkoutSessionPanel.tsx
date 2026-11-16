@@ -1,7 +1,7 @@
 import {WorkoutSetEntry} from './WorkoutSetEntry';
 import {useCallback,useEffect,useRef,useState,type FormEvent} from 'react';
 import {createPortal} from 'react-dom';
-import {Check,Clock3,ListChecks,Minus,MoreHorizontal,Pencil,Plus,Repeat2} from 'lucide-react';
+import {ArrowLeft,Check,Clock3,Minus,MoreHorizontal,Pencil,Plus,Repeat2} from 'lucide-react';
 import {ExerciseVisual} from './ExerciseVisual';
 import {customExercisesAsLibrary,findLibraryExercise,type LibraryExercise} from './exercise-library';
 import {ExercisePicker} from './ExercisePicker';
@@ -10,7 +10,7 @@ import {focusLabel} from './workout-plan';
 import {completedSetUnit,exerciseQuantityLabel,isTimedExercise} from './workout-units';
 import {recordWorkoutSet,previousWorkoutSet,remainingRest,replaceWorkoutExercise,updateWorkoutSet,type WorkoutSession} from './workout-session';
 
-export function WorkoutSessionPanel({session,history,storageScope,onSave,onSaveReplacement,onFinished,onEditPlan,customExercises=[],progressionReadyExercises=[]}:{session:WorkoutSession;history:WorkoutSession[];storageScope:string;onSave:(session:WorkoutSession)=>Promise<void>;onSaveReplacement?:(session:WorkoutSession,targetIndex:number,previous:PlannedExercise)=>Promise<void>;onFinished?:()=>void;onEditPlan?:()=>void;customExercises?:CustomExercise[];progressionReadyExercises?:string[]}){
+export function WorkoutSessionPanel({session,history,storageScope,onSave,onSaveReplacement,onFinished,onClose,onEditPlan,customExercises=[],progressionReadyExercises=[]}:{session:WorkoutSession;history:WorkoutSession[];storageScope:string;onSave:(session:WorkoutSession)=>Promise<void>;onSaveReplacement?:(session:WorkoutSession,targetIndex:number,previous:PlannedExercise)=>Promise<void>;onFinished?:()=>void;onClose?:()=>void;onEditPlan?:()=>void;customExercises?:CustomExercise[];progressionReadyExercises?:string[]}){
   const [now,setNow]=useState(()=>Date.now());
   const [saving,setSaving]=useState(false),[error,setError]=useState('');
   const [enlargedImage,setEnlargedImage]=useState<{src:string;name:string}|null>(null);
@@ -115,7 +115,7 @@ export function WorkoutSessionPanel({session,history,storageScope,onSave,onSaveR
   }
   const seriesControls=(targetExercise:PlannedExercise,targetIndex:number)=><div className="workout-player-set-manager" aria-label="Séries planejadas"><button type="button" className="capture" aria-label="Excluir última série" title="Excluir última série" disabled={saving||targetExercise.sets<=1} onClick={()=>void changeSeriesCount(targetExercise,targetIndex,-1)}><Minus size={15}/></button><span>{targetExercise.sets} séries</span><button type="button" className="capture" aria-label="Adicionar série" title="Adicionar série" disabled={saving||targetExercise.sets>=8} onClick={()=>void changeSeriesCount(targetExercise,targetIndex,1)}><Plus size={15}/></button></div>;
   return createPortal(<section ref={panel} tabIndex={-1} className="workout-player" aria-labelledby="session-title">
-    <header className="workout-player-head"><button aria-label="Abrir lista de exercícios" className="capture workout-player-list-button" onClick={()=>setSheet('list')}><ListChecks size={19}/></button><div><small>SESSÃO EM ANDAMENTO</small><h3 id="session-title">{workoutLabel}</h3></div><span className="capture workout-player-icon-button" aria-label={`Duração do treino ${elapsedLabel}`}><Clock3 size={17}/><span>{elapsedLabel}</span></span><button aria-label="Mais opções da sessão" className="capture workout-player-options-button" onClick={()=>setSheet('list')}><MoreHorizontal size={20}/></button></header>
+    <header className="workout-player-head"><button aria-label="Voltar à área de treinos" className="capture workout-player-list-button workout-player-back-button" onClick={onClose}><ArrowLeft size={19}/></button><div><small>SESSÃO EM ANDAMENTO</small><h3 id="session-title">{workoutLabel}</h3></div><span className="capture workout-player-icon-button" aria-label={`Duração do treino ${elapsedLabel}`}><Clock3 size={17}/><span>{elapsedLabel}</span></span><button aria-label="Mais opções da sessão" className="capture workout-player-options-button" onClick={()=>setSheet('list')}><MoreHorizontal size={20}/></button></header>
     <div className="workout-player-session-progress" aria-label={`Progresso do treino: ${sessionProgress}%`}><div><strong>{exerciseIndex+1} de {session.exercises.length} exercícios <span>· {focusTitle}</span></strong><span>{sessionProgress}%</span></div><div className="workout-player-session-progress-track"><i style={{width:`${sessionProgress}%`}}/></div></div>
     <div className="workout-player-session-intro"><h2>{focusTitle}</h2><p>A sequência da sua ficha {titleParts[0]}, sem misturar outros treinos.</p><div className="workout-player-session-chips"><span>{remainingExercises} exercício(s) restante(s)</span><span className="accent">{session.sets.length} série(s) concluída(s)</span></div></div>
     <div ref={content} className="workout-player-content workout-player-exercise-list-full">
