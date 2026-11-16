@@ -545,11 +545,11 @@ html[data-theme="dark"] .workspace:not(:has(.workout-screen)) {
 .workspace:not(:has(.workout-screen)) .finance-screen :is(.finance-projection strong,.finance-result>strong) { font-size: clamp(25px,3vw,34px); }
 .workspace:not(:has(.workout-screen)) .finance-screen .finance-account-grid article { padding: 14px; }
 .workspace:not(:has(.workout-screen)) .finance-screen .finance-accounts .finance-account-grid { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; margin-top: 12px; }
-.workspace:not(:has(.workout-screen)) .finance-screen .finance-accounts .finance-account-grid article { display: grid; grid-template-columns: 17px minmax(0,1fr); align-content: start; gap: 5px 7px; min-width: 0; min-height: 106px; padding: 11px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface-soft); }
-.workspace:not(:has(.workout-screen)) .finance-screen .finance-accounts .finance-account-grid article>svg { width: 16px; height: 16px; color: var(--app-accent); }
-.workspace:not(:has(.workout-screen)) .finance-screen .finance-accounts .finance-account-grid article>span { align-self: center; min-width: 0; color: var(--muted); font-size: 10px; line-height: 1.25; overflow-wrap: anywhere; }
-.workspace:not(:has(.workout-screen)) .finance-screen .finance-accounts .finance-account-grid article>strong { grid-column: 1/-1; min-width: 0; color: var(--ink); font-size: 14px; font-weight: 750; line-height: 1.25; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.workspace:not(:has(.workout-screen)) .finance-screen .finance-accounts .finance-account-grid article>.account-card-link { grid-column: 1/-1; color: var(--muted); font-size: 9px; line-height: 1.3; overflow-wrap: anywhere; }
+.workspace:not(:has(.workout-screen)) .finance-screen .finance-accounts .finance-account-grid article { display: grid; grid-template-columns: 18px minmax(0,1fr); grid-template-rows: 38px auto minmax(2.6em,auto); align-content: start; justify-items: start; gap: 5px 8px; min-width: 0; min-height: 112px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface-soft); }
+.workspace:not(:has(.workout-screen)) .finance-screen .finance-accounts .finance-account-grid article>svg { align-self: start; width: 17px; height: 17px; margin-top: 2px; color: var(--app-accent); }
+.workspace:not(:has(.workout-screen)) .finance-screen .finance-accounts .finance-account-grid article>span { align-self: start; min-width: 0; min-height: 2.6em; color: var(--ink); font-size: 12px; font-weight: 650; line-height: 1.3; overflow-wrap: anywhere; }
+.workspace:not(:has(.workout-screen)) .finance-screen .finance-accounts .finance-account-grid article>strong { grid-column: 1/-1; align-self: start; min-width: 0; color: var(--ink); font-size: 14px; font-weight: 750; line-height: 1.25; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.workspace:not(:has(.workout-screen)) .finance-screen .finance-accounts .finance-account-grid article>.account-card-link { grid-column: 1/-1; align-self: start; min-height: 2.6em; color: var(--muted); font-size: 10px; line-height: 1.3; overflow-wrap: anywhere; }
 .workspace:not(:has(.workout-screen)) .finance-screen :is(.finance-review-cta,.finance-empty,.entry-notice,.reports-insights) { border-radius: 15px; }
 @media(max-width:900px) {
   .workspace:not(:has(.workout-screen)) .finance-screen .finance-view-group { border: 0; padding-inline: 4px; }
@@ -570,9 +570,11 @@ html[data-theme="dark"] .workspace:not(:has(.workout-screen)) {
   .workspace:not(:has(.workout-screen)) .finance-screen .finance-mobile-group { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 5px; min-width: 0; padding: 9px; border: 1px solid var(--line); border-radius: 12px; background: var(--canvas); }
   .workspace:not(:has(.workout-screen)) .finance-screen .finance-mobile-group>span { grid-column: 1/-1; padding-inline: 3px; }
   .workspace:not(:has(.workout-screen)) .finance-screen .finance-mobile-group>button { min-width: 0; min-height: 42px; padding: 8px; border-radius: 10px; white-space: normal; }
-  .workspace:not(:has(.workout-screen)) .finance-screen .finance-accounts .finance-account-grid article { min-height: 100px; padding: 10px 9px; }
+  .workspace:not(:has(.workout-screen)) .finance-screen .finance-accounts .finance-account-grid article { grid-template-columns: 16px minmax(0,1fr); grid-template-rows: 38px auto minmax(2.6em,auto); min-height: 112px; padding: 10px 9px; gap: 5px 6px; }
+  .workspace:not(:has(.workout-screen)) .finance-screen .finance-accounts .finance-account-grid article>svg { width: 15px; height: 15px; }
+  .workspace:not(:has(.workout-screen)) .finance-screen .finance-accounts .finance-account-grid article>span { font-size: 11px; }
   .workspace:not(:has(.workout-screen)) .finance-screen .finance-accounts .finance-account-grid article>strong { font-size: 12px; }
-  .workspace:not(:has(.workout-screen)) .finance-screen .finance-accounts .finance-account-grid article>.account-card-link { font-size: 8px; }
+  .workspace:not(:has(.workout-screen)) .finance-screen .finance-accounts .finance-account-grid article>.account-card-link { font-size: 9px; }
 }
 @media(max-width:360px) {
   .workspace:not(:has(.workout-screen)) .finance-screen .finance-accounts .finance-account-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
