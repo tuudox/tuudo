@@ -1,4 +1,4 @@
-import { ArrowRight, ArrowUpRight, CalendarDays, Sun } from 'lucide-react';
+import { ArrowUpRight, CalendarDays } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import { NavLink } from 'react-router-dom';
 import { eventTime } from '../features/calendar/google-calendar';
@@ -11,37 +11,22 @@ export function BrandMark() {
   return <svg viewBox="0 0 80 68" fill="none" aria-hidden="true" className="brand-mark"><path d="M9 10v28a15 15 0 0 0 30 0V10M41 23v23a15 15 0 0 0 30 0V23" stroke="currentColor" strokeWidth="8"/><circle cx="71" cy="9" r="5" className="brand-sun"/></svg>;
 }
 
-export function DayOverview({ pending, completed, total, available, demo, calendar, shifts=[] }: { pending: number; completed: number; total: number; available: boolean; demo: boolean; calendar: GoogleCalendarState; shifts?:WeekShiftMarker[] }) {
+export function DayOverview({ demo, calendar, shifts=[] }: { pending?: number; completed?: number; total?: number; available?: boolean; demo: boolean; calendar: GoogleCalendarState; shifts?:WeekShiftMarker[] }) {
   const dateValue = calendar.date;
   const date = new Date(`${dateValue}T12:00:00Z`);
   const weekday = (date.getUTCDay() + 6) % 7;
   const weekStart = new Date(date);
   weekStart.setUTCDate(date.getUTCDate() - weekday);
   const next = calendar.events.find(event => event.allDay || Date.parse(event.end) > calendar.now);
-  const progress = total ? Math.round(completed / total * 100) : 0;
   const month = new Intl.DateTimeFormat('pt-BR', { month: 'long', timeZone: 'UTC' }).format(date);
   const weekDates=Array.from({length:7},(_,index)=>{const day=new Date(weekStart);day.setUTCDate(weekStart.getUTCDate()+index);return day.toISOString().slice(0,10);});
   const weekShifts=shifts.filter(item=>weekDates.includes(item.date));
   const shiftLegend=Array.from(new Map(weekShifts.map(item=>[`${item.label}:${item.color}`,item])).values());
-  return <section className="day-overview" aria-label={demo ? 'Visão do dia demonstrativo' : 'Visão do seu dia'}>
-    <div className="today-rhythm">
-      <div className="today-rhythm-copy">
-        <span className="today-rhythm-label"><Sun size={15}/> Seu ritmo de hoje</span>
-        <h2>Seu dia avança no seu ritmo.</h2>
-        <div className="today-rhythm-stats">
-          <span><strong>{available ? completed : '—'}<small> / {available ? total : '—'}</small></strong>tarefas concluídas</span>
-          <span><strong>{available ? pending : '—'}</strong>{pending === 1 ? 'tarefa pendente' : 'tarefas pendentes'}</span>
-        </div>
-        <a href="#today-tasks">Organizar meu dia <ArrowRight size={17}/></a>
-      </div>
-      <div className="today-rhythm-focus">
-        <div><span>PROGRESSO DO DIA</span><strong>{available ? `${progress}%` : '—'}</strong></div>
-        <progress max="100" value={available ? progress : 0} aria-label={available ? `${progress}% das tarefas concluídas` : 'Progresso indisponível'} />
-        <small>{available ? `${completed} de ${total} tarefas no seu plano` : 'Carregando tarefas'}</small>
-      </div>
-    </div>
-    <div className="week-overview">
-      <div className="week-heading"><span>{month} <b>{date.getUTCFullYear()}</b></span><NavLink to="/agenda" aria-label="Abrir agenda"><CalendarDays size={19}/></NavLink></div>
+  return <section className="day-overview" aria-label={demo ? 'Sua semana demonstrativa' : 'Sua semana'}>
+    <div className="week-overview panel">
+      <div className="week-overview-heading"><h2>Sua semana</h2><NavLink to="/agenda">Abrir agenda <ArrowUpRight size={15}/></NavLink></div>
+      <p className="week-overview-subtitle">{month} · semana</p>
+      <div className="week-heading"><span>{month} <b>{date.getUTCFullYear()}</b></span><NavLink to="/agenda" aria-label="Abrir calendário"><CalendarDays size={19}/></NavLink></div>
       <div className="week-days" aria-label={demo ? 'Semana demonstrativa de 12 a 18 de outubro' : 'Semana atual'}>{['S', 'T', 'Q', 'Q', 'S', 'S', 'D'].map((label, index) => {
         const weekDate = new Date(weekStart); weekDate.setUTCDate(weekDate.getUTCDate() + index);
         const current = index === weekday;

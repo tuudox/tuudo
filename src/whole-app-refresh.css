@@ -1,30 +1,34 @@
 /* Shared visual language based on the approved workout experience. */
 :root {
-  --signal: #55b99c;
-  --signal-strong: #328f78;
-  --mineral: #39758a;
-  --deep: #112c36;
-  --line: #cbd9de;
+  --signal: #75d0b7;
+  --signal-strong: #58b99d;
+  --mineral: #91c8df;
+  --deep: #0d171f;
+  --line: #d9e3e8;
   --canvas: #f2f6f7;
   --surface: #ffffff;
   --surface-soft: #e8f0f2;
-  --app-accent: #55b99c;
-  --app-accent-soft: #e3f5ef;
+  --app-accent: #75d0b7;
+  --app-accent-soft: #193b39;
+  --ink: #142f3d;
+  --muted: #526776;
+  --quiet: #78919b;
 }
 
 html[data-theme="dark"] {
   color-scheme: dark;
+  --ink: #edf4f5;
   --ink: #edf3f5;
-  --mineral: #79bdd0;
-  --deep: #0c1920;
-  --muted: #a5b5bc;
-  --line: #2b414b;
-  --signal: #70c9ad;
-  --canvas: #0b171d;
-  --surface: #142831;
-  --surface-soft: #1b3540;
-  --app-accent: #70c9ad;
-  --app-accent-soft: #1d3a35;
+  --mineral: #91c8df;
+  --deep: #0d171f;
+  --muted: #a1b5bd;
+  --line: #29414d;
+  --signal: #75d0b7;
+  --canvas: #0d171f;
+  --surface: #142630;
+  --surface-soft: #192f3b;
+  --app-accent: #75d0b7;
+  --app-accent-soft: #193b39;
 }
 
 html[data-theme="dark"] body { background: var(--canvas); color: var(--ink); }
@@ -144,7 +148,7 @@ html[data-theme="dark"] .sidebar nav a.active { background: var(--app-accent); c
   outline-offset: 1px;
 }
 
-/* Warm orange is the shared action and progress color; semantic success/error stay distinct. */
+/* Mint is the shared TUUDO accent. Training keeps its independent orange palette. */
 .workspace .primary,
 .workspace button[aria-current="step"],
 .workspace .today-screen .week-days .current-day,
@@ -213,4 +217,158 @@ html[data-theme="dark"] .workspace :is(.finance-help,.finance-projection p,.engl
   .workspace > header { background: var(--canvas); }
   .workspace > main { padding-bottom: 24px; }
   .workspace .panel { border-radius: 18px; }
+}
+
+/* Approved TUUDO visual: quiet deep-blue surfaces, Manrope, and mint actions. */
+.workspace:not(:has(.workout-screen)) {
+  --app-accent: #75d0b7;
+  --app-accent-soft: #193b39;
+  --mineral: #91c8df;
+  font-family: Manrope, "Source Sans 3", sans-serif;
+}
+.workspace:not(:has(.workout-screen)) :is(h1,h2,h3,h4,button,input,select,textarea) {
+  font-family: Manrope, "Source Sans 3", sans-serif;
+}
+html[data-theme="dark"] .workspace:not(:has(.workout-screen)) {
+  --ink: #edf4f5;
+  --muted: #a1b5bd;
+  --quiet: #78919b;
+  --line: #29414d;
+  --canvas: #0d171f;
+  --surface: #142630;
+  --surface-soft: #192f3b;
+}
+.workspace:not(:has(.workout-screen)) > main { max-width: 1440px; }
+.workspace:not(:has(.workout-screen)) .heading h1 {
+  font-family: Manrope, "Source Sans 3", sans-serif;
+  font-size: clamp(28px, 3.1vw, 36px);
+  font-weight: 650;
+  line-height: 1.15;
+  letter-spacing: -.05em;
+}
+.workspace:not(:has(.workout-screen)) .heading .eyebrow {
+  color: var(--mineral);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+.workspace:not(:has(.workout-screen)) .panel,
+.workspace:not(:has(.workout-screen)) .module,
+.workspace:not(:has(.workout-screen)) :is(.finance-projection,.finance-result,.finance-pending,.finance-ledger,.calendar-panel,.english-intro,.english-quiz-card,.english-plan-card,.offshore-screen article,.more-destinations>a,.notification-pending,.assistant-module) {
+  border-radius: 24px;
+}
+.workspace:not(:has(.workout-screen)) .primary,
+.workspace:not(:has(.workout-screen)) .quick-entry-fab,
+.workspace:not(:has(.workout-screen)) .sidebar nav a.active,
+.workspace:not(:has(.workout-screen)) .sidebar nav .nav-more.active {
+  background: #75d0b7;
+  border-color: #75d0b7;
+  color: #102e2c;
+}
+.workspace:not(:has(.workout-screen)) .primary:hover { background: #58b99d; border-color: #58b99d; }
+.workspace:not(:has(.workout-screen)) .today-english-card {
+  position: relative;
+  min-height: 176px;
+  grid-template-columns: 70px minmax(0,1fr) auto;
+  gap: 17px;
+  padding: 22px 24px !important;
+  overflow: hidden;
+  border: 1px solid #35515c !important;
+  border-radius: 28px;
+  background: linear-gradient(118deg,#1b3944 0%,#18313c 62%,#202e43 100%) !important;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 12%);
+}
+.workspace:not(:has(.workout-screen)) .today-english-card::after {
+  content: "";
+  position: absolute;
+  width: 200px;
+  height: 200px;
+  right: -75px;
+  top: -105px;
+  border: 1px solid rgb(145 200 223 / 18%);
+  border-radius: 50%;
+  box-shadow: 0 0 0 20px rgb(145 200 223 / 5%), 0 0 0 42px rgb(145 200 223 / 3%);
+  pointer-events: none;
+}
+.workspace:not(:has(.workout-screen)) .today-english-card > img { width: 68px; height: 78px; z-index: 1; }
+.workspace:not(:has(.workout-screen)) .today-english-copy,
+.workspace:not(:has(.workout-screen)) .today-english-action { z-index: 1; }
+.workspace:not(:has(.workout-screen)) .today-english-title-row .eyebrow { color: #c7b4fa; }
+.workspace:not(:has(.workout-screen)) .today-english-icon { background: #34304d; color: #c7b4fa; }
+.workspace:not(:has(.workout-screen)) .today-english-title-row h2 { font-size: clamp(18px,2vw,23px); letter-spacing: -.04em; }
+.workspace:not(:has(.workout-screen)) .today-english-copy>p { font-size: 14px; }
+.workspace:not(:has(.workout-screen)) .today-english-action {
+  min-height: 44px;
+  border: 0;
+  border-radius: 14px;
+  background: #75d0b7;
+  color: #102e2c;
+  font-size: 13px;
+}
+.workspace:not(:has(.workout-screen)) .today-week-water-row {
+  display: grid;
+  grid-template-columns: minmax(0,1.08fr) minmax(250px,.92fr);
+  gap: 17px;
+  align-items: stretch;
+  margin-bottom: var(--today-gap,20px);
+}
+.workspace:not(:has(.workout-screen)) .day-overview { display: block; min-width: 0; margin: 0; }
+.workspace:not(:has(.workout-screen)) .week-overview {
+  display: flex;
+  min-height: 100%;
+  flex-direction: column;
+  justify-content: flex-start;
+  padding: 19px;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: var(--surface);
+}
+.workspace:not(:has(.workout-screen)) .week-overview-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.workspace:not(:has(.workout-screen)) .week-overview-heading h2 { font-size:18px; font-weight:650; letter-spacing:-.035em; }
+.workspace:not(:has(.workout-screen)) .week-overview-heading>a { display:flex; align-items:center; gap:5px; color:var(--mineral); font-size:12px; font-weight:650; }
+.workspace:not(:has(.workout-screen)) .week-overview-subtitle { margin-top:3px; color:var(--muted); font-size:12px; }
+.workspace:not(:has(.workout-screen)) .week-heading { margin-top:15px; font-size:14px; text-transform:capitalize; }
+.workspace:not(:has(.workout-screen)) .week-days { margin:10px 0 12px; }
+.workspace:not(:has(.workout-screen)) .week-days>div { gap:7px; padding:8px 0; border-radius:14px; }
+.workspace:not(:has(.workout-screen)) .week-days time { font:600 16px/1.2 Manrope,sans-serif; }
+.workspace:not(:has(.workout-screen)) .week-days .current-day { background:#284959; box-shadow:inset 0 0 0 1px #527a8d; }
+.workspace:not(:has(.workout-screen)) .week-days .current-day span { color:#b9d8e4; }
+.workspace:not(:has(.workout-screen)) .week-days .current-day time { color:#fff; }
+.workspace:not(:has(.workout-screen)) .week-days .current-day i { background:var(--amber,#f3bd68); }
+.workspace:not(:has(.workout-screen)) .today-next-event { min-height:70px; margin-top:auto; padding-top:12px; }
+.workspace:not(:has(.workout-screen)) .today-water-link {
+  align-self:stretch;
+  margin:0 !important;
+  padding:19px !important;
+  border:1px solid #2c5a62 !important;
+  border-radius:24px;
+  background:linear-gradient(145deg,#14303a,#15313a 58%,#173740) !important;
+}
+.workspace:not(:has(.workout-screen)) .today-water-content { gap:9px; }
+.workspace:not(:has(.workout-screen)) .today-water-content>b { color:#a9e5e5; font-size:16px; }
+.workspace:not(:has(.workout-screen)) .today-water-link>span { background:#214a51; color:#69d3db; }
+.workspace:not(:has(.workout-screen)) .today-water-content progress { height:7px; margin:7px 0 4px; }
+.workspace:not(:has(.workout-screen)) .today-water-actions { flex-wrap:wrap; gap:7px; }
+.workspace:not(:has(.workout-screen)) .today-water-actions button,
+.workspace:not(:has(.workout-screen)) .today-water-actions a { border-radius:99px; }
+.workspace:not(:has(.workout-screen)) .today-customize { margin-bottom:var(--today-gap,20px); }
+.workspace:not(:has(.workout-screen)) .today-screen .today-grid>section,
+.workspace:not(:has(.workout-screen)) .today-weekly-summary-grid article {
+  border-radius:24px;
+}
+
+@media (max-width: 760px) {
+  .workspace:not(:has(.workout-screen)) .today-english-card {
+    min-height:0;
+    grid-template-columns:52px minmax(0,1fr);
+    gap:11px;
+    padding:18px 16px !important;
+    border-radius:24px;
+  }
+  .workspace:not(:has(.workout-screen)) .today-english-card>img { width:50px; height:60px; }
+  .workspace:not(:has(.workout-screen)) .today-english-action { grid-column:2; justify-self:start; }
+  .workspace:not(:has(.workout-screen)) .today-week-water-row { grid-template-columns:1fr; gap:13px; }
+  .workspace:not(:has(.workout-screen)) .week-overview { padding:17px 16px; }
+  .workspace:not(:has(.workout-screen)) .today-water-link { padding:16px !important; }
 }

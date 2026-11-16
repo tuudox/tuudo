@@ -1,22 +1,27 @@
 import {expect,test} from '@playwright/test';
 
-test('Today uses an aligned grid, real task progress and the approved default theme',async({page})=>{
+test('Today follows the approved English, week and water layout without the rejected progress hero',async({page})=>{
   await page.addInitScript(()=>sessionStorage.setItem('tuudo.demo','true'));
   await page.setViewportSize({width:1440,height:1100});
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
   await expect(page.getByRole('heading',{name:'Seu dia, em equilíbrio.'})).toBeVisible();
-  await expect(page.getByRole('progressbar',{name:'33% das tarefas concluídas'})).toBeVisible();
+  await expect(page.locator('.today-rhythm')).toHaveCount(0);
+  await expect(page.locator('.today-english-card')).toBeVisible();
+  await expect(page.locator('.today-week-water-row .week-overview')).toBeVisible();
+  await expect(page.locator('.today-week-water-row .today-water-link')).toBeVisible();
   await page.getByRole('button',{name:'Reservar um tempo para ler',exact:true}).click();
-  await expect(page.getByRole('progressbar',{name:'67% das tarefas concluídas'})).toBeVisible();
   await expect(page.getByText('Nenhum saldo registrado em Finanças.')).toBeVisible();
   await expect(page.getByText('R$ 12.480,00')).toHaveCount(0);
   await expect(page.locator('.today-grid .today-movement')).toHaveCount(1);
   await expect(page.getByRole('heading',{name:'Seu movimento'})).toBeVisible();
   await expect(page.getByText('Comece no seu ritmo.')).toBeVisible();
   await expect(page.getByRole('link',{name:'Abrir Treinos'})).toBeVisible();
-  const positions=await page.locator('.day-overview>div,.today-grid>section').evaluateAll(elements=>elements.map(element=>{const rect=element.getBoundingClientRect();return {x:rect.x,y:rect.y,width:rect.width,height:rect.height}}));
-  for(let i=0;i<positions.length;i+=2){expect(positions[i].width).toBeCloseTo(positions[i+1].width,0);expect(positions[i].y).toBeCloseTo(positions[i+1].y,0);expect(positions[i].height).toBeCloseTo(positions[i+1].height,0);expect(positions[i].x).toBeLessThan(positions[i+1].x)}
+  const positions=await page.locator('.today-week-water-row>*').evaluateAll(elements=>elements.map(element=>{const rect=element.getBoundingClientRect();return {x:rect.x,y:rect.y,width:rect.width,height:rect.height}}));
+  expect(positions).toHaveLength(2);
+  expect(positions[0].y).toBeCloseTo(positions[1].y,0);
+  expect(positions[0].x).toBeLessThan(positions[1].x);
+  expect(positions[0].width+positions[1].width).toBeLessThanOrEqual(1440);
   for(const width of [1024,390,360]){await page.setViewportSize({width,height:844});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)}
 });
 
