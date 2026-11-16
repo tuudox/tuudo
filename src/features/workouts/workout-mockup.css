@@ -143,6 +143,8 @@
 /* Evolution follows the cardio page's clear overview → detail flow. */
 .wm-evolution-page { gap:14px; }
 .wm-evolution-page>.wm-evolution-hero { gap:18px; padding:20px; border-color:color-mix(in srgb,var(--wm-accent) 28%,var(--wm-border)); background:linear-gradient(145deg,color-mix(in srgb,var(--wm-accent) 8%,var(--wm-card)),var(--wm-card) 58%); }
+.wm-home-page { gap:14px; }
+.wm-home-page>.wm-home-overview { gap:18px; padding:20px; border-color:color-mix(in srgb,var(--wm-accent) 28%,var(--wm-border)); background:linear-gradient(145deg,color-mix(in srgb,var(--wm-accent) 8%,var(--wm-card)),var(--wm-card) 58%); }
 .workout-mockup .wm-evolution-heading,.workout-mockup .wm-evolution-groups>header { height:auto; min-height:0; margin:0; padding:0; border:0; color:var(--wm-text); background:none; font-size:inherit; }
 .wm-evolution-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:14px; }
 .wm-evolution-heading>div { display:grid; gap:5px; }
@@ -176,9 +178,22 @@
 .wm-evolution-history>summary>span:last-child { display:grid; min-width:30px; height:30px; place-items:center; border-radius:99px; color:var(--wm-accent); background:color-mix(in srgb,var(--wm-accent) 12%,var(--wm-card)); font-size:12px; font-weight:750; }
 .wm-evolution-history>.wm-recent-list { margin:0 12px 12px; border-radius:13px; }
 .wm-evolution-history>.wm-muted-card { margin:0 12px 12px; }
+.wm-home-details { overflow:hidden; border:1px solid var(--wm-border); border-radius:16px; background:var(--wm-card); }
+.wm-home-details>summary { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:60px; padding:11px 15px; color:var(--wm-text); cursor:pointer; list-style:none; }
+.wm-home-details>summary::-webkit-details-marker { display:none; }
+.wm-home-details>summary>span:first-child { display:grid; gap:2px; }
+.wm-home-details>summary strong { font-size:14px; }
+.wm-home-details>summary small { color:var(--wm-muted); font-size:11px; }
+.wm-home-details>summary>span:last-child { display:grid; min-width:28px; height:28px; place-items:center; border-radius:50%; color:var(--wm-accent); background:color-mix(in srgb,var(--wm-accent) 12%,var(--wm-card)); font-size:12px; font-weight:750; }
+.wm-home-details>.wm-group-chips { padding:0 15px 14px; }
+.wm-home-details>p { margin:0; padding:0 15px 14px; color:var(--wm-muted); font-size:13px; }
+.wm-home-details>.wm-recent-list { margin:0 10px 10px; border-radius:12px; }
+.wm-home-details>.wm-text-action { margin:0 15px 12px; }
 @media(max-width:600px) {
   .wm-evolution-page { gap:12px; }
   .wm-evolution-page>.wm-evolution-hero { gap:14px; padding:16px; }
+  .wm-home-page { gap:12px; }
+  .wm-home-page>.wm-home-overview { gap:14px; padding:16px; }
   .wm-evolution-stats { gap:7px; }
   .wm-evolution-stats article { padding:10px 9px; }
   .wm-evolution-stats article>span,.wm-evolution-stats article>small { font-size:10px; }
