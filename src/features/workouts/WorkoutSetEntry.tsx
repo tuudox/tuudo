@@ -8,7 +8,7 @@ function readDraft(key:string, previous:CompletedSet|undefined, timed:boolean):D
   try { const raw=JSON.parse(localStorage.getItem(key)||'null');const fields=['value','unit','load','kind','effort'];if(!raw||!fields.every(field=>typeof raw[field]==='string'&&raw[field].length<=30))return fallback;return {...fallback,value:raw.value,unit:raw.unit,load:raw.load==='0'?'':raw.load,kind:raw.kind,effort:raw.effort,rir:typeof raw.rir==='string'&&raw.rir.length<=30?raw.rir:fallback.rir}; } catch { return fallback; }
 }
 
-export function WorkoutSetEntry({storageKey,previous,timed,index,disabled,onComplete,tools,compact=false}:{storageKey:string;previous?:CompletedSet;timed:boolean;index:number;disabled:boolean;onComplete:(event:FormEvent<HTMLFormElement>)=>Promise<boolean>;tools?:ReactNode;compact?:boolean}) {
+export function WorkoutSetEntry({storageKey,previous,timed,index,disabled,onComplete,tools,compact=false,formRef}:{storageKey:string;previous?:CompletedSet;timed:boolean;index:number;disabled:boolean;onComplete:(event:FormEvent<HTMLFormElement>)=>Promise<boolean>;tools?:ReactNode;compact?:boolean;formRef?:(node:HTMLFormElement|null)=>void}) {
   const [draft,setDraft]=useState(()=>readDraft(storageKey,previous,timed));
   const [error,setError]=useState('');
   const repetitions=Number(draft.value),load=draft.load===''?0:Number(draft.load.replace(',','.')),rir=Number(draft.rir),effort=Number(draft.effort);
@@ -17,7 +17,7 @@ export function WorkoutSetEntry({storageKey,previous,timed,index,disabled,onComp
     const next={...draft,[field]:value};setDraft(next);
     try {localStorage.setItem(storageKey,JSON.stringify(next));setError('');}catch{setError('Não foi possível guardar o rascunho neste dispositivo. Conclua a série para salvar o registro.');}
   }
-  return <form className={`workout-set-form${compact?' workout-set-form-compact':''}`} onSubmit={async event=>{const saved=await onComplete(event);if(saved){try{localStorage.removeItem(storageKey);}catch{/* O registro concluído tem prioridade sobre o rascunho. */}}}}><fieldset disabled={disabled}><legend className={compact?'workout-set-visually-hidden':''}>Série {index+1}</legend>{tools}
+  return <form ref={formRef} className={`workout-set-form${compact?' workout-set-form-compact':''}`} onSubmit={async event=>{const saved=await onComplete(event);if(saved){try{localStorage.removeItem(storageKey);}catch{/* O registro concluído tem prioridade sobre o rascunho. */}}}}><fieldset disabled={disabled}><legend className={compact?'workout-set-visually-hidden':''}>Série {index+1}</legend>{tools}
     {compact?<>
       {previous&&previous.value>0&&<p className="workout-set-visually-hidden">Referência anterior: {previous.value} {timed?'s':'rep'} · {previous.loadKg.toLocaleString('pt-BR')} kg</p>}
       <label><span className="workout-set-visually-hidden">{timed?'Segundos':'Repetições'} da série {index+1}</span><input aria-label={`Quantidade · ${timed?'segundos':'repetições'} da série ${index+1}`} name="value" required type="number" inputMode="numeric" min={1} max={36000} step={1} value={draft.value} onChange={event=>change('value',event.target.value)}/></label>
