@@ -538,6 +538,55 @@ summary:focus-visible { outline:2px solid var(--mineral); outline-offset:2px; }
 .workout-blank-wizard { display:grid; gap:18px; }
 .workout-blank-title { display:grid; gap:7px; font-weight:650; }
 .workout-blank-title input { min-height:48px; padding:11px 14px; border:1px solid var(--line); border-radius:12px; color:var(--ink); background:var(--canvas); font:inherit; }
+
+/* A sessão ativa usa uma hierarquia enxuta: progresso, demonstração, séries e esforço. */
+.workout-player-session-progress { flex:0 0 auto; width:100%; max-width:760px; margin:0 auto; padding:8px 0 4px; color:#eaf2f3; }
+.workout-player-session-progress>div:first-child { display:flex; justify-content:space-between; align-items:center; gap:12px; font-size:.76rem; }
+.workout-player-session-progress strong { color:#f4f7fb; font-weight:700; }
+.workout-player-session-progress span { color:#a7b8bc; font-variant-numeric:tabular-nums; }
+.workout-player-session-progress-track { width:100%; height:6px; margin-top:8px; overflow:hidden; border-radius:99px; background:#263942; }
+.workout-player-session-progress-track i { display:block; height:100%; min-width:0; border-radius:inherit; background:linear-gradient(90deg,#f08b37,#ffc36e); transition:width .2s ease; }
+.workout-player-content.workout-player-exercise-list-full { padding-top:8px; }
+.workout-player-exercise-card { gap:12px; padding:14px; border-color:#30464f; border-radius:22px; background:#12232b; }
+.workout-player-exercise-card.active { border-color:#40545c; }
+.workout-player-card-head { align-items:center; gap:11px; }
+.workout-player-card-number { width:38px; height:38px; border-radius:13px; color:#ffc071; background:#3a2c1d; }
+.workout-player-card-head h4 { color:#f1f6f6; font-size:1.15rem; letter-spacing:-.025em; }
+.workout-player-card-head small { color:#a9bcc1; font-size:.76rem; line-height:1.4; }
+.workout-player-exercise-card .workout-execution-visual { margin:0; }
+.workout-player-exercise-card .workout-execution-frames { height:clamp(126px,18dvh,164px); border:1px solid #304851; border-radius:17px; background:#0e1b21; }
+.workout-player-exercise-card .workout-execution-frames figure { position:relative; overflow:hidden; }
+.workout-player-exercise-card .workout-execution-frames figure+figure { border-left:2px solid #12232b; }
+.workout-player-exercise-card .workout-execution-frames img { object-fit:cover; }
+.workout-player-exercise-card .workout-execution-frames figcaption { bottom:7px; left:7px; padding:3px 8px; color:#f5f8f7; background:#0b171dd9; font-size:.65rem; font-weight:700; }
+.workout-player-exercise-card .workout-execution-visual>span { margin-top:2px; color:#a6bac0; font-size:.73rem; }
+.workout-player-set-labels { color:#9aadb2; font-size:.63rem; }
+.workout-player-set-row { min-height:54px; border:1px solid #283c44; background:#0d1b21; }
+.workout-player-set-row.active { border-color:#efa34c; background:#2a241c; box-shadow:0 0 0 1px #efa34c55; }
+.workout-player-set-row.active .workout-player-set-index { color:#2b1d10; background:#ffb661; }
+.workout-player-set-row.completed .workout-player-set-index { color:#b8eadc; background:#174036; }
+.workout-player .workout-set-form-compact fieldset { row-gap:6px; }
+.workout-player .workout-set-form-compact .workout-set-effort { grid-column:1/-1; display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:5px; min-width:0; padding:5px 7px; border:1px solid #35464a; border-radius:10px; background:#14242a; }
+.workout-player .workout-set-effort>label { display:grid; gap:1px; color:#e3ecec; font-size:.72rem; font-weight:700; line-height:1.15; }
+.workout-player .workout-set-effort>label small { color:#9fb2b7; font-size:.62rem; font-weight:500; }
+.workout-player .workout-set-effort-control { display:flex; align-items:center; gap:3px; }
+.workout-player .workout-set-effort-control button { width:32px; min-width:32px; min-height:36px!important; height:36px; padding:0; border:1px solid #59452f; border-radius:9px; color:#ffbf73; background:#30271e; font-size:1rem; font-weight:700; }
+.workout-player .workout-set-effort-control input { width:38px; min-width:38px; min-height:38px!important; height:38px; padding:2px; border:1px solid #80603c; border-radius:9px; color:#ffc071; background:#211d19; font-size:1rem; font-weight:800; text-align:center; }
+.workout-player .workout-set-effort-control>span { color:#a9b8bb; font-size:.68rem; }
+.workout-player .workout-player-rest { position:relative; z-index:2; flex:0 0 auto; width:100%; max-width:760px; margin:8px auto 0; padding:10px 12px; border-color:#695035; border-radius:17px; background:#17262b; box-shadow:0 -8px 22px #08131a55; }
+.workout-player .workout-player-rest>strong { color:#ffb661; text-shadow:none; }
+.workout-player .workout-player-rest-title { color:#f4b15c; }
+.workout-player .workout-player-rest button:last-child { color:#24180d; background:linear-gradient(110deg,#ff8a2b,#ffb64d); }
+.workout-player-nav { max-width:760px; }
+.workout-player-nav .workout-player-finish { color:#24180d; background:linear-gradient(110deg,#ff8a2b,#ffb64d); }
+@media(max-width:640px) {
+  .workout-player-session-progress { padding-inline:2px; }
+  .workout-player-exercise-card { padding:12px; border-radius:20px; }
+  .workout-player-exercise-card .workout-execution-frames { height:clamp(126px,19dvh,150px); }
+}
+@media(max-height:740px) {
+  .workout-player-exercise-card .workout-execution-frames { height:clamp(112px,17dvh,136px); }
+}
 .workout-blank-note { display:flex; align-items:flex-start; gap:9px; color:var(--muted); font-size:14px; }
 .workout-blank-note svg { flex:0 0 auto; color:var(--mineral); }
 .workout-welcome-actions { display:flex; flex-wrap:wrap; gap:10px; margin:14px 0; }

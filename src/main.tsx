@@ -6,6 +6,7 @@ import "./visual-refresh.css";
 import "./modules-refresh.css";
 import "./color-atmosphere.css";
 import "./mobile-input-zoom.css";
+import "./typography-refresh.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

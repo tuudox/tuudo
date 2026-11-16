@@ -26,9 +26,9 @@ omitted:
     reason: "Radius values remain component-authored; the existing UI has no shared radius token set."
 typography:
   sans:
-    fontFamily: "Source Sans 3, sans-serif"
+    fontFamily: "Manrope, sans-serif"
   display:
-    fontFamily: "Sora, sans-serif"
+    fontFamily: "Manrope, sans-serif"
   mono:
     fontFamily: "ui-monospace, monospace"
 components:
@@ -63,7 +63,7 @@ Light mode uses daylight canvas and white or pale-blue surfaces, with mineral bl
 
 ## Typography
 
-Sora carries the wordmark and headings; Source Sans 3 carries controls and body copy. Use tabular numerals for amounts where the component supports them. Keep titles compact and body copy easy to scan on narrow screens.
+Manrope carries headings, controls, and body copy across the app for a lighter, more consistent reading rhythm. The workout experience keeps its separate visual language and typography. Use tabular numerals for amounts where the component supports them. Keep titles compact and supporting copy readable on narrow screens.
 
 ## Layout
 
