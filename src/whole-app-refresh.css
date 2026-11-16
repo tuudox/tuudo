@@ -579,12 +579,18 @@ html[data-theme="dark"] .workspace:not(:has(.workout-screen)) {
 .workspace:not(:has(.workout-screen)) .finance-screen .finance-projection-main .projection-unavailable { margin: 4px 0; color: var(--muted); font-size: 14px; }
 .workspace:not(:has(.workout-screen)) .finance-screen .projection-calculation { align-self: auto; margin-top: 13px; border-top: 1px solid var(--line); }
 .workspace:not(:has(.workout-screen)) .finance-screen .projection-calculation summary { display: flex; align-items: center; min-height: 42px; padding: 7px 0 0; color: var(--mineral); font-size: 12px; font-weight: 650; cursor: pointer; }
+.workspace:not(:has(.workout-screen)) .finance-screen .projection-calculation summary { justify-content: space-between; gap: 10px; list-style: none; }
+.workspace:not(:has(.workout-screen)) .finance-screen .projection-calculation summary::-webkit-details-marker { display: none; }
+.workspace:not(:has(.workout-screen)) .finance-screen .projection-calculation summary>svg { flex: 0 0 auto; color: var(--muted); transition: transform .18s ease; }
+.workspace:not(:has(.workout-screen)) .finance-screen .projection-calculation[open] summary>svg { transform: rotate(180deg); }
 .workspace:not(:has(.workout-screen)) .finance-screen .projection-calculation .projection-explanation { margin: 8px 0; color: var(--muted); font-size: 11px; line-height: 1.45; }
 .workspace:not(:has(.workout-screen)) .finance-screen .projection-calculation dl { display: grid; gap: 0; margin: 0; padding: 4px 0 0; border-top: 1px solid var(--line); }
 .workspace:not(:has(.workout-screen)) .finance-screen .projection-calculation dl>div { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 12px; }
 .workspace:not(:has(.workout-screen)) .finance-screen .projection-calculation dl>div:last-child { border-bottom: 0; }
 .workspace:not(:has(.workout-screen)) .finance-screen .projection-calculation dt { color: var(--muted); }
 .workspace:not(:has(.workout-screen)) .finance-screen .projection-calculation dd { margin: 0; color: var(--ink); font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.workspace:not(:has(.workout-screen)) .finance-screen .projection-calculation .projection-status { margin: 10px 0 0; padding: 9px 11px; border: 1px solid var(--line); border-radius: 11px; color: var(--muted); background: var(--surface-soft); font-size: 11px; line-height: 1.45; }
+.workspace:not(:has(.workout-screen)) .finance-screen .projection-calculation .projection-status.has-warning { border-color: color-mix(in srgb,#d58b45 45%,var(--line)); color: var(--ink); background: color-mix(in srgb,#d58b45 10%,var(--surface)); }
 @media(max-width:700px) {
   .workspace:not(:has(.workout-screen)) .finance-screen .finance-projection { padding: 15px; }
   .workspace:not(:has(.workout-screen)) .finance-screen .finance-projection-main>strong { font-size: clamp(28px,8vw,34px); }
