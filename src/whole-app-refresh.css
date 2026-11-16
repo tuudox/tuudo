@@ -597,6 +597,73 @@ html[data-theme="dark"] .workspace:not(:has(.workout-screen)) {
   .workspace:not(:has(.workout-screen)) .finance-screen .projection-calculation dl>div { align-items: flex-start; font-size: 11px; }
 }
 
+/* Cash-flow forecast: separate the monthly movement from the projected balance trend. */
+.workspace:not(:has(.workout-screen)) .finance-screen .projection-chart {
+  --projection-income:#25856b;
+  --projection-expense:#c85d56;
+  --projection-balance:#a87912;
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: 13px;
+  padding: 17px;
+  border-radius: 18px;
+  background: var(--surface);
+}
+.workspace:not(:has(.workout-screen)) .finance-screen .projection-chart-heading { margin: 0; }
+.workspace:not(:has(.workout-screen)) .finance-screen .projection-chart-heading .eyebrow { color: var(--app-accent); font-size: 10px; font-weight: 750; letter-spacing: .08em; }
+.workspace:not(:has(.workout-screen)) .finance-screen .projection-chart-heading h3 { margin: 3px 0 0; color: var(--ink); font-size: 19px; font-weight: 700; }
+.workspace:not(:has(.workout-screen)) .finance-screen .projection-chart-heading p { margin: 4px 0 0; color: var(--muted); font-size: 12px; line-height: 1.4; }
+.workspace:not(:has(.workout-screen)) .finance-screen .projection-chart-selected { display: grid; grid-template-columns: minmax(0,1fr); gap: 9px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface-soft); }
+.workspace:not(:has(.workout-screen)) .finance-screen .projection-chart-selected-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.workspace:not(:has(.workout-screen)) .finance-screen .projection-chart-selected-month { color: var(--ink); font-size: 13px; font-weight: 700; text-transform: capitalize; }
+.workspace:not(:has(.workout-screen)) .finance-screen .projection-chart-forecast-tag { padding: 4px 7px; border-radius: 99px; color: var(--muted); background: var(--surface); font-size: 9px; font-weight: 750; letter-spacing: .06em; }
+.workspace:not(:has(.workout-screen)) .finance-screen .projection-chart-balance-summary { display: grid; gap: 2px; }
+.workspace:not(:has(.workout-screen)) .finance-screen .projection-chart-balance-summary>span { color: var(--muted); font-size: 11px; }
+.workspace:not(:has(.workout-screen)) .finance-screen .projection-chart-balance-summary>strong { color: var(--ink); font-size: 25px; font-weight: 750; font-variant-numeric: tabular-nums; line-height: 1.2; overflow-wrap: anywhere; }
+.workspace:not(:has(.workout-screen)) .finance-screen .projection-chart-flow-summary { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+.workspace:not(:has(.workout-screen)) .finance-screen .projection-chart-flow-summary article { display: grid; gap: 5px; min-width: 0; padding: 9px 10px; border: 1px solid var(--line); border-radius: 11px; background: var(--surface); }
+.workspace:not(:has(.workout-screen)) .finance-screen .projection-chart-flow-summary article>span { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 10px; }
+.workspace:not(:has(.workout-screen)) .finance-screen .projection-chart-flow-summary article>span>i { width: 8px; height: 8px; border-radius: 50%; background: var(--projection-income); }
+.workspace:not(:has(.workout-screen)) .finance-screen .projection-chart-flow-summary article.projection-value-expense>span>i { background: var(--projection-expense); }
+.workspace:not(:has(.workout-screen)) .finance-screen .projection-chart-flow-summary article>b { color: var(--ink); font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.workspace:not(:has(.workout-screen)) .finance-screen .projection-chart-switch { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 12px; background: var(--canvas); }
+.workspace:not(:has(.workout-screen)) .finance-screen .projection-chart-switch button { min-width: 0; min-height: 38px; padding: 7px 8px; border: 0; border-radius: 9px; color: var(--muted); background: transparent; font-size: 11px; font-weight: 650; line-height: 1.25; cursor: pointer; }
+.workspace:not(:has(.workout-screen)) .finance-screen .projection-chart-switch button.active { color: var(--ink); background: var(--surface); box-shadow: 0 2px 6px rgb(5 18 24 / 8%); }
+.workspace:not(:has(.workout-screen)) .finance-screen .projection-chart-legend { display: flex; flex-wrap: wrap; gap: 12px; padding: 0 2px; }
+.workspace:not(:has(.workout-screen)) .finance-screen .projection-chart-legend>span { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 10px; font-weight: 600; }
+.workspace:not(:has(.workout-screen)) .finance-screen .projection-chart-legend i { width: 8px; height: 8px; border-radius: 50%; background: var(--projection-income); }
+.workspace:not(:has(.workout-screen)) .finance-screen .projection-chart-legend i.expense { background: var(--projection-expense); }
+.workspace:not(:has(.workout-screen)) .finance-screen .projection-chart-legend i.balance { width: 16px; height: 3px; border-radius: 5px; background: var(--projection-balance); }
+.workspace:not(:has(.workout-screen)) .finance-screen .projection-chart-plot { min-width: 0; overflow: hidden; padding: 4px 0 0; }
+.workspace:not(:has(.workout-screen)) .finance-screen .projection-chart-plot svg { display: block; width: 100%; height: auto; max-height: 210px; overflow: visible; }
+.workspace:not(:has(.workout-screen)) .finance-screen .projection-chart-axis,.workspace:not(:has(.workout-screen)) .finance-screen .projection-chart-balance-guide { stroke: var(--line); stroke-width: 1.2; }
+.workspace:not(:has(.workout-screen)) .finance-screen .projection-chart-balance-guide { stroke-dasharray: 3 5; }
+.workspace:not(:has(.workout-screen)) .finance-screen .projection-chart-income { fill: var(--projection-income); }
+.workspace:not(:has(.workout-screen)) .finance-screen .projection-chart-expense { fill: var(--projection-expense); }
+.workspace:not(:has(.workout-screen)) .finance-screen .projection-chart .is-selected rect { stroke: var(--mineral); stroke-width: 1.5; }
+.workspace:not(:has(.workout-screen)) .finance-screen .projection-chart-line { fill: none; stroke: var(--projection-balance); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.workspace:not(:has(.workout-screen)) .finance-screen .projection-chart-area { fill: color-mix(in srgb,var(--projection-balance) 13%,transparent); }
+.workspace:not(:has(.workout-screen)) .finance-screen .projection-chart-point { fill: var(--projection-balance); stroke: var(--surface); stroke-width: 2.5; }
+.workspace:not(:has(.workout-screen)) .finance-screen .projection-chart-point.selected { stroke: var(--ink); stroke-width: 2.5; }
+.workspace:not(:has(.workout-screen)) .finance-screen .projection-chart-months { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 4px; margin: -4px 0 0; }
+.workspace:not(:has(.workout-screen)) .finance-screen .projection-chart-months button { min-width: 0; min-height: 37px; padding: 5px 2px; border: 1px solid transparent; border-radius: 9px; color: var(--muted); background: transparent; font-size: 10px; font-weight: 650; text-transform: capitalize; cursor: pointer; }
+.workspace:not(:has(.workout-screen)) .finance-screen .projection-chart-months button[aria-pressed="true"] { border-color: color-mix(in srgb,var(--app-accent) 30%,var(--line)); color: var(--ink); background: color-mix(in srgb,var(--app-accent) 12%,var(--surface)); box-shadow: none; }
+.workspace:not(:has(.workout-screen)) .finance-screen .projection-chart-months button:focus-visible { outline: 2px solid var(--app-accent); outline-offset: 1px; }
+.workspace:not(:has(.workout-screen)) .finance-screen .projection-chart-values,.workspace:not(:has(.workout-screen)) .finance-screen .projection-chart-method { margin: 0; padding-top: 9px; border-top: 1px solid var(--line); }
+.workspace:not(:has(.workout-screen)) .finance-screen :is(.projection-chart-values,.projection-chart-method)>summary { min-height: 36px; display: flex; align-items: center; color: var(--mineral); font-size: 11px; font-weight: 650; cursor: pointer; }
+.workspace:not(:has(.workout-screen)) .finance-screen .projection-chart-method p { margin: 3px 0 0; color: var(--muted); font-size: 11px; line-height: 1.45; }
+html[data-theme="dark"] .workspace:not(:has(.workout-screen)) .finance-screen .projection-chart { --projection-income:#64cfaa; --projection-expense:#f08e86; --projection-balance:#f2c36f; }
+html[data-theme="light"] .workspace:not(:has(.workout-screen)) .finance-screen .projection-chart { --projection-income:#25856b; --projection-expense:#c85d56; --projection-balance:#a87912; }
+@media(max-width:700px) {
+  .workspace:not(:has(.workout-screen)) .finance-screen .projection-chart { gap: 11px; padding: 14px; }
+  .workspace:not(:has(.workout-screen)) .finance-screen .projection-chart-heading h3 { font-size: 18px; }
+  .workspace:not(:has(.workout-screen)) .finance-screen .projection-chart-selected { gap: 8px; padding: 10px; }
+  .workspace:not(:has(.workout-screen)) .finance-screen .projection-chart-balance-summary>strong { font-size: 23px; }
+  .workspace:not(:has(.workout-screen)) .finance-screen .projection-chart-plot svg { max-height: 190px; }
+  .workspace:not(:has(.workout-screen)) .finance-screen .projection-chart-months { gap: 2px; }
+  .workspace:not(:has(.workout-screen)) .finance-screen .projection-chart-months button { font-size: 9px; }
+}
+
 /* The workout module has its own compact title bar, matching the active-session mockup. */
 .workspace:has(.workout-mockup) > main > .heading { display:none; }
 .workspace:has(.workout-mockup) > main { padding-top:20px; }
