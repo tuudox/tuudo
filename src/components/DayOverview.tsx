@@ -11,7 +11,7 @@ export function BrandMark() {
   return <svg viewBox="0 0 80 68" fill="none" aria-hidden="true" className="brand-mark"><path d="M9 10v28a15 15 0 0 0 30 0V10M41 23v23a15 15 0 0 0 30 0V23" stroke="currentColor" strokeWidth="8"/><circle cx="71" cy="9" r="5" className="brand-sun"/></svg>;
 }
 
-export function DayOverview({ demo, calendar, shifts=[] }: { pending?: number; completed?: number; total?: number; available?: boolean; demo: boolean; calendar: GoogleCalendarState; shifts?:WeekShiftMarker[] }) {
+export function DayOverview({ demo, calendar, shifts=[] }: { demo: boolean; calendar: GoogleCalendarState; shifts?:WeekShiftMarker[] }) {
   const dateValue = calendar.date;
   const date = new Date(`${dateValue}T12:00:00Z`);
   const weekday = (date.getUTCDay() + 6) % 7;

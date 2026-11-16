@@ -41,13 +41,15 @@ test('Today keeps empty tasks truthful and respects an existing light preference
   });
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('data-theme','light');
-  await expect(page.getByRole('progressbar',{name:'0% das tarefas concluídas'})).toBeVisible();
+  await expect(page.getByText('Tudo em dia. Use a captura rápida para adicionar uma nova tarefa.')).toBeVisible();
+  await expect(page.getByRole('progressbar',{name:/tarefas concluídas/})).toHaveCount(0);
   await page.getByRole('button',{name:'Adicionar tarefa',exact:true}).click();
   await page.getByLabel('Sua tarefa ou ideia').fill('Primeiro passo');
   await page.getByRole('button',{name:'Guardar ideia',exact:true}).click();
-  await expect(page.getByRole('progressbar',{name:'0% das tarefas concluídas'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Primeiro passo',exact:true})).toHaveAttribute('aria-pressed','false');
   await page.getByRole('button',{name:'Primeiro passo',exact:true}).click();
-  await expect(page.getByRole('progressbar',{name:'100% das tarefas concluídas'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Primeiro passo',exact:true})).toHaveAttribute('aria-pressed','true');
+  await expect(page.getByText('Histórico de concluídas')).toBeVisible();
 });
 
 test('the approved dark appearance migrates legacy light settings once and preserves privacy',async({page})=>{
@@ -77,7 +79,7 @@ test('signed-in Today renders the existing account balance and does not copy moc
   await page.route('**/functions/v1/google-calendar',route=>route.fulfill({json:{connected:false}}));
   await page.route('https://accounts.google.com/**',route=>route.fulfill({contentType:'text/javascript',body:''}));
   await page.goto('/');
-  await expect(page.getByRole('img',{name:'1 de 2 tarefas concluídas, 50%'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Tarefa da conta',exact:true})).toHaveAttribute('aria-pressed','true');
   await expect(page.locator('.today-finance .amount')).toHaveText('R$ 3.643,21');
   await expect(page.getByText('Revisão do projeto',{exact:true})).toHaveCount(0);
   await expect(page.getByText('2h 30',{exact:true})).toHaveCount(0);

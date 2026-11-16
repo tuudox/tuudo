@@ -1,4 +1,4 @@
-/* Shared visual language based on the approved workout experience. */
+/* Shared visual language from the approved TUUDO preview. */
 :root {
   --signal: #75d0b7;
   --signal-strong: #58b99d;
@@ -17,7 +17,6 @@
 
 html[data-theme="dark"] {
   color-scheme: dark;
-  --ink: #edf4f5;
   --ink: #edf3f5;
   --mineral: #91c8df;
   --deep: #0d171f;
@@ -42,78 +41,6 @@ html[data-theme="dark"] .sidebar nav a.active { background: var(--app-accent); c
 .workspace .heading h1 { color: var(--ink); }
 .workspace .heading h1 span { color: var(--app-accent); }
 
-/* Replace the old promotional blue block on Hoje with the calmer workout surface. */
-.workspace .today-rhythm {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(190px, 260px);
-  align-items: center;
-  gap: 28px;
-  position: relative;
-  overflow: hidden;
-  min-height: 0;
-  padding: 28px;
-  border: 1px solid var(--line);
-  border-radius: 22px;
-  background: #142831;
-  color: var(--ink);
-  box-shadow: 0 10px 28px rgb(5 18 24 / 10%);
-}
-.workspace .today-rhythm::after {
-  content: "";
-  position: absolute;
-  inset: auto 0 0;
-  height: 3px;
-  background: linear-gradient(90deg, var(--app-accent), transparent 72%);
-  pointer-events: none;
-}
-.workspace .today-rhythm-label { border-color: var(--line); color: var(--muted); }
-.workspace .today-rhythm-label svg,
-.workspace .today-progress-ring > div > svg { color: var(--app-accent); }
-.workspace .today-rhythm h2,
-.workspace .today-rhythm-stats strong { color: var(--ink); }
-.workspace .today-rhythm-stats,
-.workspace .today-rhythm-stats strong small,
-.workspace .today-progress-ring > div > span { color: var(--muted); }
-.workspace .today-ring-track { stroke: var(--surface-soft); }
-.workspace .today-ring-value { stroke: var(--app-accent); }
-.workspace .today-rhythm-copy > a { color: var(--app-accent); }
-.workspace .today-rhythm h2 {
-  max-width: 15ch;
-  margin: 16px 0 20px;
-  font-size: clamp(25px, 3vw, 34px);
-  line-height: 1.16;
-  font-weight: 650;
-  letter-spacing: -.045em;
-}
-.workspace .today-rhythm-stats { gap: 20px; }
-.workspace .today-rhythm-stats > span { display: grid; gap: 3px; }
-.workspace .today-rhythm-stats > span + span { border-color: var(--line); }
-.workspace .today-rhythm-stats strong { font-size: 27px; font-weight: 700; }
-.workspace .today-rhythm-copy > a {
-  width: fit-content;
-  min-height: 44px;
-  margin-top: 19px;
-  padding: 0 15px;
-  border: 1px solid color-mix(in srgb, var(--app-accent) 46%, var(--line));
-  border-radius: 12px;
-  background: var(--app-accent-soft);
-  font-weight: 700;
-}
-.workspace .today-rhythm-focus {
-  display: grid;
-  gap: 12px;
-  padding: 18px;
-  border: 1px solid var(--line);
-  border-radius: 17px;
-  background: color-mix(in srgb, var(--canvas) 76%, var(--surface));
-}
-.workspace .today-rhythm-focus > div { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-.workspace .today-rhythm-focus > div > span { color: var(--muted); font-size: 11px; font-weight: 750; letter-spacing: .08em; }
-.workspace .today-rhythm-focus > div > strong { color: var(--app-accent); font-size: 30px; font-variant-numeric: tabular-nums; }
-.workspace .today-rhythm-focus progress { height: 9px; accent-color: var(--app-accent); }
-.workspace .today-rhythm-focus progress::-webkit-progress-bar { background: var(--surface-soft); border-radius: 99px; }
-.workspace .today-rhythm-focus progress::-webkit-progress-value { background: var(--app-accent); border-radius: 99px; }
-.workspace .today-rhythm-focus > small { color: var(--muted); font-size: 12px; }
 .workspace .today-screen .week-overview,
 .workspace .today-screen .today-grid > section {
   background: var(--surface);
@@ -199,7 +126,6 @@ html[data-theme="dark"] .workspace :is(.finance-projection,.finance-result,.fina
   border-color: var(--line);
   box-shadow: 0 8px 28px rgb(0 0 0 / 16%);
 }
-html[data-theme="dark"] .workspace .today-rhythm { background: #142831; color: var(--ink); }
 html[data-theme="dark"] .workspace :is(.finance-screen,.agenda-screen,.english-screen,
   .offshore-screen,.more-hub,.water-screen) { color: var(--ink); }
 html[data-theme="dark"] .workspace :is(.finance-projection,.finance-result,.finance-pending,
@@ -210,10 +136,6 @@ html[data-theme="dark"] .workspace :is(.finance-help,.finance-projection p,.engl
   .agenda-screen p,.offshore-screen p,.more-hub p) { color: var(--muted); }
 
 @media (max-width: 760px) {
-  .workspace .today-rhythm { grid-template-columns: 1fr; gap: 20px; padding: 21px; }
-  .workspace .today-rhythm h2 { max-width: 19ch; margin: 14px 0 16px; font-size: 27px; }
-  .workspace .today-rhythm-focus { grid-template-columns: 1fr; padding: 15px; }
-  .workspace .today-rhythm-focus > div > strong { font-size: 25px; }
   .workspace > header { background: var(--canvas); }
   .workspace > main { padding-bottom: 24px; }
   .workspace .panel { border-radius: 18px; }
