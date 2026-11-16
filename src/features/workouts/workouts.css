@@ -798,6 +798,14 @@ summary:focus-visible { outline:2px solid var(--mineral); outline-offset:2px; }
 .workout-player .workout-player-rest button:last-child { color:#24180d; background:linear-gradient(110deg,#ff8a2b,#ffb64d); }
 .workout-player-nav { max-width:760px; }
 .workout-player-nav .workout-player-finish { color:#24180d; background:linear-gradient(110deg,#ff8a2b,#ffb64d); }
+.workout-player-content.workout-player-exercise-list-full { flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; scrollbar-width:thin; padding-bottom:14px; }
+.workout-player-content.workout-player-exercise-list-full>.workout-player-next { flex:0 0 auto; }
+.workout-player-dock { position:relative; z-index:3; flex:0 0 auto; }
+.workout-player-dock .workout-player-rest { flex-wrap:nowrap; }
+.workout-player-dock .workout-player-rest>div:first-child { flex:1 1 auto; min-width:0; }
+.workout-player-dock .workout-player-rest-actions { flex:0 0 auto; flex-wrap:nowrap; gap:4px; }
+.workout-player-dock .workout-player-rest-actions button { flex:0 1 auto; min-width:0; padding-inline:6px; white-space:nowrap; }
+.workout-player-dock .workout-player-rest-title { white-space:nowrap; }
 @media(max-width:640px) {
   .workout-player-session-progress { padding-inline:2px; }
   .workout-player-exercise-card { padding:12px; border-radius:20px; }
