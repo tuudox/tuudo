@@ -712,7 +712,7 @@ html[data-theme="dark"] .statement-variance { border-color:#70474b; background:#
 .finance-views button[aria-pressed=true] { color:#fff; background:var(--mineral); }
 .finance-launch { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:44px; padding:0 16px; border-radius:12px; white-space:nowrap; }
 .finance-screen :is(.budget-screen,.financial-goals,.reports-screen,.investments-screen,.cards-screen,.entries-screen,.account-management,.account-reconciliation) { display:grid; gap:14px; min-width:0; }
-.finance-screen :is(.budget-hero,.reports-hero,.investments-hero,.financial-goals-hero,.reconciliation-hero) { height:auto; min-height:0; margin:0; padding:20px 22px; border:1px solid var(--line); border-radius:18px; color:var(--ink); background:var(--surface); box-shadow:none; font-size:inherit; }
+.finance-screen :is(.budget-hero,.reports-hero,.investments-hero,.financial-goals-hero,.reconciliation-hero) { height:auto; min-height:0; margin:0; padding:20px 22px; border:1px solid var(--line); border-radius:18px; color:var(--ink); background:var(--surface-soft); box-shadow:none; font-size:inherit; }
 .finance-screen :is(.budget-hero,.reports-hero,.investments-hero,.financial-goals-hero,.reconciliation-hero) .eyebrow { color:var(--mineral); }
 .finance-screen :is(.budget-hero,.reports-hero,.investments-hero,.financial-goals-hero,.reconciliation-hero) h2 { color:var(--ink); font-size:clamp(1.25rem,2.6vw,1.8rem); letter-spacing:-.035em; }
 .finance-screen :is(.budget-hero,.reports-hero,.investments-hero,.financial-goals-hero,.reconciliation-hero) p { color:var(--muted); line-height:1.5; }
@@ -722,7 +722,7 @@ html[data-theme="dark"] .statement-variance { border-color:#70474b; background:#
 .budget-hero-mark { color:var(--mineral); }
 .budget-hero-mark strong { color:var(--ink); }
 .budget-hero-mark span { color:var(--muted); }
-.finance-screen :is(.finance-projection,.finance-result,.finance-pending,.cards-invoice-summary) { border:1px solid var(--line); border-radius:18px; color:var(--ink); background:var(--surface); box-shadow:none; }
+.finance-screen :is(.finance-projection,.finance-result,.finance-pending,.cards-invoice-summary) { border:1px solid var(--line); border-radius:18px; color:var(--ink); background:var(--surface-soft); box-shadow:none; }
 .cards-invoice-summary h2,.cards-invoice-summary dd { color:var(--ink); }
 .cards-invoice-summary p,.cards-invoice-summary small,.cards-invoice-summary dt { color:var(--muted); }
 .cards-invoice-summary small { border-color:var(--line); }
@@ -763,7 +763,7 @@ html[data-theme="dark"] .statement-variance { border-color:#70474b; background:#
 .reports-hero-controls .finance-month button { color:var(--mineral); background:var(--surface); border-color:var(--line); }
 .reports-hero-controls label { color:var(--muted); }
 .reports-hero-controls select { color:var(--ink); background:var(--surface); border-color:var(--line); }
-.finance-screen :is(.reports-cards article,.reports-overview article,.investment-accounts article,.financial-plan-kpis article,.budget-overview>div) { border:1px solid var(--line); border-radius:14px; background:var(--surface); }
+.finance-screen :is(.reports-cards article,.reports-overview article,.investment-accounts article,.financial-plan-kpis article,.budget-overview>div) { border:1px solid var(--line); border-radius:14px; background:var(--surface-soft); }
 .reports-projection { border-color:var(--line); border-radius:15px; background:var(--surface); }
 .reports-projection .eyebrow { color:var(--mineral); }
 .finance-market-details { overflow:hidden; border:1px solid var(--line); border-radius:15px; background:var(--surface); }
@@ -789,3 +789,30 @@ html[data-theme="dark"] .statement-variance { border-color:#70474b; background:#
   .finance-market-details[open]> :not(summary) { margin:0 8px 8px; }
 }
 @media(max-width:420px) { .finance-result>div,.reports-cards,.reports-overview { grid-template-columns:1fr; } }
+
+/* Keep each mobile navigation group together instead of flowing its buttons into the grid. */
+@media(max-width:600px) {
+  .finance-mobile-menu-list { grid-template-columns:minmax(0,1fr); gap:10px; }
+  .finance-mobile-group { display:grid; grid-template-columns:minmax(0,1fr); align-content:start; gap:5px; min-width:0; padding:10px; border:1px solid var(--line); border-radius:12px; background:var(--canvas); }
+  .finance-mobile-group>span { display:block; padding:0 3px 3px; color:var(--muted); font-size:10px; font-weight:750; letter-spacing:.06em; }
+  .finance-mobile-menu-list button { width:100%; min-height:44px; padding:9px 11px; border-radius:9px; text-align:left; line-height:1.25; overflow-wrap:anywhere; }
+}
+
+/* Keep supporting finance cards compact so the main figures stay easy to scan. */
+.finance-screen :is(.budget-hero,.reports-hero,.investments-hero,.financial-goals-hero,.reconciliation-hero) { padding:15px 18px; }
+.finance-screen :is(.finance-projection,.finance-result,.finance-pending,.cards-invoice-summary) { padding:15px 18px; border-radius:15px; }
+.finance-projection { gap:12px 20px; }
+.finance-projection strong,.finance-result>strong { margin:5px 0; font-size:clamp(1.55rem,2.8vw,2.1rem); }
+.finance-result>div { margin-top:11px; padding-top:11px; }
+.finance-pending h3 { margin:3px 0 12px; font-size:20px; }
+.finance-pending dl div { padding:8px 0; }
+.finance-screen :is(.finance-accounts,.finance-ledger,.cards-future,.investment-panel,.financial-plan-cashflow,.financial-allocation,.financial-goal-create,.financial-goal-list,.financial-cost-simulator,.budget-push-settings,.statement-match-panel,.reconciliation-form-panel,.reconciliation-history,.report-category-panel,.report-panel) { padding:16px; }
+.finance-screen :is(.reports-cards article,.reports-overview article,.investment-accounts article,.financial-plan-kpis article,.budget-overview>div) { padding:12px; }
+.finance-market-details>summary { min-height:52px; }
+@media(max-width:700px) {
+  .finance-screen :is(.budget-hero,.reports-hero,.investments-hero,.financial-goals-hero,.reconciliation-hero) { padding:13px 14px; }
+  .finance-screen :is(.finance-projection,.finance-result,.finance-pending,.cards-invoice-summary) { padding:13px; }
+  .finance-screen :is(.finance-accounts,.finance-ledger,.cards-future,.investment-panel,.financial-plan-cashflow,.financial-allocation,.financial-goal-create,.financial-goal-list,.financial-cost-simulator,.budget-push-settings,.statement-match-panel,.reconciliation-form-panel,.reconciliation-history,.report-category-panel,.report-panel) { padding:13px; }
+  .finance-screen :is(.reports-cards article,.reports-overview article,.investment-accounts article,.financial-plan-kpis article,.budget-overview>div) { padding:10px; }
+  .finance-result>div { margin-top:9px; padding-top:9px; }
+}
