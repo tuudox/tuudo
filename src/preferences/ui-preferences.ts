@@ -2,11 +2,11 @@ import { useSyncExternalStore } from 'react';
 
 export type UiAccent = 'gold'|'orange'|'teal'|'violet'|'rose'|'blue';
 export const uiAccents: Record<UiAccent,{label:string;light:string;dark:string}> = {
-  gold:{label:'Dourado TUUDO',light:'#f2ce63',dark:'#edce79'},orange:{label:'Laranja',light:'#f3b16d',dark:'#f5b979'},teal:{label:'Verde-água',light:'#9bd9c6',dark:'#91d3bf'},violet:{label:'Violeta',light:'#c5b4ec',dark:'#b9a8e8'},rose:{label:'Rosa',light:'#f0b0c1',dark:'#eaa1b7'},blue:{label:'Azul',light:'#a8d1ee',dark:'#a0c9e5'},
+  gold:{label:'Dourado TUUDO',light:'#f2ce63',dark:'#edce79'},orange:{label:'Laranja',light:'#f28b24',dark:'#f6a142'},teal:{label:'Verde-água',light:'#9bd9c6',dark:'#91d3bf'},violet:{label:'Violeta',light:'#c5b4ec',dark:'#b9a8e8'},rose:{label:'Rosa',light:'#f0b0c1',dark:'#eaa1b7'},blue:{label:'Azul',light:'#a8d1ee',dark:'#a0c9e5'},
 };
 export type UiPreferences = { theme: 'light' | 'dark'; hideValues: boolean; highContrast: boolean; largeText: boolean; accent:UiAccent; appearanceVersion?: number };
 const KEY = 'tuudo.ui-preferences.v1';
-const defaults: UiPreferences = { theme: 'dark', hideValues: false, highContrast: false, largeText: false, accent:'gold', appearanceVersion: 2 };
+const defaults: UiPreferences = { theme: 'dark', hideValues: false, highContrast: false, largeText: false, accent:'teal', appearanceVersion: 4 };
 let current = read();
 const listeners = new Set<() => void>();
 
@@ -15,10 +15,11 @@ function read(): UiPreferences {
     const value: unknown = JSON.parse(localStorage.getItem(KEY) || 'null');
     if (value && typeof value === 'object') {
       const item = value as Partial<UiPreferences>;
-      // Apply the newly approved appearance once to preferences from the old design.
-      // Choices made after this migration remain under the user's control.
-      const next: UiPreferences = { theme: item.appearanceVersion === 2 && item.theme === 'light' ? 'light' : 'dark', hideValues: item.hideValues === true, highContrast: item.highContrast === true, largeText: item.largeText === true, accent: item.accent && item.accent in uiAccents ? item.accent : 'gold', appearanceVersion: 2 };
-      if (item.appearanceVersion !== 2) {
+      // Keep the established green app accent; orange is reserved for the workout experience.
+      const currentAppearance = item.appearanceVersion === 4;
+      const previousAccent = item.accent && item.accent in uiAccents ? item.accent : undefined;
+      const next: UiPreferences = { theme: item.theme === 'light' && (item.appearanceVersion || 0) >= 2 ? 'light' : 'dark', hideValues: item.hideValues === true, highContrast: item.highContrast === true, largeText: item.largeText === true, accent: currentAppearance ? previousAccent || 'teal' : previousAccent && previousAccent !== 'gold' && previousAccent !== 'orange' ? previousAccent : 'teal', appearanceVersion: 4 };
+      if (!currentAppearance) {
         try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* Keep the migrated choice in memory. */ }
       }
       return next;
@@ -33,7 +34,7 @@ function applyTheme(theme: UiPreferences['theme']) {
   const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
   if (meta) meta.content = theme === 'dark' ? '#0d171f' : '#174E69';
 }
-function applyAccent(){const colors=uiAccents[current.accent]||uiAccents.gold;document.documentElement.dataset.accent=current.accent;document.documentElement.style.setProperty('--signal',current.theme==='dark'?colors.dark:colors.light);}
+function applyAccent(){const colors=uiAccents[current.accent]||uiAccents.teal;const value=current.theme==='dark'?colors.dark:colors.light;document.documentElement.dataset.accent=current.accent;document.documentElement.style.setProperty('--signal',value);document.documentElement.style.setProperty('--app-accent',value);}
 function applyAccessibility() {
   document.documentElement.dataset.contrast = current.highContrast ? 'high' : 'standard';
   document.documentElement.dataset.textSize = current.largeText ? 'large' : 'standard';

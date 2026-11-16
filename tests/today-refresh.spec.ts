@@ -6,9 +6,9 @@ test('Today uses an aligned grid, real task progress and the approved default th
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
   await expect(page.getByRole('heading',{name:'Seu dia, em equilíbrio.'})).toBeVisible();
-  await expect(page.getByRole('img',{name:'1 de 3 tarefas concluídas, 33%'})).toBeVisible();
+  await expect(page.getByRole('progressbar',{name:'33% das tarefas concluídas'})).toBeVisible();
   await page.getByRole('button',{name:'Reservar um tempo para ler',exact:true}).click();
-  await expect(page.getByRole('img',{name:'2 de 3 tarefas concluídas, 67%'})).toBeVisible();
+  await expect(page.getByRole('progressbar',{name:'67% das tarefas concluídas'})).toBeVisible();
   await expect(page.getByText('Nenhum saldo registrado em Finanças.')).toBeVisible();
   await expect(page.getByText('R$ 12.480,00')).toHaveCount(0);
   await expect(page.locator('.today-grid .today-movement')).toHaveCount(1);
@@ -36,13 +36,13 @@ test('Today keeps empty tasks truthful and respects an existing light preference
   });
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('data-theme','light');
-  await expect(page.getByRole('img',{name:'0 de 0 tarefas concluídas, 0%'})).toBeVisible();
+  await expect(page.getByRole('progressbar',{name:'0% das tarefas concluídas'})).toBeVisible();
   await page.getByRole('button',{name:'Adicionar tarefa',exact:true}).click();
   await page.getByLabel('Sua tarefa ou ideia').fill('Primeiro passo');
   await page.getByRole('button',{name:'Guardar ideia',exact:true}).click();
-  await expect(page.getByRole('img',{name:'0 de 1 tarefas concluídas, 0%'})).toBeVisible();
+  await expect(page.getByRole('progressbar',{name:'0% das tarefas concluídas'})).toBeVisible();
   await page.getByRole('button',{name:'Primeiro passo',exact:true}).click();
-  await expect(page.getByRole('img',{name:'1 de 1 tarefas concluídas, 100%'})).toBeVisible();
+  await expect(page.getByRole('progressbar',{name:'100% das tarefas concluídas'})).toBeVisible();
 });
 
 test('the approved dark appearance migrates legacy light settings once and preserves privacy',async({page})=>{
@@ -53,7 +53,7 @@ test('the approved dark appearance migrates legacy light settings once and prese
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
   await expect(page.getByRole('button',{name:'Mostrar valores',exact:true})).toBeVisible();
-  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('tuudo.ui-preferences.v1')!))).toMatchObject({theme:'dark',hideValues:true,appearanceVersion:2});
+  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('tuudo.ui-preferences.v1')!))).toMatchObject({theme:'dark',hideValues:true,accent:'teal',appearanceVersion:4});
   await page.getByRole('button',{name:'Alternar tema',exact:true}).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme','light');
   await page.reload();

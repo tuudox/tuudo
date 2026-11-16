@@ -25,8 +25,20 @@ export function DayOverview({ pending, completed, total, available, demo, calend
   const shiftLegend=Array.from(new Map(weekShifts.map(item=>[`${item.label}:${item.color}`,item])).values());
   return <section className="day-overview" aria-label={demo ? 'Visão do dia demonstrativo' : 'Visão do seu dia'}>
     <div className="today-rhythm">
-      <div className="today-rhythm-copy"><span className="today-rhythm-label"><Sun size={15}/> Seu ritmo de hoje</span><h2>O essencial.<br/>E espaço para você.</h2><div className="today-rhythm-stats"><span><strong>{available ? completed : '—'}<small> / {available ? total : '—'}</small></strong>tarefas concluídas</span><span><strong>{available ? pending : '—'}</strong>{pending === 1 ? 'tarefa pendente' : 'tarefas pendentes'}</span></div><a href="#today-tasks">Organizar meu dia <ArrowRight size={17}/></a></div>
-      <div className="today-progress-ring" role="img" aria-label={available ? `${completed} de ${total} tarefas concluídas, ${progress}%` : 'Progresso das tarefas indisponível'}><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="51" className="today-ring-track"/><circle cx="60" cy="60" r="51" className="today-ring-value" strokeDasharray={`${available ? progress * 3.204 : 0} 320.4`} transform="rotate(-90 60 60)"/></svg><div><Sun size={24}/><strong>{available ? progress : '—'}{available && <small>%</small>}</strong><span>das tarefas</span></div></div>
+      <div className="today-rhythm-copy">
+        <span className="today-rhythm-label"><Sun size={15}/> Seu ritmo de hoje</span>
+        <h2>Seu dia avança no seu ritmo.</h2>
+        <div className="today-rhythm-stats">
+          <span><strong>{available ? completed : '—'}<small> / {available ? total : '—'}</small></strong>tarefas concluídas</span>
+          <span><strong>{available ? pending : '—'}</strong>{pending === 1 ? 'tarefa pendente' : 'tarefas pendentes'}</span>
+        </div>
+        <a href="#today-tasks">Organizar meu dia <ArrowRight size={17}/></a>
+      </div>
+      <div className="today-rhythm-focus">
+        <div><span>PROGRESSO DO DIA</span><strong>{available ? `${progress}%` : '—'}</strong></div>
+        <progress max="100" value={available ? progress : 0} aria-label={available ? `${progress}% das tarefas concluídas` : 'Progresso indisponível'} />
+        <small>{available ? `${completed} de ${total} tarefas no seu plano` : 'Carregando tarefas'}</small>
+      </div>
     </div>
     <div className="week-overview">
       <div className="week-heading"><span>{month} <b>{date.getUTCFullYear()}</b></span><NavLink to="/agenda" aria-label="Abrir agenda"><CalendarDays size={19}/></NavLink></div>

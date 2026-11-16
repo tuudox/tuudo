@@ -1,15 +1,15 @@
 /* Shared visual language based on the approved workout experience. */
 :root {
-  --signal: #f59a3b;
-  --signal-strong: #f28a22;
+  --signal: #55b99c;
+  --signal-strong: #328f78;
   --mineral: #39758a;
   --deep: #112c36;
   --line: #cbd9de;
   --canvas: #f2f6f7;
   --surface: #ffffff;
   --surface-soft: #e8f0f2;
-  --app-accent: #f59a3b;
-  --app-accent-soft: #fff0dd;
+  --app-accent: #55b99c;
+  --app-accent-soft: #e3f5ef;
 }
 
 html[data-theme="dark"] {
@@ -19,12 +19,12 @@ html[data-theme="dark"] {
   --deep: #0c1920;
   --muted: #a5b5bc;
   --line: #2b414b;
-  --signal: #f6a142;
+  --signal: #70c9ad;
   --canvas: #0b171d;
   --surface: #142831;
   --surface-soft: #1b3540;
-  --app-accent: #f6a142;
-  --app-accent-soft: #3a2b1d;
+  --app-accent: #70c9ad;
+  --app-accent-soft: #1d3a35;
 }
 
 html[data-theme="dark"] body { background: var(--canvas); color: var(--ink); }
@@ -40,10 +40,14 @@ html[data-theme="dark"] .sidebar nav a.active { background: var(--app-accent); c
 
 /* Replace the old promotional blue block on Hoje with the calmer workout surface. */
 .workspace .today-rhythm {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(190px, 260px);
+  align-items: center;
+  gap: 28px;
   position: relative;
   overflow: hidden;
   min-height: 0;
-  padding: 26px;
+  padding: 28px;
   border: 1px solid var(--line);
   border-radius: 22px;
   background: #142831;
@@ -69,6 +73,43 @@ html[data-theme="dark"] .sidebar nav a.active { background: var(--app-accent); c
 .workspace .today-ring-track { stroke: var(--surface-soft); }
 .workspace .today-ring-value { stroke: var(--app-accent); }
 .workspace .today-rhythm-copy > a { color: var(--app-accent); }
+.workspace .today-rhythm h2 {
+  max-width: 15ch;
+  margin: 16px 0 20px;
+  font-size: clamp(25px, 3vw, 34px);
+  line-height: 1.16;
+  font-weight: 650;
+  letter-spacing: -.045em;
+}
+.workspace .today-rhythm-stats { gap: 20px; }
+.workspace .today-rhythm-stats > span { display: grid; gap: 3px; }
+.workspace .today-rhythm-stats > span + span { border-color: var(--line); }
+.workspace .today-rhythm-stats strong { font-size: 27px; font-weight: 700; }
+.workspace .today-rhythm-copy > a {
+  width: fit-content;
+  min-height: 44px;
+  margin-top: 19px;
+  padding: 0 15px;
+  border: 1px solid color-mix(in srgb, var(--app-accent) 46%, var(--line));
+  border-radius: 12px;
+  background: var(--app-accent-soft);
+  font-weight: 700;
+}
+.workspace .today-rhythm-focus {
+  display: grid;
+  gap: 12px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 17px;
+  background: color-mix(in srgb, var(--canvas) 76%, var(--surface));
+}
+.workspace .today-rhythm-focus > div { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.workspace .today-rhythm-focus > div > span { color: var(--muted); font-size: 11px; font-weight: 750; letter-spacing: .08em; }
+.workspace .today-rhythm-focus > div > strong { color: var(--app-accent); font-size: 30px; font-variant-numeric: tabular-nums; }
+.workspace .today-rhythm-focus progress { height: 9px; accent-color: var(--app-accent); }
+.workspace .today-rhythm-focus progress::-webkit-progress-bar { background: var(--surface-soft); border-radius: 99px; }
+.workspace .today-rhythm-focus progress::-webkit-progress-value { background: var(--app-accent); border-radius: 99px; }
+.workspace .today-rhythm-focus > small { color: var(--muted); font-size: 12px; }
 .workspace .today-screen .week-overview,
 .workspace .today-screen .today-grid > section {
   background: var(--surface);
@@ -117,6 +158,10 @@ html[data-theme="dark"] .sidebar nav a.active { background: var(--app-accent); c
 .workspace .sidebar nav a.active,
 .workspace .sidebar nav .nav-more.active { background: var(--app-accent); color: #18262d; }
 .workspace .sidebar nav a.active svg { color: #18262d; }
+.workspace .workout-screen { --signal: #f6a142; --app-accent: #f6a142; --app-accent-soft: #3a2b1d; }
+.workspace .workout-screen .primary,
+.workspace .workout-screen .primary:hover { background: #f6a142; border-color: #f6a142; color: #18262d; }
+.workout-player { --signal: #f6a142; --app-accent: #f6a142; --app-accent-soft: #3a2b1d; }
 .workspace :is(.capture,.panel-heading > a,.finance-help summary,.today-add-task,
   .today-water-actions a,.today-water-link .today-water-settings,
   .today-weekly-spending-heading > a,.more-destinations > a > svg:first-child) {
@@ -161,6 +206,10 @@ html[data-theme="dark"] .workspace :is(.finance-help,.finance-projection p,.engl
   .agenda-screen p,.offshore-screen p,.more-hub p) { color: var(--muted); }
 
 @media (max-width: 760px) {
+  .workspace .today-rhythm { grid-template-columns: 1fr; gap: 20px; padding: 21px; }
+  .workspace .today-rhythm h2 { max-width: 19ch; margin: 14px 0 16px; font-size: 27px; }
+  .workspace .today-rhythm-focus { grid-template-columns: 1fr; padding: 15px; }
+  .workspace .today-rhythm-focus > div > strong { font-size: 25px; }
   .workspace > header { background: var(--canvas); }
   .workspace > main { padding-bottom: 24px; }
   .workspace .panel { border-radius: 18px; }
