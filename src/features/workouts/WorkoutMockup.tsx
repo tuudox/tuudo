@@ -129,7 +129,10 @@ export function WorkoutMockup() {
   const recoveryGroups = plan ? muscleRecoverySnapshot(plan.days, sessions, new Date(now), scheduledPlan) : [];
   const planReview = plan ? workoutPlanReview(plan, new Date(now)) : undefined;
   const activeSession = sessions.find(session => !session.finishedAt);
-  const recentSessions = sessions.filter(session => now - Date.parse(session.startedAt) <= weekMs);
+  const recentSessions = sessions.filter(session => {
+    const startedAt = Date.parse(session.startedAt);
+    return startedAt <= now && now - startedAt <= weekMs;
+  });
   const completeRecent = completedWorkoutSessions(recentSessions);
   const cardioRecent=(plan?.cardio||[]).filter(entry=>{const date=new Date(`${entry.date}T12:00:00`);return now-Date.parse(`${entry.date}T12:00:00`)<=weekMs&&date<=new Date(now);});
   const loggedMinutes = completeRecent.reduce((sum, session) => sum + completedDuration(session), 0)+cardioRecent.reduce((sum,entry)=>sum+entry.minutes,0);
@@ -138,7 +141,7 @@ export function WorkoutMockup() {
   const cardioThisWeek = (plan?.cardio || []).filter(entry => { const date = new Date(`${entry.date}T12:00:00`); return date >= weekStart && date.getTime() <= now; });
   const minutesThisWeek = workoutsThisWeek.reduce((sum, session) => sum + completedDuration(session), 0) + cardioThisWeek.reduce((sum, entry) => sum + entry.minutes * 60, 0);
   const completedSets = completeRecent.reduce((sum, session) => sum + session.sets.filter(set => set.kind !== 'warmup').length, 0);
-  const trainedGroups = [...new Set(recentSessions.flatMap(session => session.exercises.filter((_, index) => session.sets.some(set => set.exerciseIndex === index)).map(exercise => exercise.focus)))];
+  const trainedGroups = [...new Set(completeRecent.flatMap(session => session.exercises.filter((_, index) => session.sets.some(set => set.exerciseIndex === index && set.kind !== 'warmup')).map(exercise => exercise.focus)))];
   const name = auth.profileName.split(/\s+/)[0] || 'Seu treino';
   const initial = name.slice(0, 1).toLocaleUpperCase('pt-BR');
   const goalLabel = plan && workoutGoals.find(item => item.value === plan.profile.goal)?.label;
@@ -222,7 +225,30 @@ export function WorkoutMockup() {
 
       {tab === 'cardio' && <div className="wm-page wm-stack"><CardioPanel scope={auth.session?.user.id||'demo'} plan={cardioPlan} onSave={persist}/></div>}
 
-      {tab === 'progress' && <div className="wm-page wm-stack"><div className="wm-progress-title"><div><span className="eyebrow">SEU HISTÓRICO REAL</span><h2>Evolução</h2></div><span>Últimos 7 dias</span></div><div className="wm-quick-stats"><article><span className="wm-icon wm-accent-icon"><Dumbbell size={20}/></span><div><small>Treinos realizados</small><b>{completeRecent.length}</b></div></article><article><span className="wm-icon wm-accent"><Clock3 size={20}/></span><div><small>Tempo registrado</small><b>{loggedMinutes ? formatDuration(loggedMinutes) : 'Sem registros'}</b></div></article></div><MonthlyActivityCalendar now={now} activityDates={activityDates}/><article className="wm-card"><h2>Séries registradas</h2><strong className="wm-big-number">{completedSets}</strong><small>Contagem de séries válidas nos treinos concluídos deste período.</small></article><section><h2 className="wm-section-title">Grupos trabalhados</h2>{trainedGroups.length ? <div className="wm-group-chips">{trainedGroups.map(group => <span key={group}>{focusLabel(group)}</span>)}</div> : <p className="wm-muted-card">Ainda não há séries registradas neste período. Seus dados aparecerão aqui após os treinos.</p>}</section><WorkoutAnalysis sessions={sessions}/><WorkoutBodyPanel sessions={sessions}/><section><h2 className="wm-section-title">Histórico</h2>{sessions.filter(session=>session.finishedAt).length ? <div className="wm-recent-list">{sessions.filter(session=>session.finishedAt).slice().sort((a,b) => Date.parse(b.startedAt) - Date.parse(a.startedAt)).slice(0,20).map(historyRow)}</div> : <p className="wm-muted-card">Seu histórico será formado pelos treinos concluídos.</p>}</section></div>}
+      {tab === 'progress' && <div className="wm-page wm-stack wm-evolution-page">
+        <section className="wm-evolution-hero" aria-labelledby="wm-evolution-title">
+          <header className="wm-evolution-heading">
+            <div><span className="eyebrow">SEU RITMO, SEUS REGISTROS</span><h2 id="wm-evolution-title">Evolução</h2><p>Um panorama da sua atividade nos últimos 7 dias.</p></div>
+            <span className="wm-evolution-mark" aria-hidden="true"><Activity size={21}/></span>
+          </header>
+          <div className="wm-evolution-stats" aria-label="Resumo dos últimos 7 dias">
+            <article><span>Treinos de força</span><strong>{completeRecent.length}</strong><small>{completeRecent.length === 1 ? 'sessão concluída' : 'sessões concluídas'}</small></article>
+            <article><span>Tempo ativo</span><strong>{loggedMinutes ? formatDuration(loggedMinutes) : '—'}</strong><small>{cardioRecent.length ? `inclui ${cardioRecent.length} cardio(s)` : 'força e cardio registrados'}</small></article>
+            <article><span>Séries de trabalho</span><strong>{completedSets}</strong><small>sem séries de aquecimento</small></article>
+          </div>
+        </section>
+        <MonthlyActivityCalendar now={now} activityDates={activityDates}/>
+        <section className="wm-evolution-groups">
+          <header><div><span className="eyebrow">FOCO RECENTE</span><h2>Grupos trabalhados</h2></div><span>7 dias</span></header>
+          {trainedGroups.length ? <div className="wm-group-chips">{trainedGroups.map(group => <span key={group}>{focusLabel(group)}</span>)}</div> : <p className="wm-muted-card">Os grupos aparecem aqui depois que você conclui treinos com séries de trabalho.</p>}
+        </section>
+        <div className="wm-evolution-detail"><WorkoutAnalysis sessions={sessions}/></div>
+        <div className="wm-evolution-detail"><WorkoutBodyPanel sessions={sessions}/></div>
+        <details className="wm-evolution-history">
+          <summary><span><strong>Histórico de treinos</strong><small>Consulte ou ajuste sessões concluídas</small></span><span>{sessions.filter(session=>session.finishedAt).length}</span></summary>
+          {sessions.filter(session=>session.finishedAt).length ? <div className="wm-recent-list">{sessions.filter(session=>session.finishedAt).slice().sort((a,b) => Date.parse(b.startedAt) - Date.parse(a.startedAt)).slice(0,20).map(historyRow)}</div> : <p className="wm-muted-card">Seu histórico será formado pelos treinos concluídos.</p>}
+        </details>
+      </div>}
 
       {tab === 'profile' && <div className="wm-page wm-stack"><article className="wm-card wm-profile"><div className="wm-avatar wm-avatar-large">{initial}</div><div><h2>{name}</h2><small>{auth.session?.user.email || 'Perfil deste dispositivo'}</small></div></article><AccountProfileEditor/><section className="wm-settings"><button onClick={() => navigate('/treinos?view=legacy')}><Dumbbell size={18}/><span>Gerenciar meus treinos</span><ChevronRight size={14}/></button><WorkoutNotifications plan={plan||undefined} userId={auth.session?.user.id} onSave={persist}/><button onClick={() => selectTab('body')}><UserRound size={18}/><span>Dados e medidas</span><ChevronRight size={14}/></button></section>{plan&&<WorkoutExport plan={plan}/>}</div>}
       {tab === 'body' && <div className="wm-page wm-stack"><section className="body-progress-hub"><div><span className="eyebrow">ACOMPANHAMENTO CORPORAL</span><h2>Acompanhe suas mudanças</h2><p>Registre medidas e fotos em áreas separadas, quando quiser.</p></div><div className="body-progress-hub-options"><button type="button" className="body-progress-hub-card" onClick={()=>selectTab('measurements')}><span><Ruler size={21}/></span><div><b>Medidas corporais</b><small>Peso, circunferências e histórico</small></div><ChevronRight size={18}/></button><button type="button" className="body-progress-hub-card" onClick={()=>selectTab('photos')}><span><Images size={21}/></span><div><b>Fotos de evolução</b><small>Galeria por data e comparação visual</small></div><ChevronRight size={18}/></button></div></section></div>}

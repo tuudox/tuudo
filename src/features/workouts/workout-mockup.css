@@ -139,6 +139,51 @@
 .wm-big-number { color:var(--wm-accent); font-size:40px; font-weight:800; }
 .wm-recent-list article { min-height:70px; }
 .wm-recent-list article b { font-size:14px; }
+
+/* Evolution follows the cardio page's clear overview → detail flow. */
+.wm-evolution-page { gap:14px; }
+.wm-evolution-page>.wm-evolution-hero { gap:18px; padding:20px; border-color:color-mix(in srgb,var(--wm-accent) 28%,var(--wm-border)); background:linear-gradient(145deg,color-mix(in srgb,var(--wm-accent) 8%,var(--wm-card)),var(--wm-card) 58%); }
+.wm-evolution-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:14px; }
+.wm-evolution-heading>div { display:grid; gap:5px; }
+.wm-evolution-heading .eyebrow,.wm-evolution-groups .eyebrow { color:var(--wm-accent); font-size:10px; font-weight:800; letter-spacing:.08em; }
+.wm-evolution-heading h2 { font-size:24px; }
+.wm-evolution-heading p { color:var(--wm-muted); font-size:13px; line-height:1.45; }
+.wm-evolution-mark { display:grid; width:42px; height:42px; flex:0 0 auto; place-items:center; border-radius:13px; color:var(--wm-accent); background:color-mix(in srgb,var(--wm-accent) 12%,var(--wm-card)); }
+.wm-evolution-stats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:9px; }
+.wm-evolution-stats article { display:grid; align-content:start; gap:4px; min-width:0; padding:12px; border:1px solid var(--wm-border); border-radius:14px; background:color-mix(in srgb,var(--wm-card) 78%,var(--wm-text)); }
+.wm-evolution-stats article>span,.wm-evolution-stats article>small { color:var(--wm-muted); font-size:11px; line-height:1.35; }
+.wm-evolution-stats article>strong { color:var(--wm-text); font-size:23px; font-variant-numeric:tabular-nums; line-height:1.2; }
+.wm-evolution-page>.wm-activity-calendar { gap:13px; }
+.wm-evolution-page>.wm-evolution-groups { gap:12px; }
+.wm-evolution-groups>header { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.wm-evolution-groups>header>div { display:grid; gap:3px; }
+.wm-evolution-groups>header>span { color:var(--wm-muted); font-size:12px; }
+.wm-evolution-detail>.workout-analysis { padding:18px; border:1px solid var(--wm-border); border-radius:18px; color:var(--wm-text); background:var(--wm-card); box-shadow:0 8px 24px color-mix(in srgb,var(--wm-text) 5%,transparent); }
+.wm-evolution-detail .workout-analysis h3 { margin:0; color:var(--wm-text); font-size:19px; }
+.wm-evolution-detail .workout-analysis h4,.wm-evolution-detail .workout-analysis summary,.wm-evolution-detail .workout-analysis label { color:var(--wm-text); }
+.wm-evolution-detail .workout-analysis p,.wm-evolution-detail .workout-analysis dt { color:var(--wm-muted); }
+.wm-evolution-detail .workout-analysis input,.wm-evolution-detail .workout-analysis select { border-color:var(--wm-border); color:var(--wm-text); background:var(--wm-card); }
+.wm-evolution-detail .workout-analysis-totals>div { background:color-mix(in srgb,var(--wm-card) 76%,var(--wm-text)); }
+.wm-evolution-detail .workout-analysis-totals dd { color:var(--wm-text); }
+.wm-evolution-detail .workout-region-bars>div { color:var(--wm-text); }
+.wm-evolution-history { overflow:hidden; border:1px solid var(--wm-border); border-radius:18px; background:var(--wm-card); }
+.wm-evolution-history>summary { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:66px; padding:12px 16px; color:var(--wm-text); cursor:pointer; list-style:none; }
+.wm-evolution-history>summary::-webkit-details-marker { display:none; }
+.wm-evolution-history>summary>span:first-child { display:grid; gap:3px; }
+.wm-evolution-history>summary strong { font-size:15px; }
+.wm-evolution-history>summary small { color:var(--wm-muted); font-size:12px; }
+.wm-evolution-history>summary>span:last-child { display:grid; min-width:30px; height:30px; place-items:center; border-radius:99px; color:var(--wm-accent); background:color-mix(in srgb,var(--wm-accent) 12%,var(--wm-card)); font-size:12px; font-weight:750; }
+.wm-evolution-history>.wm-recent-list { margin:0 12px 12px; border-radius:13px; }
+.wm-evolution-history>.wm-muted-card { margin:0 12px 12px; }
+@media(max-width:600px) {
+  .wm-evolution-page { gap:12px; }
+  .wm-evolution-page>.wm-evolution-hero { gap:14px; padding:16px; }
+  .wm-evolution-stats { gap:7px; }
+  .wm-evolution-stats article { padding:10px 9px; }
+  .wm-evolution-stats article>span,.wm-evolution-stats article>small { font-size:10px; }
+  .wm-evolution-stats article>strong { font-size:20px; }
+  .wm-evolution-detail>.workout-analysis { padding:15px; }
+}
 .wm-recent-list article small,.wm-recent-list article>span { font-size:12px; }
 .wm-settings button { min-height:60px; font-size:14px; }
 .wm-settings>.wm-setting-reminder { min-height:60px; }
