@@ -723,7 +723,7 @@ summary:focus-visible { outline:2px solid var(--mineral); outline-offset:2px; }
 .workout-player-next em { color:#90a8af; font-size:.7rem; font-style:normal; }
 .workout-player-dock { flex:0 0 auto; width:100%; max-width:100%; padding:8px 0 5px; background:linear-gradient(180deg,#0b171d00 0%,#0b171deF 12%,#0b171d 30%); }
 .workout-player-dock .workout-player-rest { display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%; max-width:100%; margin:0 0 8px; padding:9px 11px; border:1px solid #31505a; border-radius:16px; background:#152a32; box-shadow:none; }
-.workout-player-dock .workout-player-rest>div:first-child { display:grid; gap:1px; }
+.workout-player-dock .workout-player-rest>div:first-child { display:flex; flex:1 1 auto; flex-direction:column; align-items:flex-start; gap:1px; min-width:0; }
 .workout-player-dock .workout-player-rest-title { color:#abc0c4; font-size:.67rem!important; letter-spacing:.04em; }
 .workout-player-dock .workout-player-rest>div>strong { color:#ffb547; font-size:1.25rem; line-height:1.1; }
 .workout-player-rest-actions { display:flex; gap:5px; }
@@ -804,7 +804,8 @@ summary:focus-visible { outline:2px solid var(--mineral); outline-offset:2px; }
 .workout-player-dock .workout-player-rest { flex-wrap:nowrap; }
 .workout-player-dock .workout-player-rest>div:first-child { flex:1 1 auto; min-width:0; }
 .workout-player-dock .workout-player-rest-actions { flex:0 0 auto; flex-wrap:nowrap; gap:4px; }
-.workout-player-dock .workout-player-rest-actions button { flex:0 1 auto; min-width:0; padding-inline:6px; white-space:nowrap; }
+.workout-player-dock .workout-player-rest>div.workout-player-rest-actions { display:flex; grid-column:auto; grid-row:auto; flex:0 0 auto; width:auto; min-width:0; margin:0; }
+.workout-player-dock .workout-player-rest-actions button { flex:0 0 auto; min-width:0; padding-inline:6px; white-space:nowrap; }
 .workout-player-dock .workout-player-rest-title { white-space:nowrap; }
 .workout-session-resume { display:flex; align-items:center; justify-content:space-between; gap:14px; margin:14px 0; padding:15px; border:1px solid #5a4228; background:#1e201e; }
 .workout-session-resume>div { min-width:0; }
