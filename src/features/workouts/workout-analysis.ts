@@ -1,6 +1,7 @@
 import { workoutFocusAreas } from './workout-plan';
 import type { WorkoutSession } from './workout-session';
 import {secondaryExerciseRegions} from './exercise-library';
+import {completedSetUnit} from './workout-units';
 
 export const workoutDate = (value:string|number) => new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(value));
 export function recentWorkoutRange(days:number, now=Date.now()) {
@@ -25,8 +26,9 @@ export function analyzeWorkouts(sessions:WorkoutSession[], start:string, end:str
       const exercise=session.exercises[set.exerciseIndex];
       if(!exercise)continue;
       workSets++;
-      const volume=set.unit==='reps'?set.value*set.loadKg:0;
-      if(set.unit==='reps')reps+=set.value;else seconds+=set.value;
+      const unit=completedSetUnit(exercise.reps);
+      const volume=unit==='reps'?set.value*set.loadKg:0;
+      if(unit==='reps')reps+=set.value;else seconds+=set.value;
       volumeKg+=volume;
       if(set.effort!==undefined){effortSum+=set.effort;effortCount++;}
       const region=regions.find(area=>area.value===exercise.focus)!;
@@ -34,7 +36,7 @@ export function analyzeWorkouts(sessions:WorkoutSession[], start:string, end:str
       if(includeSecondary)for(const secondary of secondaryExerciseRegions(exercise.name)){if(secondary===exercise.focus)continue;const area=regions.find(item=>item.value===secondary)!;area.sets++;trained.add(secondary);}
       const item=exercises.get(exercise.name)||{name:exercise.name,sets:0,reps:0,seconds:0,volumeKg:0,maxLoadKg:0};
       item.sets++;item.volumeKg+=volume;item.maxLoadKg=Math.max(item.maxLoadKg,set.loadKg);
-      if(set.unit==='reps')item.reps+=set.value;else item.seconds+=set.value;
+      if(unit==='reps')item.reps+=set.value;else item.seconds+=set.value;
       exercises.set(exercise.name,item);
     }
     if(included)workouts++;
