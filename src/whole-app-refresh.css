@@ -294,3 +294,150 @@ html[data-theme="dark"] .workspace:not(:has(.workout-screen)) {
   .workspace:not(:has(.workout-screen)) .week-overview { padding:17px 16px; }
   .workspace:not(:has(.workout-screen)) .today-water-link { padding:16px !important; }
 }
+
+/* Screen organization pass: consistent page rhythm and clearer module navigation. */
+.workspace:not(:has(.workout-screen)) > main:not(.today-main) {
+  width: min(100% - 64px, 1240px);
+  margin-inline: auto;
+  padding-bottom: 64px;
+}
+.workspace:not(:has(.workout-screen)) > main:not(.today-main) > .heading {
+  max-width: 760px;
+  margin: 26px 0 28px;
+  padding: 0;
+}
+.workspace:not(:has(.workout-screen)) > main:not(.today-main) > .heading .eyebrow {
+  display: inline-flex;
+  margin-bottom: 9px;
+  color: var(--mineral);
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: .12em;
+}
+.workspace:not(:has(.workout-screen)) > main:not(.today-main) > .heading h1 {
+  margin: 0;
+  font-size: clamp(30px, 4vw, 42px);
+  line-height: 1.08;
+}
+.workspace:not(:has(.workout-screen)) > main:not(.today-main) > .heading p {
+  max-width: 54ch;
+  margin: 9px 0 0;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.55;
+}
+.workspace:not(:has(.workout-screen)) .finance-screen,
+.workspace:not(:has(.workout-screen)) .agenda-screen,
+.workspace:not(:has(.workout-screen)) .shift-schedule-screen,
+.workspace:not(:has(.workout-screen)) .english-screen,
+.workspace:not(:has(.workout-screen)) .water-screen,
+.workspace:not(:has(.workout-screen)) .offshore-screen,
+.workspace:not(:has(.workout-screen)) .more-hub {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+.workspace:not(:has(.workout-screen)) :is(.finance-screen,.agenda-screen,.shift-schedule-screen,.english-screen,.water-screen,.offshore-screen,.more-hub) > .panel {
+  margin-block: 0;
+}
+.workspace:not(:has(.workout-screen)) :is(.finance-screen,.agenda-screen,.shift-schedule-screen,.english-screen,.water-screen,.offshore-screen,.more-hub) :is(.panel-heading,.panel-heading > div,.finance-section-title,.agenda-day-heading,.shift-section-head,.water-section-heading,.offshore-section-heading,.english-section-heading) {
+  gap: 12px;
+}
+
+/* Financial areas are grouped by intent; mobile keeps a compact selector. */
+.workspace:not(:has(.workout-screen)) .finance-navigation {
+  display: flex;
+  align-items: end;
+  gap: 12px;
+  margin: 0 0 16px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--surface) 92%, var(--canvas));
+}
+.workspace:not(:has(.workout-screen)) .finance-views {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  flex: 1;
+  gap: 8px;
+  min-width: 0;
+}
+.workspace:not(:has(.workout-screen)) .finance-view-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: start;
+  gap: 4px;
+  min-width: 0;
+  padding: 2px 8px 5px;
+  border-left: 1px solid var(--line);
+}
+.workspace:not(:has(.workout-screen)) .finance-view-group:first-child { border-left: 0; }
+.workspace:not(:has(.workout-screen)) .finance-view-group > span,
+.workspace:not(:has(.workout-screen)) .finance-mobile-group > span {
+  width: 100%;
+  padding: 1px 8px 3px;
+  color: var(--quiet);
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+}
+.workspace:not(:has(.workout-screen)) .finance-view-group > button {
+  min-height: 34px;
+  padding: 7px 9px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.workspace:not(:has(.workout-screen)) .finance-view-group > button[aria-pressed="true"] {
+  background: var(--app-accent-soft);
+  color: var(--app-accent);
+}
+.workspace:not(:has(.workout-screen)) .finance-launch { flex: 0 0 auto; min-height: 42px; border-radius: 13px; }
+.workspace:not(:has(.workout-screen)) .finance-mobile-menu-list { display: grid; gap: 14px; }
+.workspace:not(:has(.workout-screen)) .finance-mobile-group { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; }
+.workspace:not(:has(.workout-screen)) .finance-mobile-group > span { grid-column: 1/-1; }
+.workspace:not(:has(.workout-screen)) .finance-mobile-group > button { min-height: 42px; border-radius: 12px; }
+
+/* Settings and secondary modules share a legible, responsive card grid. */
+.workspace:not(:has(.workout-screen)) .more-destinations {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 12px;
+}
+.workspace:not(:has(.workout-screen)) .more-destinations > a {
+  min-height: 112px;
+  display: grid;
+  grid-template-columns: 42px minmax(0,1fr) 20px;
+  align-items: center;
+  gap: 14px;
+  padding: 18px;
+  border-radius: 20px;
+  transition: transform .18s ease, border-color .18s ease;
+}
+.workspace:not(:has(.workout-screen)) .more-destinations > a:hover { transform: translateY(-2px); border-color: color-mix(in srgb,var(--app-accent) 55%,var(--line)); }
+.workspace:not(:has(.workout-screen)) .more-destinations > a > svg:first-child { width: 40px; height: 40px; padding: 9px; border-radius: 13px; background: var(--app-accent-soft); }
+.workspace:not(:has(.workout-screen)) .more-destinations h2 { margin: 0 0 4px; font-size: 15px; }
+.workspace:not(:has(.workout-screen)) .more-destinations p { margin: 0; font-size: 12px; line-height: 1.45; }
+.workspace:not(:has(.workout-screen)) .more-preferences { margin-top: 4px; }
+.workspace:not(:has(.workout-screen)) :is(.shift-calendar,.agenda-overview) { width: 100%; }
+
+@media (max-width: 900px) {
+  .workspace:not(:has(.workout-screen)) .finance-navigation { display: none; }
+  .workspace:not(:has(.workout-screen)) .finance-mobile-menu { display: block; margin: 0 0 14px; }
+}
+@media (max-width: 760px) {
+  .workspace:not(:has(.workout-screen)) > main:not(.today-main) { width: auto; margin-inline: 0; padding-bottom: 32px; }
+  .workspace:not(:has(.workout-screen)) > main:not(.today-main) > .heading { margin: 18px 0 20px; }
+  .workspace:not(:has(.workout-screen)) > main:not(.today-main) > .heading h1 { font-size: 30px; }
+  .workspace:not(:has(.workout-screen)) > main:not(.today-main) > .heading p { font-size: 14px; }
+  .workspace:not(:has(.workout-screen)) .more-destinations { grid-template-columns: 1fr; gap: 9px; }
+  .workspace:not(:has(.workout-screen)) .more-destinations > a { min-height: 88px; padding: 14px; }
+  .workspace:not(:has(.workout-screen)) .finance-mobile-menu { border: 1px solid var(--line); border-radius: 15px; background: var(--surface); }
+  .workspace:not(:has(.workout-screen)) .finance-mobile-menu > summary { padding: 13px 15px; }
+  .workspace:not(:has(.workout-screen)) .finance-mobile-menu-list { padding: 4px 12px 14px; }
+}

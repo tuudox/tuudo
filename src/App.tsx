@@ -119,7 +119,36 @@ function AppContent() {
   const financePage = currentPath === "/financas";
   const financeView = new URLSearchParams(location.search).get("view");
   const moreActive = ["/mais", "/metas", "/dados", "/embarques", "/notificacoes", "/ingles"].includes(currentPath) || (financePage && ["manage", "reconciliation"].includes(financeView || ""));
-  const dateLabel = financePage ? "Consulta financeira" : new Intl.DateTimeFormat("pt-BR", { dateStyle: "full", timeZone: "America/Sao_Paulo" }).format(new Date(calendar.now));
+  const pageKicker = currentPath === "/" ? new Intl.DateTimeFormat("pt-BR", { dateStyle: "full", timeZone: "America/Sao_Paulo" }).format(new Date(calendar.now)) : ({
+    "/financas": "VISÃO FINANCEIRA",
+    "/agenda": "TEMPO E COMPROMISSOS",
+    "/escalas": "ROTINA E CICLOS",
+    "/embarques": "TRABALHO OFFSHORE",
+    "/ingles": "APRENDIZADO CONTÍNUO",
+    "/agua": "HÁBITO DIÁRIO",
+    "/mais/agua": "PREFERÊNCIAS DO HÁBITO",
+    "/mais": "SEU ESPAÇO",
+    "/metas": "OBJETIVOS PESSOAIS",
+    "/assistente": "PRÓXIMOS PASSOS",
+    "/dados": "PRIVACIDADE E CONTROLE",
+    "/telegram": "INTEGRAÇÕES",
+    "/notificacoes": "LEMBRETES E AVISOS",
+  } as Record<string, string>)[currentPath] || "SEU ESPAÇO PESSOAL";
+  const pageDescription = ({
+    "/financas": "Veja o mês com clareza e escolha o próximo passo.",
+    "/agenda": "Compromissos, tarefas e planos no mesmo lugar.",
+    "/escalas": "Seus ciclos de trabalho e compromissos em uma visão só.",
+    "/embarques": "Acompanhe seus ciclos, plataformas e certificações.",
+    "/ingles": "Vocabulário para o dia a dia e preparação gradual para proficiência.",
+    "/agua": "Acompanhe seu consumo e mantenha sua rotina de hidratação.",
+    "/mais/agua": "Defina uma meta e horários que respeitem sua rotina.",
+    "/mais": "Módulos, preferências e ferramentas da sua conta.",
+    "/metas": "Acompanhe seus objetivos e próximos passos.",
+    "/assistente": "Organize uma ação de cada vez.",
+    "/dados": "Gerencie seus dados e mantenha uma cópia segura.",
+    "/telegram": "Configure como o TUUDO conversa com você.",
+    "/notificacoes": "Escolha quais lembretes chegam até você.",
+  } as Record<string, string>)[currentPath] || "Seu espaço para organizar o que importa.";
   const { tasks, loading, busy, error, status, add, toggle, retry } = useTasks(
     auth.session?.user.id,
   );
@@ -292,7 +321,7 @@ function AppContent() {
           )}
           <div className="heading">
             <div>
-              <span className="eyebrow">{dateLabel}</span>
+              <span className="eyebrow">{pageKicker}</span>
               <h1>
                 <Routes>
                   {modules.map((m) => (
@@ -320,7 +349,7 @@ function AppContent() {
                   <Route path="*" element="Página não encontrada" />
                 </Routes>
               </h1>
-              {currentPath !== "/" && <p>{financePage ? "Seu dinheiro, com clareza para decidir." : "Seu espaço para organizar o que importa."}</p>}
+              {currentPath !== "/" && <p>{pageDescription}</p>}
             </div>
             <span className="badge">{financePage ? "Finanças" : currentPath === "/dados" ? "Dados da sua conta" : auth.session ? "Seu espaço pessoal" : "Demonstração"}</span>
           </div>
