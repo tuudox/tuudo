@@ -6,7 +6,15 @@ self.skipWaiting();
 clientsClaim();
 cleanupOutdatedCaches();
 precacheAndRoute(self.__WB_MANIFEST);
-registerRoute(new NavigationRoute(createHandlerBoundToURL('/index.html'), { denylist: [/^\/estudos(?:\/|$)/] }));
+const offlineAppShell = createHandlerBoundToURL('/index.html');
+registerRoute(new NavigationRoute(async ({ request, event }) => {
+  // Prefer the live app shell so installed PWAs don't keep an older UI after deployment.
+  try {
+    const response = await fetch(request, { cache: 'no-store' });
+    if (response.ok) return response;
+  } catch { /* Fall back to the precached shell while offline. */ }
+  return offlineAppShell({ request, event });
+}, { denylist: [/^\/estudos(?:\/|$)/] }));
 
 self.addEventListener('push', event => {
   let payload = {};

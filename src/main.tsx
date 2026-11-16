@@ -14,3 +14,24 @@ createRoot(document.getElementById("root")!).render(
     <App />
   </StrictMode>,
 );
+
+// Ask the service worker to check for a new deployment at app launch and resume.
+// This is especially important for iOS home-screen PWAs, which can keep a tab alive.
+if ("serviceWorker" in navigator) {
+  const hadController = Boolean(navigator.serviceWorker.controller);
+  let reloadStarted = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (!hadController || reloadStarted) return;
+    reloadStarted = true;
+    window.location.reload();
+  });
+  const checkForAppUpdate = () => {
+    if (document.visibilityState !== "visible") return;
+    void navigator.serviceWorker.getRegistration()
+      .then(registration => registration?.update())
+      .catch(() => {});
+  };
+  checkForAppUpdate();
+  window.addEventListener("focus", checkForAppUpdate);
+  document.addEventListener("visibilitychange", checkForAppUpdate);
+}
