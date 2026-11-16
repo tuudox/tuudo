@@ -3,13 +3,14 @@
   --wm-border: var(--line, #d9e3e8);
   --wm-text: var(--ink, #142f3d);
   --wm-muted: var(--muted, #526776);
-  --wm-accent: #ef8019;
-  --wm-accent-strong: #c85f08;
-  --wm-gold: var(--signal, #f2ce63);
+  --wm-accent: #9de2cf;
+  --wm-accent-strong: #68c8ae;
+  --wm-effort: #ffbf73;
+  --wm-gold: var(--wm-effort);
   display: grid;
   gap: 18px;
   width: 100%;
-  max-width: 1050px;
+  max-width: 760px;
   margin: 0 auto;
   color: var(--wm-text);
   font-family: inherit;
@@ -24,7 +25,7 @@
 .wm-nav { position:sticky; z-index:2; top:8px; display:flex; gap:5px; overflow:auto; padding:5px; border:1px solid var(--wm-border); border-radius:14px; background:var(--wm-card); scrollbar-width:none; }
 .wm-nav::-webkit-scrollbar { display:none; }
 .wm-nav button { flex:1 0 auto; min-height:44px; padding:8px 15px; border:0; border-radius:10px; color:var(--wm-muted); background:transparent; font:inherit; font-size:14px; font-weight:650; cursor:pointer; }
-.wm-nav button.active { color:#21150c; background:linear-gradient(110deg,#ff771c,#f1a10d); }
+.wm-nav button.active { color:#102b27; background:#9de2cf; }
 .wm-activity-shortcuts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
 .wm-activity-shortcuts button { display:flex; align-items:center; gap:11px; min-width:0; min-height:68px; padding:12px; border:1px solid var(--wm-border); border-radius:15px; color:var(--wm-text); background:var(--wm-card); text-align:left; cursor:pointer; }
 .wm-activity-shortcuts button>svg:first-child { flex:0 0 auto; color:var(--wm-accent); }
@@ -151,6 +152,76 @@
   .wm-exercise-thumb { width:58px; height:58px; }
   .wm-settings button { min-height:58px; }
   .wm-settings>.wm-setting-reminder { min-height:58px; }
+}
+
+/* All training views use the compact session language: calm surfaces, clear actions. */
+.workout-mockup {
+  --wm-card: #12232b;
+  --wm-border: #2b414a;
+  --wm-text: #eef5f5;
+  --wm-muted: #a8bac1;
+  --wm-accent: #9de2cf;
+  --wm-accent-strong: #70cfb7;
+  --wm-effort: #ffbf73;
+  --surface-soft: #172c35;
+  --surface: #12232b;
+  --line: #2b414a;
+  max-width: 720px;
+  gap: 14px;
+  font-size: 15px;
+}
+.wm-module-head { min-height: 54px; }
+.wm-module-head h1 { font-size: clamp(23px,3.8vw,30px); font-weight:750; letter-spacing:-.04em; }
+.wm-module-head .eyebrow { color:#9de2cf; }
+.wm-account-button { width:42px; height:42px; border-radius:14px; color:#91d5e8; background:#12232b; }
+.wm-nav { top:4px; gap:4px; padding:4px; border-color:#2b414a; border-radius:16px; background:#12232b; }
+.wm-nav button { min-height:42px; padding:8px 12px; border-radius:12px; font-size:13px; }
+.wm-nav button.active { color:#102b27; background:#9de2cf; }
+.wm-page > section:not(.wm-settings),.wm-card,.wm-day-card,.wm-today,.wm-empty,
+.wm-quick-stats article,.wm-recovery,.wm-muted-card,.wm-recent-list,.wm-settings,.wm-user,
+.wm-activity-calendar,.cardio-dashboard,.body-progress-hub {
+  border-color:#2b414a;
+  background:#12232b;
+  box-shadow:none;
+}
+.wm-today,.wm-empty { padding:18px; border-radius:22px; }
+.wm-today-main small,.wm-page .eyebrow,.wm-progress-title .eyebrow { color:#91d5e8; }
+.wm-bolt,.wm-avatar { color:#bdeee1; background:#1e3a40; }
+.wm-primary-label,.wm-sync-actions .wm-primary-label {
+  min-height:48px;
+  padding:11px 15px;
+  border:0;
+  border-radius:15px;
+  color:#102b27;
+  background:#9de2cf;
+  font-size:14px;
+  font-weight:800;
+}
+.wm-today .wm-primary-label { justify-content:center; width:100%; }
+.wm-text-action,.wm-section-heading button { color:#91d5e8; }
+.wm-user { padding:13px 15px; border-radius:18px; }
+.wm-user-tag { color:#ffbf73; border:1px solid #5a442b; background:#30271e; }
+.wm-recovery-count { color:#ffbf73; background:#30271e; }
+.wm-week-activity-day.active { color:#102b27; background:#9de2cf; }
+.wm-week-activity-day.today { border-color:#91d5e8; }
+.wm-calendar-grid li.active { color:#102b27; background:#9de2cf; }
+.wm-quick-stats article { border-radius:16px; }
+.wm-exercise-list>div { border-color:#2b414a; }
+.wm-exercise-thumb { border-radius:12px; background:#0e1d24; }
+.wm-progress-track i,.wm-skill-track i { background:#9de2cf; }
+.wm-big-number { color:#9de2cf; }
+.wm-settings button>svg:first-child,.wm-activity-shortcuts button>svg:first-child { color:#91d5e8; }
+.wm-nav button:focus-visible,.wm-primary-label:focus-visible,.wm-account-button:focus-visible,
+.wm-section-heading button:focus-visible,.wm-text-action:focus-visible,.wm-settings button:focus-visible,
+.wm-switch input:focus-visible+span { outline-color:#91d5e8; }
+.wm-set-effort,.wm-effort-pill { color:#ffbf73; background:#30271e; border-color:#59452f; }
+@media(max-width:600px) {
+  .workout-mockup { gap:12px; }
+  .wm-nav { margin-inline:-2px; }
+  .wm-nav button { min-height:44px; padding-inline:4px; font-size:12px; }
+  .wm-stack { gap:14px; }
+  .wm-page > section:not(.wm-settings) { padding:15px; }
+  .wm-today,.wm-empty { padding:15px; }
 }
 
 .body-measurements-dashboard { display:grid; grid-template-columns:minmax(0,1fr); gap:18px; width:100%; min-width:0; color:var(--wm-text); }

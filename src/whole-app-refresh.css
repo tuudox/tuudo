@@ -89,10 +89,10 @@ html[data-theme="dark"] .sidebar nav a.active { background: var(--app-accent); c
 .workspace .sidebar nav a.active,
 .workspace .sidebar nav .nav-more.active { background: var(--app-accent); color: #18262d; }
 .workspace .sidebar nav a.active svg { color: #18262d; }
-.workspace .workout-screen { --signal: #f6a142; --app-accent: #f6a142; --app-accent-soft: #3a2b1d; }
+.workspace .workout-screen { --signal: #9de2cf; --app-accent: #9de2cf; --app-accent-soft: #193b39; --workout-effort: #ffbf73; }
 .workspace .workout-screen .primary,
-.workspace .workout-screen .primary:hover { background: #f6a142; border-color: #f6a142; color: #18262d; }
-.workout-player { --signal: #f6a142; --app-accent: #f6a142; --app-accent-soft: #3a2b1d; }
+.workspace .workout-screen .primary:hover { background: #9de2cf; border-color: #9de2cf; color: #102b27; }
+.workout-player { --signal: #9de2cf; --app-accent: #9de2cf; --app-accent-soft: #193b39; --workout-effort: #ffbf73; }
 .workspace :is(.capture,.panel-heading > a,.finance-help summary,.today-add-task,
   .today-water-actions a,.today-water-link .today-water-settings,
   .today-weekly-spending-heading > a,.more-destinations > a > svg:first-child) {
@@ -426,6 +426,10 @@ html[data-theme="dark"] .workspace:not(:has(.workout-screen)) {
 .workspace:not(:has(.workout-screen)) .more-preferences { margin-top: 4px; }
 .workspace:not(:has(.workout-screen)) :is(.shift-calendar,.agenda-overview) { width: 100%; }
 
+/* The workout module has its own compact title bar, matching the active-session mockup. */
+.workspace:has(.workout-mockup) > main > .heading { display:none; }
+.workspace:has(.workout-mockup) > main { padding-top:20px; }
+
 @media (max-width: 900px) {
   .workspace:not(:has(.workout-screen)) .finance-navigation { display: none; }
   .workspace:not(:has(.workout-screen)) .finance-mobile-menu { display: block; margin: 0 0 14px; }
@@ -440,4 +444,5 @@ html[data-theme="dark"] .workspace:not(:has(.workout-screen)) {
   .workspace:not(:has(.workout-screen)) .finance-mobile-menu { border: 1px solid var(--line); border-radius: 15px; background: var(--surface); }
   .workspace:not(:has(.workout-screen)) .finance-mobile-menu > summary { padding: 13px 15px; }
   .workspace:not(:has(.workout-screen)) .finance-mobile-menu-list { padding: 4px 12px 14px; }
+  .workspace:has(.workout-mockup) > main { padding-top:16px; }
 }
