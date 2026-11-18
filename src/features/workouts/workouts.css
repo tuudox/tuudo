@@ -1029,6 +1029,11 @@ summary:focus-visible { outline:2px solid var(--mineral); outline-offset:2px; }
 
 .workout-player { overflow:hidden; }
 
+/* The finish dialog stays compact on mobile, with the RPE scale in one row. */
+.workout-player .workout-finish-sheet { box-sizing:border-box; max-height:min(calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 32px),620px); overflow-y:auto; overscroll-behavior:contain; }
+.workout-player .workout-session-review .workout-session-effort-scale { display:grid; grid-template-columns:repeat(10,minmax(0,1fr)); gap:4px; width:100%; }
+.workout-player .workout-session-review .workout-session-effort-scale button { grid-column:auto; width:100%; min-width:0; min-height:36px; padding:2px; border-radius:9px; font-size:.88rem; }
+
 /* Compact-height phones must keep the active set visible above the fixed rest dock. */
 @media(max-height:920px) {
   .workout-player-content.workout-player-exercise-list-full { gap:0; padding:4px 0; }

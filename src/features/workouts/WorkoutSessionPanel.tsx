@@ -26,7 +26,7 @@ export function WorkoutSessionPanel({session,history,storageScope,onSave,onSaveR
   const imageDialog=useRef<HTMLDialogElement>(null);
   const restAudio=useRef<AudioContext|null>(null);
   const alarmedRest=useRef<string|null>(null);
-  useEffect(()=>{if(sheet&&dialog.current&&!dialog.current.open)dialog.current.showModal();},[sheet]);
+  useEffect(()=>{if(sheet&&dialog.current&&!dialog.current.open){const activeDialog=dialog.current;activeDialog.showModal();activeDialog.scrollTop=0;requestAnimationFrame(()=>{activeDialog.scrollTop=0;});}},[sheet]);
   useEffect(()=>{if(enlargedImage&&imageDialog.current&&!imageDialog.current.open)imageDialog.current.showModal();},[enlargedImage]);
   useEffect(()=>{const timer=window.setInterval(()=>setNow(Date.now()),500);const overflow=document.body.style.overflow;const rootOverscroll=document.documentElement.style.overscrollBehaviorY;document.body.style.overflow='hidden';document.documentElement.style.overscrollBehaviorY='none';panel.current?.focus({preventScroll:true});content.current?.scrollTo(0,0);return()=>{window.clearInterval(timer);document.body.style.overflow=overflow;document.documentElement.style.overscrollBehaviorY=rootOverscroll;};},[]);
   useEffect(()=>{if(session.restUntil||!('serviceWorker' in navigator))return;void navigator.serviceWorker.getRegistration().then(async registration=>{if(!registration)return;const notifications=await registration.getNotifications({tag:`tuudo-workout-${session.id}`});notifications.forEach(notification=>notification.close());}).catch(()=>{});},[session.id,session.restUntil]);
