@@ -1033,8 +1033,8 @@ summary:focus-visible { outline:2px solid var(--mineral); outline-offset:2px; }
 @media(max-height:920px) {
   .workout-player-content.workout-player-exercise-list-full { gap:0; padding:4px 0; }
   .workout-player-content.workout-player-exercise-list-full>.workout-player-exercise-card { justify-content:flex-start; gap:6px; padding:9px; }
-  .workout-player-exercise-card .workout-execution-visual { flex:0 0 auto; min-height:0; max-height:none; }
-  .workout-player-exercise-card .workout-execution-frames { flex:0 0 auto; height:clamp(62px,10dvh,82px); min-height:0; max-height:none; }
+  .workout-player-exercise-card .workout-execution-visual { flex:1 1 auto; min-height:0; max-height:none; }
+  .workout-player-exercise-card .workout-execution-frames { flex:1 1 auto; height:auto; min-height:clamp(120px,18dvh,150px); max-height:clamp(180px,32dvh,250px); }
   .workout-player-exercise-card .workout-execution-visual>span { display:none; }
   .workout-player-previous-session { min-height:38px; padding:5px 9px; }
   .workout-player-series-heading { min-height:23px; }
