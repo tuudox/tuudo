@@ -1028,3 +1028,26 @@ summary:focus-visible { outline:2px solid var(--mineral); outline-offset:2px; }
 }
 
 .workout-player { overflow:hidden; }
+
+/* Compact-height phones must keep the active set visible above the fixed rest dock. */
+@media(max-height:920px) {
+  .workout-player-content.workout-player-exercise-list-full { gap:0; padding:4px 0; }
+  .workout-player-content.workout-player-exercise-list-full>.workout-player-exercise-card { justify-content:flex-start; gap:6px; padding:9px; }
+  .workout-player-exercise-card .workout-execution-visual { flex:0 0 auto; min-height:0; max-height:none; }
+  .workout-player-exercise-card .workout-execution-frames { flex:0 0 auto; height:clamp(62px,10dvh,82px); min-height:0; max-height:none; }
+  .workout-player-exercise-card .workout-execution-visual>span { display:none; }
+  .workout-player-previous-session { min-height:38px; padding:5px 9px; }
+  .workout-player-series-heading { min-height:23px; }
+  .workout-player-active-set { align-content:start; gap:5px; padding:8px; }
+  .workout-player-active-set .workout-set-form fieldset { align-content:start; }
+  .workout-player-active-set .workout-set-form-compact label { grid-template-rows:auto 42px; }
+  .workout-player-active-set .workout-set-form-compact input { height:42px; min-height:42px; font-size:1rem; }
+  .workout-player-completed-summary.empty,
+  .workout-player .workout-player-series-edit,
+  .workout-player-content.workout-player-exercise-list-full>.workout-player-next { display:none; }
+  .workout-player-dock { padding-top:3px; }
+  .workout-player-dock .workout-player-rest { gap:6px; padding:6px 8px; margin-bottom:4px; }
+  .workout-player-dock .workout-player-rest-actions button { min-height:32px; }
+  .workout-player-dock .workout-player-finish { min-height:46px; }
+  .workout-player-dock-note { margin-top:3px; }
+}
