@@ -71,6 +71,7 @@ html[data-theme="dark"] .due-alerts-list li.due-today .due-alerts-kind,html[data
 @media(max-width:480px) { .finance-month-picker-backdrop { padding:12px; }.finance-month-picker-dialog { padding:18px; border-radius:19px; }.finance-month-picker-grid { gap:7px; }.finance-month-picker-grid>button { min-height:43px; padding:7px 4px; font-size:.9rem; } }
 .finance-month-choice-title>span { font:500 25px Sora,sans-serif; white-space:nowrap; }
 .finance-month-choice-title>svg { width:18px; height:18px; }
+.finance-month>.finance-month-choice { display:inline-flex!important; width:max-content!important; height:auto!important; min-width:0!important; max-width:100%; flex:0 1 auto; border:0!important; border-radius:0!important; padding:0!important; background:transparent!important; }
 .budget-month-picker .finance-month-choice { font-size:.85rem!important; }
 .reports-hero-controls .finance-month-choice { min-width:145px; text-align:center; font:500 1rem Sora,sans-serif; }
 .reports-hero-controls .finance-month-choice>span { text-transform:capitalize; }
