@@ -3,6 +3,7 @@ import { ArrowDownLeft, ArrowLeft, ArrowRight, ArrowUpRight, BarChart3, Calendar
 import { money, type FinanceData } from './finance-data';
 import { analyzeMonth, dailyExpenses, monthLabel, shiftReportMonth } from './reports-data';
 import { areValuesHidden } from '../../preferences/ui-preferences';
+import { FinanceMonthPicker } from './FinanceMonthPicker';
 
 type Props = { data: FinanceData; month: string; currency: string; userId?: string };
 
@@ -59,7 +60,7 @@ export function ReportsScreen({ data, month: initialMonth, currency: initialCurr
     <header className="reports-hero">
       <div><span className="eyebrow">Visão financeira</span><h2 id="reports-title">Entenda seus movimentos</h2><p>Entradas, saídas e patrimônio em perspectiva.</p></div>
       <div className="reports-hero-controls" aria-label="Período da análise">
-        <div className="finance-month"><button type="button" aria-label="Mês anterior" onClick={() => setMonth(value => shiftReportMonth(value, -1))}><ArrowLeft size={18}/></button><h3 aria-live="polite">{monthLabel(month, { month: 'long', year: 'numeric' })}</h3><button type="button" aria-label="Próximo mês" onClick={() => setMonth(value => shiftReportMonth(value, 1))}><ArrowRight size={18}/></button></div>
+        <div className="finance-month"><button type="button" aria-label="Mês anterior" onClick={() => setMonth(value => shiftReportMonth(value, -1))}><ArrowLeft size={18}/></button><FinanceMonthPicker month={month} onChange={setMonth} className="reports-month-choice"/><button type="button" aria-label="Próximo mês" onClick={() => setMonth(value => shiftReportMonth(value, 1))}><ArrowRight size={18}/></button></div>
         {currencies.length > 1 && <label>Moeda<select aria-label="Moeda da análise" value={currency} onChange={event => setCurrency(event.target.value)}>{currencies.map(value => <option key={value}>{value}</option>)}</select></label>}
       </div>
       <BarChart3 size={35} aria-hidden="true"/>

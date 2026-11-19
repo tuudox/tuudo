@@ -3,12 +3,13 @@ import { Check, ChevronLeft, ChevronRight, Pencil, Plus, Target } from 'lucide-r
 import { money, type FinanceData } from './finance-data';
 import { budgetSpendingByCategory } from './reports-data';
 import { supabase } from '../../lib/supabase';
+import { FinanceMonthPicker } from './FinanceMonthPicker';
 
-type BudgetScreenProps = { data: FinanceData; month: string; currency: string; userId?: string; onMonthChange?: (delta:number)=>void };
+type BudgetScreenProps = { data: FinanceData; month: string; currency: string; userId?: string; onMonthChange?: (delta:number)=>void; onMonthSelect?: (month:string)=>void };
 type BudgetMap = Record<string, number>;
 const emptyBudgetMap: BudgetMap = {};
 
-export function BudgetScreen({ data, month, currency, userId, onMonthChange }: BudgetScreenProps) {
+export function BudgetScreen({ data, month, currency, userId, onMonthChange, onMonthSelect }: BudgetScreenProps) {
   const [budgetState, setBudgetState] = useState<Record<string, BudgetMap>>({});
   const [loadedBudgetKeys, setLoadedBudgetKeys] = useState<Set<string>>(()=>new Set());
   const [syncing, setSyncing] = useState(false);
@@ -76,7 +77,6 @@ export function BudgetScreen({ data, month, currency, userId, onMonthChange }: B
 
   const totalLimit = rows.reduce((n, row) => n + row.limit, 0);
   const totalSpent = rows.reduce((n, row) => n + row.spent, 0);
-  const monthLabelTitle = new Intl.DateTimeFormat('pt-BR', { month: 'long', year:'numeric' }).format(new Date(`${month}-15T12:00:00`));
   function save(category: string) {
     const cents = Math.round(Number(draft.replace(',', '.')) * 100);
     if (!Number.isFinite(cents) || cents < 0) return;
@@ -108,7 +108,7 @@ export function BudgetScreen({ data, month, currency, userId, onMonthChange }: B
 
   return <section className="budget-screen" aria-labelledby="budget-title">
     <div className="budget-hero">
-      <div><span className="eyebrow">Plano do mês</span><h2 id="budget-title">Seu orçamento</h2><p>Defina quanto quer gastar por categoria e acompanhe o progresso.</p><div className="budget-month-picker"><button type="button" aria-label="Mês anterior" onClick={()=>onMonthChange?.(-1)}><ChevronLeft size={18}/></button><strong aria-live="polite">{monthLabelTitle}</strong><button type="button" aria-label="Próximo mês" onClick={()=>onMonthChange?.(1)}><ChevronRight size={18}/></button></div></div>
+      <div><span className="eyebrow">Plano do mês</span><h2 id="budget-title">Seu orçamento</h2><p>Defina quanto quer gastar por categoria e acompanhe o progresso.</p><div className="budget-month-picker"><button type="button" aria-label="Mês anterior" onClick={()=>onMonthChange?.(-1)}><ChevronLeft size={18}/></button><FinanceMonthPicker month={month} onChange={value=>onMonthSelect?.(value)}/><button type="button" aria-label="Próximo mês" onClick={()=>onMonthChange?.(1)}><ChevronRight size={18}/></button></div></div>
       <div className="budget-hero-mark" aria-hidden="true"><Target size={27}/><strong>{totalLimit ? `${Math.round(totalSpent / totalLimit * 100)}%` : '—'}</strong><span>utilizado</span></div>
     </div>
     <div className="budget-overview"><div><span>Planejado</span><strong>{money(totalLimit, currency)}</strong></div><div><span>Comprometido</span><strong>{money(totalSpent, currency)}</strong></div><div><span>Disponível</span><strong className={totalLimit - totalSpent < 0 ? 'budget-negative' : ''}>{money(totalLimit - totalSpent, currency)}</strong></div></div>

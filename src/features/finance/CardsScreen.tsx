@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, CreditCard, Search } from 'lucide-react';
 import { cardInvoiceStatus, invoiceTotals, invoiceOutstanding, money, type CardCharge, type FinanceData } from './finance-data';
+import { FinanceMonthPicker } from './FinanceMonthPicker';
 
 import {CardOperationDialog,type CardOperation} from './CardOperationDialog';
 import {InvoiceReconciliation} from './InvoiceReconciliation';
@@ -25,7 +26,7 @@ export function CardsScreen({data, month, onMonthChange,onChange,initialCardId='
     onMonthChange(`${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}`);
   }
   return <div className="cards-screen">
-    <div className="finance-period"><div className="finance-month"><button aria-label="Fatura anterior" onClick={() => shift(-1)}><ChevronLeft size={20}/></button><h2 aria-live="polite">{labelMonth(month)}</h2><button aria-label="Próxima fatura" onClick={() => shift(1)}><ChevronRight size={20}/></button></div><label>Cartão<select aria-label="Cartão" value={cardId} onChange={e => setCardId(e.target.value)}><option value="todos">Todos os cartões</option>{data.cards.map(c => <option key={c.id} value={c.id}>{c.name}{c.active ? '' : ' · inativo'}</option>)}</select></label></div>
+    <div className="finance-period"><div className="finance-month"><button type="button" aria-label="Fatura anterior" onClick={() => shift(-1)}><ChevronLeft size={20}/></button><FinanceMonthPicker month={month} onChange={onMonthChange} className="finance-month-choice-title"/><button type="button" aria-label="Próxima fatura" onClick={() => shift(1)}><ChevronRight size={20}/></button></div><label>Cartão<select aria-label="Cartão" value={cardId} onChange={e => setCardId(e.target.value)}><option value="todos">Todos os cartões</option>{data.cards.map(c => <option key={c.id} value={c.id}>{c.name}{c.active ? '' : ' · inativo'}</option>)}</select></label></div>
     <div ref={payment} tabIndex={-1} aria-label="Fatura selecionada">{cardId!=='todos'?<InvoiceReconciliation key={cardId+month} data={data} cardId={cardId} month={month} onChange={onChange}/>:<p className="entry-notice">Abra um cartão para definir a conta de pagamento e conciliar esta fatura.</p>}</div>
     <section className="cards-invoice-summary" aria-label="Resumo das faturas"><div><h2>Faturas de {labelMonth(month)}</h2><p>Total dos lançamentos no mês de referência</p><strong>{money(totals.total)}</strong></div><dl><div><dt>Registros em aberto</dt><dd>{money(totals.open)}</dd></div><div><dt>Registros pagos</dt><dd>{money(totals.paid)}</dd></div></dl><small>A situação é a informada nos lançamentos; não há confirmação bancária. Faturas com conta definida entram na projeção, descontando pagamentos vinculados. Os totais acima mostram os registros originais; consulte o saldo conciliado ao abrir um cartão.</small></section>
     <section aria-label="Faturas por cartão"><div className="finance-section-title"><h2>Seus cartões</h2><span>{cards.length} {cards.length === 1 ? 'cartão' : 'cartões'}</span></div><p className="finance-scope">A situação resume o saldo da fatura: paga, parcialmente paga ou em aberto. Ela reflete os registros do TUUDO, sem confirmação automática do banco.</p><div className="cards-grid">{cards.map(c => {
