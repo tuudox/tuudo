@@ -595,23 +595,3 @@
 .body-photo-ai-result { width:100%; padding:12px; border:1px solid var(--wm-border); border-radius:12px; background:var(--surface-soft,var(--wm-card)); }
 .body-photo-ai-result h4 { margin:0 0 6px; }
 .body-photo-ai-result p { margin:0; white-space:pre-line; overflow-wrap:anywhere; }
-
-.body-photo-report { display:none; }
-@media print {
-  html.printing-body-photo-report, html.printing-body-photo-report body {
-    display:block; height:auto; min-height:0; margin:0; padding:0; overflow:visible; background:#fff;
-  }
-  .printing-body-photo-report body > :not(.body-photo-report) { display:none !important; }
-  .printing-body-photo-report .body-photo-report {
-    display:block; padding:10mm; background:#fff; color:#111; font:11pt/1.5 Arial,sans-serif;
-  }
-  .body-photo-report h1 { margin:0; font-size:22pt; }
-  .body-photo-report header p { margin:3mm 0 6mm; }
-  .body-photo-report h2 { margin:0 0 2mm; font-size:14pt; break-after:avoid; }
-  .body-photo-report-analysis { margin:0 0 6mm; white-space:pre-wrap; overflow-wrap:anywhere; }
-  .body-photo-report section { break-inside:avoid; margin:0 0 6mm; }
-  .body-photo-report-pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5mm; }
-  .body-photo-report figure { margin:0; text-align:center; }
-  .body-photo-report img { display:block; width:100%; height:70mm; object-fit:contain; }
-  .body-photo-report figcaption { margin-top:1mm; }
-}

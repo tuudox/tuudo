@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, Images, Plus, Trash2, X } from 'lucide-react';
 import { bodyPhotoAngles, measureFields, prepareProgressPhoto, validateBodyMeasures, type BodyMeasure, type BodyPhotoAngle, type BodyPhotos } from './body-progress';
 import { useAuth } from '../auth/auth-state';
 import { workoutDate } from './workout-analysis';
+import { saveBodyPhotoReport } from './body-photo-report';
 import { useWorkoutClock } from './use-workout-clock';
 import type { TrainingPlan } from './workout-plan';
 
@@ -27,6 +27,7 @@ export function BodyPhotosPage({ plan, onSave, openDate, onClearOpenDate }: { pl
   const [olderDate, setOlderDate] = useState('');
   const [newerDate, setNewerDate] = useState('');
   const [analyzing, setAnalyzing] = useState(false);
+  const [reportError, setReportError] = useState('');
   const [analysis, setAnalysis] = useState<{ before: BodyPhotos; after: BodyPhotos; text?: string; error?: string } | null>(null);
   const measures = plan.measures ?? emptyMeasures;
   const snapshots = useMemo(() => {
@@ -136,6 +137,7 @@ export function BodyPhotosPage({ plan, onSave, openDate, onClearOpenDate }: { pl
   async function analyzePhotos() {
     if (!session?.access_token || !older || !newer || !validDates || !pairs.length || analyzing) return;
     setAnalyzing(true);
+    setReportError('');
     setAnalysis(null);
     const selection = { before: older.photos, after: newer.photos };
     try {
@@ -155,15 +157,20 @@ export function BodyPhotosPage({ plan, onSave, openDate, onClearOpenDate }: { pl
     }
   }
 
-  async function printReport() {
-    const report = document.getElementById('body-photo-report');
-    if (!report) return;
-    await Promise.all(Array.from(report.querySelectorAll('img'), image => image.decode().catch(() => undefined)));
-    if (!report.isConnected) return;
-    const root = document.documentElement;
-    root.classList.add('printing-body-photo-report');
-    window.addEventListener('afterprint', () => root.classList.remove('printing-body-photo-report'), { once: true });
-    window.print();
+  function downloadReport() {
+    if (!currentAnalysis?.text) return;
+    setReportError('');
+    try {
+      saveBodyPhotoReport({
+        startDate: formatDate(compareOlder),
+        endDate: formatDate(compareNewer),
+        fileName: `tuudo-evolucao-${compareOlder}-a-${compareNewer}.pdf`,
+        analysis: currentAnalysis.text,
+        pairs,
+      });
+    } catch {
+      setReportError('Não foi possível gerar o PDF. Tente novamente.');
+    }
   }
 
   const viewerPhoto = activeViewerIndex === null ? undefined : photoItems[activeViewerIndex];
@@ -191,19 +198,8 @@ export function BodyPhotosPage({ plan, onSave, openDate, onClearOpenDate }: { pl
             {currentAnalysis?.error && <p role="alert" className="workout-error">{currentAnalysis.error}</p>}
             {currentAnalysis?.text && <>
               <div className="body-photo-ai-result" role="status"><h4>Análise da IA</h4><p>{currentAnalysis.text}</p></div>
-              <button type="button" className="capture" onClick={() => void printReport()}>Salvar relatório em PDF</button>
-              {createPortal(<article id="body-photo-report" className="body-photo-report">
-                <header><h1>Relatório de evolução</h1><p>{formatDate(compareOlder)} a {formatDate(compareNewer)}</p></header>
-                <h2>Análise da IA</h2>
-                <p className="body-photo-report-analysis">{currentAnalysis.text}</p>
-                {pairs.map(pair => <section key={pair.angle}>
-                  <h2>{pair.angle}</h2>
-                  <div className="body-photo-report-pair">
-                    <figure><img src={pair.before} alt={pair.angle + ' no registro inicial'}/><figcaption>{formatDate(compareOlder)}</figcaption></figure>
-                    <figure><img src={pair.after} alt={pair.angle + ' no registro mais recente'}/><figcaption>{formatDate(compareNewer)}</figcaption></figure>
-                  </div>
-                </section>)}
-              </article>, document.body)}
+              <button type="button" className="capture" onClick={downloadReport}>Salvar relatório em PDF</button>
+              {reportError && <p role="alert" className="workout-error">{reportError}</p>}
             </>}
           </div>
           <div className="body-photo-compare-grid">{bodyPhotoAngles.map(([angle, label]) => <article key={angle}><h4>{label}</h4><div>{[older, newer].map((snapshot, index) => <figure key={index}>{snapshot?.photos[angle] ? <img src={snapshot.photos[angle]} alt={`${label} em ${formatDate(snapshot.date)}`} loading="lazy"/> : <span className="body-photo-missing">Sem foto</span>}<figcaption>{formatDate(index === 0 ? compareOlder : compareNewer)}</figcaption></figure>)}</div></article>)}</div>

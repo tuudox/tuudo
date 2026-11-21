@@ -19,7 +19,14 @@ function validPairs(value: unknown): value is PhotoPair[] {
 
 async function comparePhotos(pairs: PhotoPair[], apiKey: string, res: Response) {
   const parts = [
-    { text: 'Compare as fotos de evolução em português do Brasil. Para cada ângulo, a primeira imagem é do registro inicial e a segunda do mais recente. Descreva brevemente diferenças visíveis com linguagem neutra. Aponte diferenças de iluminação, pose ou enquadramento que dificultem a comparação. Se não houver evidência clara de mudança, diga isso. Não estime peso, gordura, massa muscular ou medidas, não identifique pessoas e não faça diagnósticos. Retorne texto simples, em parágrafos curtos.' },
+    { text: [
+      'Você é um assistente de acompanhamento de musculação. Compare os registros em português do Brasil, usando critérios de avaliação do treinamento resistido, sem se apresentar como educador físico.',
+      'Por ângulo, a primeira foto é a inicial e a segunda é a mais recente. Comece pela comparabilidade: observe pose, contração, distância, iluminação, roupas e enquadramento. Quando essas diferenças comprometerem a comparação, diga o que ficou inconclusivo.',
+      'Descreva por ângulo apenas mudanças visíveis de contorno ou definição aparente que sejam consistentes entre as imagens. Use linguagem neutra e cite a região observada. Não preencha lacunas nem atribua a mudança ao treino com base nas fotos.',
+      'Fotos não medem força, hipertrofia, composição corporal, peso ou circunferências. Não estime esses valores, não avalie lesões, não diagnostique, não identifique a pessoa e não prescreva treino com base nas imagens.',
+      'Termine com próximos registros: como repetir as condições das fotos e quais dados poderiam corroborar a observação, como carga e repetições com técnica e esforço comparáveis ou medidas tomadas do mesmo modo. Não suponha que esses dados foram fornecidos.',
+      'Use títulos em texto simples: Comparabilidade, Observações por ângulo e Próximos registros. Escreva parágrafos curtos, sem Markdown.',
+    ].join('\n') },
     ...pairs.flatMap(pair => [
       { text: pair.angle + ' · registro inicial' },
       { inline_data: { mime_type: 'image/jpeg', data: pair.before.slice(photoPrefix.length) } },
