@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, Images, Plus, Trash2, X } from 'lucide-react';
 import { bodyPhotoAngles, measureFields, prepareProgressPhoto, validateBodyMeasures, type BodyMeasure, type BodyPhotoAngle, type BodyPhotos } from './body-progress';
+import { useAuth } from '../auth/auth-state';
 import { workoutDate } from './workout-analysis';
 import { useWorkoutClock } from './use-workout-clock';
 import type { TrainingPlan } from './workout-plan';
@@ -12,6 +14,7 @@ const emptyMeasures: BodyMeasure[] = [];
 
 export function BodyPhotosPage({ plan, onSave, openDate, onClearOpenDate }: { plan: TrainingPlan; onSave: (plan: TrainingPlan) => Promise<void>; openDate: string | null; onClearOpenDate: () => void }) {
   const now = useWorkoutClock();
+  const { session } = useAuth();
   const formRef = useRef<HTMLFormElement>(null);
   const viewerRef = useRef<HTMLDivElement>(null);
   const [formOpen, setFormOpen] = useState(false);
@@ -23,6 +26,8 @@ export function BodyPhotosPage({ plan, onSave, openDate, onClearOpenDate }: { pl
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
   const [olderDate, setOlderDate] = useState('');
   const [newerDate, setNewerDate] = useState('');
+  const [analyzing, setAnalyzing] = useState(false);
+  const [analysis, setAnalysis] = useState<{ before: BodyPhotos; after: BodyPhotos; text?: string; error?: string } | null>(null);
   const measures = plan.measures ?? emptyMeasures;
   const snapshots = useMemo(() => {
     const byDate = new Map<string, { id: string; date: string; photos: BodyPhotos }>();
@@ -116,10 +121,51 @@ export function BodyPhotosPage({ plan, onSave, openDate, onClearOpenDate }: { pl
     finally { setSaving(false); }
   }
 
-  const compareOlder = olderDate || snapshots.at(-1)?.date || '';
-  const compareNewer = newerDate || snapshots[0]?.date || '';
-  const older = snapshots.find(item => item.date === compareOlder);
-  const newer = snapshots.find(item => item.date === compareNewer);
+  const older = snapshots.find(item => item.date === olderDate) ?? snapshots.at(-1);
+  const newer = snapshots.find(item => item.date === newerDate) ?? snapshots[0];
+  const compareOlder = older?.date ?? '';
+  const compareNewer = newer?.date ?? '';
+  const validDates = Boolean(older && newer && compareOlder < compareNewer);
+  const pairs = bodyPhotoAngles.flatMap(([angle, label]) => {
+    const before = older?.photos[angle];
+    const after = newer?.photos[angle];
+    return before && after ? [{ angle: label, before, after }] : [];
+  });
+  const currentAnalysis = analysis && analysis.before === older?.photos && analysis.after === newer?.photos ? analysis : null;
+
+  async function analyzePhotos() {
+    if (!session?.access_token || !older || !newer || !validDates || !pairs.length || analyzing) return;
+    setAnalyzing(true);
+    setAnalysis(null);
+    const selection = { before: older.photos, after: newer.photos };
+    try {
+      const response = await fetch('/api/workout-generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token },
+        body: JSON.stringify({ action: 'compare-photos', pairs }),
+        signal: AbortSignal.timeout(35000),
+      });
+      const result = await response.json() as { analysis?: string; error?: string };
+      if (!response.ok || !result.analysis) throw new Error(result.error || 'Não foi possível comparar as fotos agora.');
+      setAnalysis({ ...selection, text: result.analysis });
+    } catch (reason) {
+      setAnalysis({ ...selection, error: reason instanceof Error && reason.name === 'Error' ? reason.message : 'Não foi possível comparar as fotos agora. Tente novamente.' });
+    } finally {
+      setAnalyzing(false);
+    }
+  }
+
+  async function printReport() {
+    const report = document.getElementById('body-photo-report');
+    if (!report) return;
+    await Promise.all(Array.from(report.querySelectorAll('img'), image => image.decode().catch(() => undefined)));
+    if (!report.isConnected) return;
+    const root = document.documentElement;
+    root.classList.add('printing-body-photo-report');
+    window.addEventListener('afterprint', () => root.classList.remove('printing-body-photo-report'), { once: true });
+    window.print();
+  }
+
   const viewerPhoto = activeViewerIndex === null ? undefined : photoItems[activeViewerIndex];
 
   return <section className="body-photos-page" aria-labelledby="body-photos-title">
@@ -135,8 +181,35 @@ export function BodyPhotosPage({ plan, onSave, openDate, onClearOpenDate }: { pl
       <div className="body-photos-form-actions"><button type="submit" className="primary" disabled={saving}>{saving ? 'Salvando fotos…' : 'Salvar fotos'}</button><button type="button" className="capture" onClick={() => {setFormOpen(false);setEditingDate(null);}}>Cancelar</button></div>
     </form>}
     {snapshots.length === 0 ? <div className="body-photos-empty"><Images size={24}/><h3>Sua galeria começa aqui</h3><p>Adicione fotos de frente, costas e laterais para acompanhar as mudanças do seu corpo.</p><button type="button" className="primary" onClick={startNew}><Plus size={17}/> Criar primeiro registro</button></div> : <>
+      {snapshots.length > 1 && <section className="body-photo-compare" aria-labelledby="body-photo-compare-title">
+        <div><h3 id="body-photo-compare-title">Comparar evolução</h3><p>Veja os mesmos ângulos em duas datas.</p></div>
+        <div className="body-photo-compare-selects"><label>Data inicial<select value={compareOlder} onChange={event => setOlderDate(event.target.value)}>{snapshots.slice().reverse().map(item => <option key={item.id} value={item.date}>{formatDate(item.date)}</option>)}</select></label><label>Data mais recente<select value={compareNewer} onChange={event => setNewerDate(event.target.value)}>{snapshots.map(item => <option key={item.id} value={item.date}>{formatDate(item.date)}</option>)}</select></label></div>
+        {!validDates ? <p className="body-photos-hint">A data inicial deve vir antes da data mais recente.</p> : <>
+          <div className="body-photo-ai">
+            <button type="button" className="primary" disabled={analyzing || !pairs.length || !session?.access_token} aria-describedby="body-photo-ai-hint" onClick={() => void analyzePhotos()}>{analyzing ? 'Comparando fotos…' : 'Comparar com IA'}</button>
+            <p id="body-photo-ai-hint" className="body-photos-hint">{!pairs.length ? 'Selecione duas datas com pelo menos um ângulo em comum.' : !session?.access_token ? 'Entre na sua conta para comparar com IA.' : 'Ao comparar, as fotos dos ângulos em comum destas duas datas são enviadas ao Google Gemini.'}</p>
+            {currentAnalysis?.error && <p role="alert" className="workout-error">{currentAnalysis.error}</p>}
+            {currentAnalysis?.text && <>
+              <div className="body-photo-ai-result" role="status"><h4>Análise da IA</h4><p>{currentAnalysis.text}</p></div>
+              <button type="button" className="capture" onClick={() => void printReport()}>Salvar relatório em PDF</button>
+              {createPortal(<article id="body-photo-report" className="body-photo-report">
+                <header><h1>Relatório de evolução</h1><p>{formatDate(compareOlder)} a {formatDate(compareNewer)}</p></header>
+                <h2>Análise da IA</h2>
+                <p className="body-photo-report-analysis">{currentAnalysis.text}</p>
+                {pairs.map(pair => <section key={pair.angle}>
+                  <h2>{pair.angle}</h2>
+                  <div className="body-photo-report-pair">
+                    <figure><img src={pair.before} alt={pair.angle + ' no registro inicial'}/><figcaption>{formatDate(compareOlder)}</figcaption></figure>
+                    <figure><img src={pair.after} alt={pair.angle + ' no registro mais recente'}/><figcaption>{formatDate(compareNewer)}</figcaption></figure>
+                  </div>
+                </section>)}
+              </article>, document.body)}
+            </>}
+          </div>
+          <div className="body-photo-compare-grid">{bodyPhotoAngles.map(([angle, label]) => <article key={angle}><h4>{label}</h4><div>{[older, newer].map((snapshot, index) => <figure key={index}>{snapshot?.photos[angle] ? <img src={snapshot.photos[angle]} alt={`${label} em ${formatDate(snapshot.date)}`} loading="lazy"/> : <span className="body-photo-missing">Sem foto</span>}<figcaption>{formatDate(index === 0 ? compareOlder : compareNewer)}</figcaption></figure>)}</div></article>)}</div>
+        </>}
+      </section>}
       <div className="body-photo-gallery" aria-label="Galeria de fotos agrupadas por data">{snapshots.map(snapshot => <article className="body-photo-date-card" key={snapshot.id}><div className="body-photo-date-heading"><div><span>REGISTRO</span><h3>{formatDate(snapshot.date)}</h3></div><div className="body-photo-card-actions"><button type="button" className="body-text-button" onClick={() => editDate(snapshot.date)}>Editar registro</button><button type="button" className="body-photo-delete" disabled={saving} onClick={()=>void deletePhotos(snapshot.date)} aria-label={`Excluir fotos de ${formatDate(snapshot.date)}`} title="Excluir registro de fotos"><Trash2 size={17}/></button></div></div><div className="body-photo-grid">{bodyPhotoAngles.map(([angle, label]) => snapshot.photos[angle] ? <button type="button" className="body-photo-tile" key={angle} onClick={() => setViewerIndex(photoItems.findIndex(item => item.id === `${snapshot.id}-${angle}`))} aria-label={`Abrir foto ${label} de ${formatDate(snapshot.date)}`}><img src={snapshot.photos[angle]} alt={`${label} · ${formatDate(snapshot.date)}`} loading="lazy"/><span>{label}</span></button> : null)}</div></article>)}</div>
-      {snapshots.length > 1 && <section className="body-photo-compare" aria-labelledby="body-photo-compare-title"><div><h3 id="body-photo-compare-title">Comparar evolução</h3><p>Veja os mesmos ângulos em duas datas.</p></div><div className="body-photo-compare-selects"><label>Data inicial<select value={compareOlder} onChange={event => setOlderDate(event.target.value)}>{snapshots.slice().reverse().map(item => <option key={item.id} value={item.date}>{formatDate(item.date)}</option>)}</select></label><label>Data mais recente<select value={compareNewer} onChange={event => setNewerDate(event.target.value)}>{snapshots.map(item => <option key={item.id} value={item.date}>{formatDate(item.date)}</option>)}</select></label></div>{compareOlder === compareNewer ? <p className="body-photos-hint">Escolha duas datas diferentes para comparar.</p> : <div className="body-photo-compare-grid">{bodyPhotoAngles.map(([angle, label]) => <article key={angle}><h4>{label}</h4><div>{[older, newer].map((snapshot, index) => <figure key={index}>{snapshot?.photos[angle] ? <img src={snapshot.photos[angle]} alt={`${label} em ${formatDate(snapshot.date)}`} loading="lazy"/> : <span className="body-photo-missing">Sem foto</span>}<figcaption>{formatDate(index === 0 ? compareOlder : compareNewer)}</figcaption></figure>)}</div></article>)}</div>}</section>}
     </>}
     {viewerPhoto && <div className="body-photo-viewer" role="dialog" aria-modal="true" aria-label={`Foto ${viewerPhoto.label} de ${formatDate(viewerPhoto.date)}`} tabIndex={-1} ref={viewerRef} onKeyDown={event => { if (event.key === 'Escape') closeViewer(); if (event.key === 'ArrowLeft') moveViewer(-1); if (event.key === 'ArrowRight') moveViewer(1); }} onClick={closeViewer}><div className="body-photo-viewer-panel" onClick={event => event.stopPropagation()}><div className="body-photo-viewer-head"><div><span>{viewerPhoto.label}</span><strong>{formatDate(viewerPhoto.date)}</strong><small>{activeViewerIndex! + 1} de {photoItems.length}</small></div><button type="button" className="body-icon-button" aria-label="Fechar foto" onClick={closeViewer}><X size={21}/></button></div><div className="body-photo-viewer-image"><button type="button" className="body-photo-viewer-arrow" aria-label="Foto anterior" onClick={() => moveViewer(-1)}><ChevronLeft size={22}/></button><img src={viewerPhoto.src} alt={`${viewerPhoto.label} · ${formatDate(viewerPhoto.date)}`}/><button type="button" className="body-photo-viewer-arrow" aria-label="Próxima foto" onClick={() => moveViewer(1)}><ChevronRight size={22}/></button></div></div></div>}
   </section>;

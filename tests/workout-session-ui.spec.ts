@@ -176,17 +176,31 @@ test('editing the plan from an active workout saves the template and resumes the
   await page.addInitScript(value=>{sessionStorage.setItem('tuudo.demo','true');localStorage.setItem('tuudo.demo.training-plan.v1',JSON.stringify(value));},plan);
   await page.goto('/treinos?view=legacy');
   await expect(page.locator('.workout-player')).toBeVisible();
-  await page.getByRole('button',{name:'Abrir lista de exercícios'}).click();
+  const card=page.locator('.workout-player-exercise-card');
+  const initialSets=day.exercises[0].sets;
+  const addSet=card.getByRole('button',{name:'Adicionar série'});
+  for(const size of [{width:390,height:844},{width:375,height:667}]){
+    await page.setViewportSize(size);
+    await expect(addSet).toBeInViewport({ratio:1});
+  }
+  await addSet.click();
+  await expect(card.locator('.workout-player-series-dots')).toHaveAttribute('aria-label',`0 de ${initialSets+1} séries concluídas`);
+  await card.getByRole('button',{name:'Excluir última série'}).click();
+  await expect(card.locator('.workout-player-series-dots')).toHaveAttribute('aria-label',`0 de ${initialSets} séries concluídas`);
+  await page.getByRole('button',{name:'Mais opções da sessão'}).click();
   const list=page.getByRole('dialog',{name:'Lista de exercícios'});
   await list.getByRole('button',{name:'Editar ficha'}).click();
   const editor=page.locator('.workout-day-editor');
-  await expect(editor.getByRole('heading',{name:/Monte o treino de/})).toBeVisible();
+  await expect(editor.getByRole('heading',{name:/Monte o Treino/iu})).toBeVisible();
+  await editor.getByRole('button',{name:'Adicionar série'}).first().click();
+  await expect(editor.getByRole('spinbutton',{name:'Séries',exact:true}).first()).toHaveValue(String(initialSets+1));
   await editor.getByLabel('Repetições ou tempo').first().fill('10–12');
   await editor.getByRole('button',{name:'Salvar ficha'}).click();
   await expect(page.locator('.workout-player')).toBeVisible();
-  const saved=await page.evaluate(weekday=>{const plan=JSON.parse(localStorage.getItem('tuudo.demo.training-plan.v1')||'{}');return {reps:plan.days.find((item:{weekday:number})=>item.weekday===weekday).exercises[0].reps,finishedAt:plan.sessions.find((item:{id:string})=>item.id==='edit-plan-active-session').finishedAt};},day.weekday);
-  expect(saved.reps).toBe('10–12');
-  expect(saved.sessions.find((item:{id:string})=>item.id==='edit-plan-active-session').finishedAt).toBeUndefined();
+  const saved=await page.evaluate(weekday=>{const plan=JSON.parse(localStorage.getItem('tuudo.demo.training-plan.v1')||'{}');return {exercise:plan.days.find((item:{weekday:number})=>item.weekday===weekday).exercises[0],session:plan.sessions.find((item:{id:string})=>item.id==='edit-plan-active-session')};},day.weekday);
+  expect(saved.exercise).toMatchObject({reps:'10–12',sets:initialSets+1});
+  expect(saved.session.finishedAt).toBeUndefined();
+  expect(saved.session.exercises[0].sets).toBe(initialSets+1);
 });
 
 test('photo gallery groups dated records, opens the viewer and compares angles on mobile',async({page})=>{
@@ -207,7 +221,14 @@ test('photo gallery groups dated records, opens the viewer and compares angles o
     }
     await photoForm.getByRole('button',{name:'Salvar fotos'}).click();
   }
-  await expect(page.getByRole('heading',{name:'Comparar evolução'})).toBeVisible();
+  const comparison=page.getByRole('region',{name:'Comparar evolução'});
+  await expect(comparison.getByRole('button',{name:'Comparar com IA'})).toBeVisible();
+  await expect(comparison.getByRole('button',{name:'Comparar com IA'})).toBeDisabled();
+  await expect(comparison.getByLabel('Data inicial')).toHaveValue('2026-10-18');
+  await expect(comparison.getByLabel('Data mais recente')).toHaveValue('2026-10-19');
+  await comparison.getByLabel('Data mais recente').selectOption('2026-10-18');
+  await expect(comparison.getByText('A data inicial deve vir antes da data mais recente.')).toBeVisible();
+  await comparison.getByLabel('Data mais recente').selectOption('2026-10-19');
   await page.getByRole('button',{name:'Abrir foto Frente de 19/10/2026'}).click();
   await expect(page.getByRole('dialog',{name:'Foto Frente de 19/10/2026'})).toBeVisible();
   await page.getByRole('button',{name:'Próxima foto'}).click();
@@ -220,6 +241,7 @@ test('photo gallery groups dated records, opens the viewer and compares angles o
   await expect(page.locator('.body-photo-upload img')).toHaveCount(3);
   await page.locator('.body-photos-form').getByRole('button',{name:'Salvar fotos'}).click();
   await expect(page.getByRole('heading',{name:'16/10/2026'})).toBeVisible();
+  await expect(comparison.getByLabel('Data inicial')).toHaveValue('2026-10-16');
   page.once('dialog',dialog=>dialog.accept());
   await page.getByRole('button',{name:'Excluir fotos de 16/10/2026'}).click();
   await expect(page.getByRole('heading',{name:'16/10/2026'})).toHaveCount(0);
@@ -354,7 +376,6 @@ test('mobile workout follows the set-card layout, keeps exercise images and cont
   await expect(firstCard.getByRole('button',{name:'Concluir série 2'})).toBeDisabled();
   await expect(firstCard.getByRole('button',{name:/Informações de/})).toHaveCount(0);
   await expect(firstCard.getByRole('button',{name:'Como executar'})).toHaveCount(0);
-  await firstCard.locator('.workout-player-series-edit summary').click();
   await firstCard.getByRole('button',{name:'Adicionar série'}).click();
   await expect(firstCard.locator('.workout-player-card-head')).toContainText('3 séries');
   await firstCard.getByRole('button',{name:'Excluir última série'}).click();

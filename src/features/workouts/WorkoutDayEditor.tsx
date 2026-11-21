@@ -92,7 +92,10 @@ export function WorkoutDayEditor({ plan, weekday, onCancel, onSave, manualSetup 
           <PlannedExerciseDetails name={exercise.name} focus={exercise.focus} customExerciseId={exercise.customExerciseId} customExercises={customExercises}/>
           <div className="workout-editor-fields">
             <label>Região principal<select value={exercise.focus} onChange={event => change(index, { focus: event.target.value as typeof exercise.focus })}>{workoutFocusAreas.map(area => <option key={area.value} value={area.value}>{area.label}</option>)}</select></label>
-            <label>Séries<input required type="number" inputMode="numeric" min={1} max={8} step={1} value={exercise.sets} onChange={event => change(index, { sets: event.target.valueAsNumber })}/></label>
+            <div className="workout-editor-series">
+              <label>Séries<input required type="number" inputMode="numeric" min={1} max={8} step={1} value={exercise.sets} onChange={event => change(index, { sets: event.target.valueAsNumber })}/></label>
+              <button type="button" className="capture" aria-label="Adicionar série" title="Adicionar série" disabled={!Number.isInteger(exercise.sets)||exercise.sets<1||exercise.sets>=8} onClick={()=>change(index,{sets:exercise.sets+1})}><Plus size={17}/></button>
+            </div>
             <label>Repetições ou tempo<input required type="text" inputMode="text" maxLength={20} value={exercise.reps} placeholder="Ex.: 8–12 ou 30 s" onChange={event => change(index, { reps: event.target.value })}/></label>
             <label>Carga (kg) <span className="workout-editor-optional">Opcional</span><input type="number" inputMode="decimal" min={0} max={2000} step="0.1" value={exercise.loadKg ?? ''} onChange={event => change(index, { loadKg: event.target.value ? event.target.valueAsNumber : undefined })}/></label>
             <label>Descanso (segundos)<input required type="number" inputMode="numeric" min={0} max={600} step={1} value={exercise.restSeconds} onChange={event => change(index, { restSeconds: event.target.valueAsNumber })}/></label>
