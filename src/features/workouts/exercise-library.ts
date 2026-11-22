@@ -125,3 +125,9 @@ export function customExercisesAsLibrary(exercises:CustomExercise[]=[]):LibraryE
 export function createCustomExerciseCopy(exercise:LibraryExercise,id=`custom-${crypto.randomUUID()}`):CustomExercise{return {id,name:exercise.name,focus:exercise.focus,equipment:exercise.equipment,primary:exercise.primary,secondary:exercise.secondary,instructions:[...exercise.instructions],source:'user',category:'strength',level:'intermediate',hasImages:false};}
 
 function normalizeExerciseText(value:string){return value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim().replace(/\s+/g,' ');}
+
+export function findPlannedExercise(name: string, customExerciseId?: string, customExercises: CustomExercise[] = []): LibraryExercise | undefined {
+  return customExercises.find(item => item.id === customExerciseId)
+    ?? findLibraryExercise(name)
+    ?? customExercises.find(item => item.name.toLocaleLowerCase('pt-BR') === name.toLocaleLowerCase('pt-BR'));
+}

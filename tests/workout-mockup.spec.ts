@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { createTrainingPlan } from '../src/features/workouts/workout-plan';
 import { exerciseLibrary } from '../src/features/workouts/exercise-library';
@@ -423,4 +424,24 @@ test('personalizes an exercise directly from its workout card and saves its phot
   expect(copy.instructions[0]).toBe('Ajuste o apoio e execute o movimento com controle.');
   expect(copy.imageDataUrl).toMatch(/^data:image\/jpeg;base64,/);
   expect(saved.days[0].exercises[0].customExerciseId).toBe(copy.id);
+});
+
+test('planned custom exercises show their registered photo in Fichas', async ({ page }) => {
+  const plan = createTrainingPlan({ goal: 'hypertrophy', frequency: 2, weekdays: [0, 1], setup: 'full_gym', experience: 'beginner', focus: [] });
+  const name = 'Puxada alta com pegada neutra';
+  const imageDataUrl = 'data:image/jpeg;base64,' + readFileSync('public/exercises/V-Bar_Pulldown/0.jpg').toString('base64');
+  const custom = { id: 'custom-tuudo-20261122-1', name, focus: 'back', primary: 'Costas', secondary: '', equipment: 'Polia', instructions: [] as string[], source: 'user', category: 'strength', level: 'beginner', hasImages: false, imageDataUrl } as const;
+  plan.customExercises = [custom];
+  plan.days[0].exercises[0] = { name, focus: 'back', sets: 3, reps: '8–12', restSeconds: 150, customExerciseId: custom.id };
+  await page.addInitScript(value => {
+    sessionStorage.setItem('tuudo.demo', 'true');
+    localStorage.setItem('tuudo.demo.training-plan.v1', JSON.stringify(value));
+  }, plan);
+  await page.goto('/treinos?tab=plan');
+  const thumbnail = page.getByRole('img', { name: 'Demonstração de ' + name });
+  await expect(thumbnail).toBeVisible();
+  expect(await thumbnail.evaluate((img, expected) => img.getAttribute('src') === expected, imageDataUrl)).toBe(true);
+  await expect(thumbnail).toHaveCSS('object-fit', 'contain');
+  await thumbnail.locator('..').getByText('Ver execução e músculos').click();
+  await expect(page.getByRole('img', { name: 'Foto cadastrada do exercício ' + name })).toBeVisible();
 });
