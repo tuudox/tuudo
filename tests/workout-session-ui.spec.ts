@@ -179,9 +179,16 @@ test('editing the plan from an active workout saves the template and resumes the
   const card=page.locator('.workout-player-exercise-card');
   const initialSets=day.exercises[0].sets;
   const addSet=card.getByRole('button',{name:'Adicionar série'});
-  for(const size of [{width:390,height:844},{width:375,height:667}]){
+  for(const size of [{width:390,height:844},{width:360,height:667}]){
     await page.setViewportSize(size);
     await expect(addSet).toBeInViewport({ratio:1});
+    const dimensions = await card.locator('.workout-player-series-heading').evaluate(heading =>
+      [...heading.querySelectorAll('button, .workout-player-series-dot')].map(control => {
+        const {width,height}=control.getBoundingClientRect();
+        return {width,height};
+      }));
+    expect(dimensions).toHaveLength(initialSets+2);
+    expect(dimensions.slice(0,2)).toEqual([dimensions[2],dimensions[2]]);
   }
   await addSet.click();
   await expect(card.locator('.workout-player-series-dots')).toHaveAttribute('aria-label',`0 de ${initialSets+1} séries concluídas`);
