@@ -1,10 +1,10 @@
 import {useEffect,useState} from 'react';
-import {customExercisesAsLibrary,findLibraryExercise,loadExerciseLibrary,type LibraryExercise} from './exercise-library';
+import {findPlannedExercise,loadExerciseLibrary} from './exercise-library';
 import {Dumbbell} from 'lucide-react';
 import {focusLabel,type CustomExercise,type WorkoutFocus} from './workout-plan';
 
 export function ExerciseVisual({name,focus,compact=false,onExpand,customExercises=[],customExerciseId}:{name:string;focus:WorkoutFocus;compact?:boolean;onExpand?:(src:string,name:string)=>void;customExercises?:CustomExercise[];customExerciseId?:string}){
-  const exercise:LibraryExercise|undefined=customExercisesAsLibrary(customExercises).find(item=>item.id===customExerciseId)||findLibraryExercise(name);
+  const exercise=findPlannedExercise(name,customExerciseId,customExercises);
   const [failed,setFailed]=useState(false);
   const [libraryReady,setLibraryReady]=useState(false);
   useEffect(()=>{let active=true;void loadExerciseLibrary().then(()=>{if(active)setLibraryReady(true);});return()=>{active=false;};},[]);

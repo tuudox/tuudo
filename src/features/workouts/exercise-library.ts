@@ -131,3 +131,7 @@ export function findPlannedExercise(name: string, customExerciseId?: string, cus
     ?? findLibraryExercise(name)
     ?? customExercises.find(item => item.name.toLocaleLowerCase('pt-BR') === name.toLocaleLowerCase('pt-BR'));
 }
+
+export function exerciseThumbnail(exercise: LibraryExercise | undefined): string | undefined {
+  return exercise?.imageDataUrl || (exercise && exercise.hasImages !== false ? `/exercises/${exercise.id}/0.jpg` : undefined);
+}

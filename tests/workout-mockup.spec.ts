@@ -444,4 +444,12 @@ test('planned custom exercises show their registered photo in Fichas', async ({ 
   await expect(thumbnail).toHaveCSS('object-fit', 'contain');
   await thumbnail.locator('..').getByText('Ver execução e músculos').click();
   await expect(page.getByRole('img', { name: 'Foto cadastrada do exercício ' + name })).toBeVisible();
+  await page.getByRole('button', { name: 'Iniciar esta ficha' }).first().click();
+  const executionPhoto = page.getByRole('img', { name: 'Foto de ' + name });
+  await expect(executionPhoto).toBeVisible();
+  await page.getByRole('button', { name: 'Mais opções da sessão' }).click();
+  const exerciseList = page.getByRole('dialog', { name: 'Lista de exercícios' });
+  const sessionThumbnail = exerciseList.getByRole('button', { name: new RegExp(name) }).locator('img');
+  await expect(sessionThumbnail).toBeVisible();
+  expect(await sessionThumbnail.evaluate((img, expected) => img.getAttribute('src') === expected, imageDataUrl)).toBe(true);
 });
