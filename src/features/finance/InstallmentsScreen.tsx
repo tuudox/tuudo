@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { CreditCard } from 'lucide-react';
 import { money, type FinanceData } from './finance-data';
 import { summarizeInstallments } from './card-installments';
 
@@ -19,9 +20,12 @@ export function InstallmentsScreen({ data, currentMonth, onOpenInvoice }: {
     status === 'all' || (status === 'open' ? purchase.remaining > 0 : purchase.remaining === 0));
 
   return <section className="installments-screen" aria-labelledby="installments-title">
-    <header>
-      <h2 id="installments-title">Parcelamentos</h2>
-      <p>Acompanhe as compras parceladas dos seus cartões.</p>
+    <header className="installments-heading">
+      <span className="installments-heading-icon" aria-hidden="true"><CreditCard size={22}/></span>
+      <div>
+        <h2 id="installments-title">Parcelamentos</h2>
+        <p>Veja o que já pagou e o que falta pagar nos cartões.</p>
+      </div>
     </header>
     <div className="installments-summary">
       <div className="panel"><span>Total em aberto</span><strong>{money(outstanding)}</strong></div>

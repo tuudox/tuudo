@@ -59,6 +59,17 @@ test('parcelamentos shows the grouped purchase and opens its card and invoice mo
   await page.locator('.finance-mobile-menu summary').click();
   await page.locator('.finance-mobile-menu-list').getByRole('button', { name: 'Parcelamentos' }).click();
   await expect(page.getByRole('heading', { name: 'Parcelamentos' })).toBeVisible();
+  const header = page.locator('.installments-heading');
+  for (const width of [320, 390, 1024]) {
+    await page.setViewportSize({ width, height: 844 });
+    const aligned = await header.evaluate(element => {
+      const title = element.querySelector('h2')!.getBoundingClientRect();
+      const description = element.querySelector('p')!.getBoundingClientRect();
+      return title.bottom <= description.top && Math.abs(title.left - description.left) < 1;
+    });
+    expect(aligned).toBe(true);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByText('1 paga · 1 em aberto', { exact: false })).toBeVisible();
   const purchase = page.locator('.installments-purchase');
   await purchase.locator('summary').click();
