@@ -75,6 +75,13 @@ test('parcelamentos shows the grouped purchase and opens its card and invoice mo
   await purchase.locator('summary').click();
   await expect(purchase.getByText('Parcela 1/2')).toBeVisible();
   await expect(purchase.getByText('Parcela 2/2')).toBeVisible();
+  for (const width of [320, 390, 1024]) {
+    await page.setViewportSize({ width, height: 844 });
+    const columns = await purchase.locator('.installments-detail li').evaluateAll(rows =>
+      rows.map(row => [...row.children].map(cell => cell.getBoundingClientRect().right)));
+    expect(columns[0]).toEqual(columns[1]);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await purchase.getByRole('button', { name: /Abrir fatura de dezembro/ }).click();
   await expect(page.getByRole('heading', { name: 'Faturas de dezembro de 2026' })).toBeVisible();

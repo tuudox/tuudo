@@ -909,4 +909,10 @@ html[data-theme="dark"] .statement-variance { border-color:#70474b; background:#
 .installments-screen small, .installments-detail p { color:var(--muted); font-weight:400; font-size:.8rem; }
 .installments-forecast ul, .installments-detail ul { list-style:none; margin:8px 0 0; padding:0; }
 .installments-forecast li, .installments-detail li { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; padding:8px 0; border-top:1px solid var(--line); font-size:.85rem; }
-.installments-detail .capture { min-height:34px; }
+.installments-detail li { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto; gap:12px; }
+.installments-detail li>span:nth-child(2) { text-align:right; font-variant-numeric:tabular-nums; }
+.installments-detail .capture { min-height:34px; white-space:nowrap; }
+@media(max-width:360px) {
+  .installments-detail li { grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:6px 12px; }
+  .installments-detail .capture { grid-column:2; justify-self:end; }
+}
