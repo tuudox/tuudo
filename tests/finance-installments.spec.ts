@@ -1,0 +1,50 @@
+import { expect, test } from '@playwright/test';
+import { summarizeInstallments } from '../src/features/finance/card-installments';
+import type { CardCharge, FinanceData } from '../src/features/finance/finance-data';
+
+const original: CardCharge = {
+  id: 'first', purchaseId: 'phone', cardId: 'visa', title: 'Celular', category: 'Compras',
+  date: '2026-11-01', month: '2026-11', installment: 1, installments: 2, cents: 12345, status: 'paga',
+};
+const upcoming: CardCharge = { ...original, id: 'second', month: '2026-12', installment: 2, cents: 12344, status: 'aberta' };
+const card: FinanceData['cards'][number] = { id: 'visa', name: 'Cartão Visa', bank: 'Banco', limit: 200000, closingDay: 10, dueDay: 17, active: true };
+
+test('installments retain unlinked records and exclude credits, recurring and single charges', () => {
+  const legacy = { ...upcoming, id: 'legacy', purchaseId: undefined };
+  const otherCard = { ...upcoming, id: 'other-card', cardId: 'mastercard' };
+  const refund = { ...upcoming, id: 'refund', cents: -1000, refundOf: upcoming.id };
+  const single = { ...upcoming, id: 'single', installments: 1 };
+  const recurring = { ...upcoming, id: 'recurring', recurringId: 'subscription' };
+  const result = summarizeInstallments([original, upcoming, legacy, otherCard, refund, single, recurring]);
+  expect(result.purchases).toHaveLength(3);
+  expect(result.outstanding).toBe(37032);
+  expect(Object.fromEntries(result.months)).toEqual({ '2026-12': 37032 });
+  expect(result.purchases.find(purchase => purchase.first.id === original.id)).toMatchObject({
+    paid: 1, remaining: 1, total: 24689, outstanding: 12344, next: upcoming,
+  });
+});
+
+test('parcelamentos shows the grouped purchase and opens its card and invoice month on mobile', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.clock.setFixedTime(new Date('2026-11-23T12:00:00Z'));
+  await page.addInitScript(() => {
+    const user={id:'11111111-1111-4111-8111-111111111111',aud:'authenticated',role:'authenticated',email:'test@example.invalid',app_metadata:{provider:'email'},user_metadata:{}};
+    localStorage.setItem('tuudo.auth.v1',JSON.stringify({access_token:'test.test.test',refresh_token:'test-refresh',token_type:'bearer',expires_at:4102444800,user}));
+  });
+  await page.route('https://iqsuankjqwpklwvlnfgy.supabase.co/**', route => route.fulfill({ json: [] }));
+  const state: FinanceData = { imported: true, balanceDate: null, accounts: [], movements: [], transfers: [], cards: [card], charges: [original, upcoming] };
+  await page.route('**/rest/v1/finance_snapshots*', route => route.fulfill({ json: { state } }));
+  await page.goto('/financas');
+  await page.locator('.finance-mobile-menu summary').click();
+  await page.locator('.finance-mobile-menu-list').getByRole('button', { name: 'Parcelamentos' }).click();
+  await expect(page.getByRole('heading', { name: 'Parcelamentos' })).toBeVisible();
+  await expect(page.getByText('1 paga · 1 em aberto', { exact: false })).toBeVisible();
+  const purchase = page.locator('.installments-purchase');
+  await purchase.locator('summary').click();
+  await expect(purchase.getByText('Parcela 1/2')).toBeVisible();
+  await expect(purchase.getByText('Parcela 2/2')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await purchase.getByRole('button', { name: /Abrir fatura de dezembro/ }).click();
+  await expect(page.getByRole('heading', { name: 'Faturas de dezembro de 2026' })).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Cartão', exact: true })).toHaveValue('visa');
+});

@@ -876,3 +876,27 @@ html[data-theme="dark"] .statement-variance { border-color:#70474b; background:#
   .finance-screen :is(.reports-cards article,.reports-overview article,.investment-accounts article,.financial-plan-kpis article,.budget-overview>div) { padding:10px; }
   .finance-result>div { margin-top:9px; padding-top:9px; }
 }
+
+.installments-screen { display:grid; gap:14px; min-width:0; }
+.installments-screen header :is(h2,p), .installments-note { margin:0; }
+.installments-screen header p, .installments-note { color:var(--muted); font-size:.85rem; }
+.installments-summary { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr)); gap:10px; }
+.installments-summary .panel { display:grid; gap:7px; padding:14px; }
+.installments-summary span { color:var(--muted); font-size:.8rem; }
+.installments-summary strong { color:var(--ink); font-size:1.15rem; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.installments-summary .panel:first-child strong { color:var(--mineral); }
+.installments-forecast, .installments-purchase, .installments-empty { min-width:0; padding:14px; }
+.installments-screen summary { cursor:pointer; color:var(--ink); font-weight:650; }
+.installments-filters { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.installments-filters :is(label,select) { min-width:0; }
+.installments-purchases { display:grid; gap:8px; }
+.installments-purchase summary { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; list-style:none; }
+.installments-purchase summary::-webkit-details-marker { display:none; }
+.installments-purchase summary>span, .installments-detail li>span { display:grid; gap:4px; overflow-wrap:anywhere; }
+.installments-purchase summary>span:first-child>strong::before { content:'▸'; margin-right:6px; color:var(--mineral); }
+.installments-purchase[open] summary>span:first-child>strong::before { content:'▾'; }
+.installments-amount { text-align:right; font-variant-numeric:tabular-nums; }
+.installments-screen small, .installments-detail p { color:var(--muted); font-weight:400; font-size:.8rem; }
+.installments-forecast ul, .installments-detail ul { list-style:none; margin:8px 0 0; padding:0; }
+.installments-forecast li, .installments-detail li { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; padding:8px 0; border-top:1px solid var(--line); font-size:.85rem; }
+.installments-detail .capture { min-height:34px; }
