@@ -4,6 +4,7 @@ import type { Session } from "@supabase/supabase-js";
 import { supabase } from "../../lib/supabase";
 
 import { AuthContext } from "./auth-state";
+const sessionRestoreLimitMs = 8_000;
 const profileNameKey = "tuudo.profile-name.v1";
 function readSavedProfileName() {
   try { return localStorage.getItem(profileNameKey)?.trim() || ""; } catch { return ""; }
@@ -37,12 +38,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!supabase) return;
     let active = true;
+    let sessionEventReceived = false;
+    const restoreTimer = window.setTimeout(() => {
+      setError("A sessão demorou para responder. Você já pode tentar entrar novamente.");
+      setLoading(false);
+    }, sessionRestoreLimitMs);
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, next) => {
       if (!active) return;
+      if (event === "INITIAL_SESSION" && (!next || sessionEventReceived)) return;
+      sessionEventReceived = true;
+      window.clearTimeout(restoreTimer);
       setSession(next);
       setProfileName(nameFromSession(next) || readSavedProfileName());
+      setError("");
       setLoading(false);
       if (event === "PASSWORD_RECOVERY") setRecovery(true);
       if (event === "SIGNED_IN") setDemo(false);
@@ -54,24 +64,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     void supabase.auth
       .getSession()
       .then(({ data, error: sessionError }) => {
-        if (!active) return;
+        if (!active || sessionEventReceived) return;
+        window.clearTimeout(restoreTimer);
         setSession(data.session);
         setProfileName(nameFromSession(data.session) || readSavedProfileName());
         setError(
-          sessionError
-            ? "Não foi possível recuperar sua sessão. Entre novamente."
-            : "",
+          sessionError?.name === "AuthRetryableFetchError"
+            ? "Não foi possível conectar para recuperar sua sessão. Confira sua conexão e tente entrar."
+            : sessionError ? "Não foi possível recuperar sua sessão. Entre novamente." : "",
         );
         setLoading(false);
       })
       .catch(() => {
-        if (active) {
+        if (active && !sessionEventReceived) {
+          window.clearTimeout(restoreTimer);
           setError("Não foi possível conectar. Confira sua internet.");
           setLoading(false);
         }
       });
     return () => {
       active = false;
+      window.clearTimeout(restoreTimer);
       subscription.unsubscribe();
     };
   }, []);
