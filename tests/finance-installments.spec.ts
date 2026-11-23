@@ -47,15 +47,24 @@ test('installments retain unlinked records and exclude credits, recurring and si
 
 test('parcelamentos shows the grouped purchase and opens its card and invoice month on mobile', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.clock.setFixedTime(new Date('2026-11-23T12:00:00Z'));
+  await page.clock.install({ time: new Date('2026-11-23T12:00:00Z') });
   await page.addInitScript(() => {
     const user={id:'11111111-1111-4111-8111-111111111111',aud:'authenticated',role:'authenticated',email:'test@example.invalid',app_metadata:{provider:'email'},user_metadata:{}};
     localStorage.setItem('tuudo.auth.v1',JSON.stringify({access_token:'test.test.test',refresh_token:'test-refresh',token_type:'bearer',expires_at:4102444800,user}));
   });
   await page.route('https://iqsuankjqwpklwvlnfgy.supabase.co/**', route => route.fulfill({ json: [] }));
+  const writes: string[] = [];
+  page.on('request', request => {
+    const path = new URL(request.url()).pathname;
+    if (request.method() === 'POST' && ['/rest/v1/finance_snapshots', '/rest/v1/finance_notification_preferences'].includes(path)) writes.push(path);
+  });
   const state = withInvoicePayment(original.cents);
   await page.route('**/rest/v1/finance_snapshots*', route => route.fulfill({ json: { state } }));
   await page.goto('/financas');
+  await expect(page.locator('.finance-mobile-menu summary')).toBeVisible();
+  await page.clock.runFor(1000);
+  expect(writes).toEqual([]);
+  await expect(page.getByText('Salvando alterações na sua conta…')).toHaveCount(0);
   await page.locator('.finance-mobile-menu summary').click();
   await page.locator('.finance-mobile-menu-list').getByRole('button', { name: 'Parcelamentos' }).click();
   await expect(page.getByRole('heading', { name: 'Parcelamentos' })).toBeVisible();

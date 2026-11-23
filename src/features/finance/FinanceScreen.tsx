@@ -57,20 +57,24 @@ export function FinanceScreen() {
   const setData=useCallback((update:FinanceData|((current:FinanceData)=>FinanceData))=>setDataRecord(current=>({userId,value:typeof update==='function'?update(current.userId===userId?current.value:emptyFinance):update})),[userId]);
   const [savedDuePreferences, setSavedDuePreferences] = useState(() => ({ userId, preferences: readDueAlertPreferences(userId) }));
   const [duePreferencesHydratedFor, setDuePreferencesHydratedFor] = useState<string | null>(null);
+  const loadedDuePreferences = useRef<typeof defaultDueAlertPreferences | null>(null);
   const dueAlertPreferences = savedDuePreferences.userId === userId ? savedDuePreferences.preferences : readDueAlertPreferences(userId);
   useEffect(() => {
     const client = supabase;
     if (!userId || !client) return;
     let active = true;
+    loadedDuePreferences.current = null;
     const localPreferences = readDueAlertPreferences(userId);
     void Promise.resolve(client.from('finance_notification_preferences').select('days_ahead, excluded_account_ids, excluded_card_ids').eq('user_id', userId).maybeSingle()).then(({ data: row }) => {
       if (!active) return;
       const preferences = row ? normalizeDueAlertPreferences({ daysAhead: row.days_ahead, excludedAccountIds: row.excluded_account_ids, excludedCardIds: row.excluded_card_ids }) : localPreferences;
+      loadedDuePreferences.current = preferences;
       setSavedDuePreferences({ userId, preferences });
       saveDueAlertPreferences(userId, preferences);
       setDuePreferencesHydratedFor(userId);
     }, () => {
       if (!active) return;
+      loadedDuePreferences.current = localPreferences;
       setDuePreferencesHydratedFor(userId);
     });
     return () => { active = false; };
@@ -81,7 +85,7 @@ export function FinanceScreen() {
   }
   useEffect(() => {
     const client = supabase;
-    if (!userId || !client || duePreferencesHydratedFor !== userId || savedDuePreferences.userId !== userId) return;
+    if (!userId || !client || duePreferencesHydratedFor !== userId || savedDuePreferences.userId !== userId || !loadedDuePreferences.current || savedDuePreferences.preferences === loadedDuePreferences.current) return;
     const timer = window.setTimeout(() => {
       void client.from('finance_notification_preferences').upsert({
         user_id: userId,
@@ -116,6 +120,7 @@ export function FinanceScreen() {
   const setFinanceSync=useCallback((value:'idle'|'loading'|'saving'|'saved'|'error')=>setFinanceSyncRecord({userId,value}),[userId]);
   const [saveAttempt, setSaveAttempt] = useState(0);
   const [loadedSnapshotFor, setLoadedSnapshotFor] = useState<string | null>(null);
+  const savedSnapshot = useRef<FinanceData | null>(null);
   const ledger = useRef<HTMLElement>(null);
   const mobileMenu = useRef<HTMLDetailsElement>(null);
   const viewLabels: Record<typeof view, string> = { summary: 'Resumo e contas', budget: 'Orçamento', goals:'Plano financeiro', reports: 'Análises', investments: 'Patrimônio', exchange: 'Câmbio', cards: 'Faturas', installments: 'Parcelamentos', entries: 'Lançamentos', review: 'Revisão do mês', manage: 'Cadastros', reconciliation: 'Conciliação' };
@@ -130,6 +135,7 @@ export function FinanceScreen() {
     const currentUserId = userId;
     if (!currentUserId || !client) return;
     let active = true;
+    savedSnapshot.current = null;
     void Promise.resolve(client.from('finance_snapshots').select('state').eq('user_id', currentUserId).maybeSingle())
       .then(async ({ data: row, error }) => {
         if (!active) return;
@@ -139,9 +145,14 @@ export function FinanceScreen() {
             const { validateFinanceSnapshot } = await import('../data/backup');
             const snapshot = validateFinanceSnapshot(row.state);
             if (!active) return;
-            setData({ ...snapshot, imported: true, balanceDate: snapshot.balanceDate ?? null });
+            const loaded = { ...snapshot, imported: true, balanceDate: snapshot.balanceDate ?? null };
+            savedSnapshot.current = loaded;
+            setData(loaded);
           } catch { if (active) setFinanceSync('error'); return; }
-        } else setData(emptyFinance);
+        } else {
+          savedSnapshot.current = emptyFinance;
+          setData(emptyFinance);
+        }
         setLoadedSnapshotFor(currentUserId);
         setFinanceSync('saved');
       }).catch(() => active && setFinanceSync('error'));
@@ -150,17 +161,22 @@ export function FinanceScreen() {
   useEffect(() => {
     const client = supabase;
     const currentUserId = userId;
-    if (!currentUserId || !client || loadedSnapshotFor !== currentUserId) return;
+    if (!currentUserId || !client || loadedSnapshotFor !== currentUserId || !savedSnapshot.current || data === savedSnapshot.current) return;
+    let active = true;
     const timer = window.setTimeout(() => {
       setFinanceSync('saving');
       void import('../data/backup').then(({ validateFinanceSnapshot }) => {
         const validData = validateFinanceSnapshot(data);
         return client.from('finance_snapshots').upsert({ user_id: currentUserId, schema_version: 1, state: validData as unknown as Record<string, unknown> }, { onConflict: 'user_id' });
       })
-        .then(({ error }) => setFinanceSync(error ? 'error' : 'saved'))
-        .catch(() => setFinanceSync('error'));
+        .then(({ error }) => {
+          if (!active) return;
+          if (!error) savedSnapshot.current = data;
+          setFinanceSync(error ? 'error' : 'saved');
+        })
+        .catch(() => { if (active) setFinanceSync('error'); });
     }, 650);
-    return () => window.clearTimeout(timer);
+    return () => { active = false; window.clearTimeout(timer); };
   }, [userId, data, loadedSnapshotFor, saveAttempt, setFinanceSync]);
   const isInvestmentAccount = (id: string, name: string) =>
     /nomad|rico/i.test(name) || data.investments?.some(item => item.accountId === id) === true ||
