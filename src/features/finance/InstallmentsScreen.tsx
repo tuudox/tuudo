@@ -12,9 +12,7 @@ export function InstallmentsScreen({ data, currentMonth, onOpenInvoice }: {
 }) {
   const [card, setCard] = useState('');
   const [status, setStatus] = useState('open');
-  const { purchases, months, outstanding } = summarizeInstallments(
-    card ? data.charges.filter(charge => charge.cardId === card) : data.charges,
-  );
+  const { purchases, months, outstanding } = summarizeInstallments(data, card);
   const future = [...months].filter(([month]) => month > currentMonth).sort(([a], [b]) => a.localeCompare(b));
   const previousOpen = [...months].filter(([month]) => month < currentMonth).reduce((sum, [, cents]) => sum + cents, 0);
   const visible = purchases.filter(purchase =>
@@ -31,7 +29,7 @@ export function InstallmentsScreen({ data, currentMonth, onOpenInvoice }: {
       <div className="panel"><span>Nos próximos meses</span><strong>{money(future.reduce((sum, [, cents]) => sum + cents, 0))}</strong></div>
       {previousOpen > 0 && <div className="panel"><span>Em faturas anteriores</span><strong>{money(previousOpen)}</strong></div>}
     </div>
-    <p className="installments-note">Os valores somam as parcelas em aberto. Estornos e outros créditos aparecem nas faturas.</p>
+    <p className="installments-note">Parcelas de faturas quitadas contam como pagas. Consulte a fatura para ver pagamentos parciais, estornos e outros créditos.</p>
     {future.length > 0 && <details className="panel installments-forecast" open>
       <summary>Compromissos por mês</summary>
       <ul>{future.map(([month, cents]) => <li key={month}><span>{monthLabel(month)}</span><strong>{money(cents)}</strong></li>)}</ul>

@@ -9,13 +9,34 @@ const original: CardCharge = {
 const upcoming: CardCharge = { ...original, id: 'second', month: '2026-12', installment: 2, cents: 12344, status: 'aberta' };
 const card: FinanceData['cards'][number] = { id: 'visa', name: 'Cartão Visa', bank: 'Banco', limit: 200000, closingDay: 10, dueDay: 17, active: true };
 
+const withCharges = (charges: CardCharge[]): FinanceData => ({
+  imported: true, balanceDate: null, accounts: [], movements: [], transfers: [], cards: [card], charges,
+});
+const withInvoicePayment = (cents: number, status: 'pago' | 'pendente' = 'pago'): FinanceData => ({
+  ...withCharges([{ ...original, status: 'aberta' }, upcoming]),
+  accounts: [{ id: 'bank', name: 'Conta bancária', currency: 'BRL', balance: 100000 }],
+  movements: [{ id: 'payment', title: 'Pagamento da fatura', type: 'despesa', accountId: 'bank', date: '2026-11-17', category: 'Fatura', cents, status }],
+  invoiceLinks: [{ cardId: card.id, month: original.month, accountId: 'bank', movementIds: ['payment'] }],
+});
+
+test('only fully settled invoices make open installments count as paid', () => {
+  const settled = withInvoicePayment(original.cents);
+  const result = summarizeInstallments(settled);
+  expect(result.purchases[0]).toMatchObject({ paid: 1, remaining: 1, next: upcoming });
+  expect(result.outstanding).toBe(upcoming.cents);
+  expect(result.months.has(original.month)).toBe(false);
+  expect(settled.charges[0].status).toBe('aberta');
+  expect(summarizeInstallments(withInvoicePayment(original.cents - 1)).outstanding).toBe(original.cents + upcoming.cents);
+  expect(summarizeInstallments(withInvoicePayment(original.cents, 'pendente')).outstanding).toBe(original.cents + upcoming.cents);
+});
+
 test('installments retain unlinked records and exclude credits, recurring and single charges', () => {
   const legacy = { ...upcoming, id: 'legacy', purchaseId: undefined };
   const otherCard = { ...upcoming, id: 'other-card', cardId: 'mastercard' };
   const refund = { ...upcoming, id: 'refund', cents: -1000, refundOf: upcoming.id };
   const single = { ...upcoming, id: 'single', installments: 1 };
   const recurring = { ...upcoming, id: 'recurring', recurringId: 'subscription' };
-  const result = summarizeInstallments([original, upcoming, legacy, otherCard, refund, single, recurring]);
+  const result = summarizeInstallments(withCharges([original, upcoming, legacy, otherCard, refund, single, recurring]));
   expect(result.purchases).toHaveLength(3);
   expect(result.outstanding).toBe(37032);
   expect(Object.fromEntries(result.months)).toEqual({ '2026-12': 37032 });
@@ -32,7 +53,7 @@ test('parcelamentos shows the grouped purchase and opens its card and invoice mo
     localStorage.setItem('tuudo.auth.v1',JSON.stringify({access_token:'test.test.test',refresh_token:'test-refresh',token_type:'bearer',expires_at:4102444800,user}));
   });
   await page.route('https://iqsuankjqwpklwvlnfgy.supabase.co/**', route => route.fulfill({ json: [] }));
-  const state: FinanceData = { imported: true, balanceDate: null, accounts: [], movements: [], transfers: [], cards: [card], charges: [original, upcoming] };
+  const state = withInvoicePayment(original.cents);
   await page.route('**/rest/v1/finance_snapshots*', route => route.fulfill({ json: { state } }));
   await page.goto('/financas');
   await page.locator('.finance-mobile-menu summary').click();

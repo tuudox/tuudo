@@ -1,12 +1,20 @@
-import type { CardCharge } from './finance-data';
+import { invoiceOutstanding, type CardCharge, type FinanceData } from './finance-data';
 
-export function summarizeInstallments(charges: CardCharge[]) {
+export function summarizeInstallments(data: FinanceData, cardId = '') {
   const groups = new Map<string, CardCharge[]>();
   const months = new Map<string, number>();
+  const settledInvoices = new Map<string, boolean>();
   let outstanding = 0;
 
-  for (const charge of charges) {
-    if (charge.installments <= 1 || charge.cents <= 0 || charge.recurringId || charge.refundOf) continue;
+  for (const original of data.charges) {
+    if ((cardId && cardId !== original.cardId) || original.installments <= 1 || original.cents <= 0 || original.recurringId || original.refundOf) continue;
+    const invoiceKey = JSON.stringify([original.cardId, original.month]);
+    let settled = settledInvoices.get(invoiceKey);
+    if (settled === undefined) {
+      settled = invoiceOutstanding(data, original.cardId, original.month) === 0;
+      settledInvoices.set(invoiceKey, settled);
+    }
+    const charge = settled && original.status === 'aberta' ? { ...original, status: 'paga' as const } : original;
     const key = charge.purchaseId
       ? JSON.stringify([charge.cardId, charge.purchaseId])
       : JSON.stringify([charge.id]);
