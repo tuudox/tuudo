@@ -20,21 +20,20 @@ export function InstallmentsScreen({ data, currentMonth, onOpenInvoice }: {
     status === 'all' || (status === 'open' ? purchase.remaining > 0 : purchase.remaining === 0));
 
   return <section className="installments-screen" aria-labelledby="installments-title">
-    <header className="installments-heading">
+    <div className="installments-heading">
       <span className="installments-heading-icon" aria-hidden="true"><CreditCard size={22}/></span>
       <div>
         <h2 id="installments-title">Parcelamentos</h2>
         <p>Veja o que já pagou e o que falta pagar nos cartões.</p>
       </div>
-    </header>
-    <div className="installments-summary">
-      <div className="panel"><span>Total em aberto</span><strong>{money(outstanding)}</strong></div>
-      <div className="panel"><span>Na fatura deste mês</span><strong>{money(months.get(currentMonth) ?? 0)}</strong></div>
-      <div className="panel"><span>Nos próximos meses</span><strong>{money(future.reduce((sum, [, cents]) => sum + cents, 0))}</strong></div>
-      {previousOpen > 0 && <div className="panel"><span>Em faturas anteriores</span><strong>{money(previousOpen)}</strong></div>}
     </div>
-    <p className="installments-note">Parcelas de faturas quitadas contam como pagas. Consulte a fatura para ver pagamentos parciais, estornos e outros créditos.</p>
-    {future.length > 0 && <details className="panel installments-forecast" open>
+    <dl className="panel installments-summary">
+      <div><dt>Total em aberto</dt><dd>{money(outstanding)}</dd></div>
+      <div><dt>Na fatura deste mês</dt><dd>{money(months.get(currentMonth) ?? 0)}</dd></div>
+      <div><dt>Nos próximos meses</dt><dd>{money(future.reduce((sum, [, cents]) => sum + cents, 0))}</dd></div>
+      {previousOpen > 0 && <div><dt>Em faturas anteriores</dt><dd>{money(previousOpen)}</dd></div>}
+    </dl>
+    {future.length > 0 && <details className="panel installments-forecast">
       <summary>Compromissos por mês</summary>
       <ul>{future.map(([month, cents]) => <li key={month}><span>{monthLabel(month)}</span><strong>{money(cents)}</strong></li>)}</ul>
     </details>}
@@ -73,5 +72,6 @@ export function InstallmentsScreen({ data, currentMonth, onOpenInvoice }: {
       })}
       {!visible.length && <p className="panel installments-empty">Nenhum parcelamento para os filtros selecionados.</p>}
     </div>
+    <p className="installments-note">Parcelas de faturas quitadas contam como pagas. Pagamentos parciais e estornos podem ser conferidos na fatura.</p>
   </section>;
 }

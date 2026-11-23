@@ -65,9 +65,13 @@ test('parcelamentos shows the grouped purchase and opens its card and invoice mo
     const aligned = await header.evaluate(element => {
       const title = element.querySelector('h2')!.getBoundingClientRect();
       const description = element.querySelector('p')!.getBoundingClientRect();
-      return title.bottom <= description.top && Math.abs(title.left - description.left) < 1;
+      const box = element.getBoundingClientRect();
+      return title.bottom <= description.top && Math.abs(title.left - description.left) < 1 && description.bottom <= box.bottom;
     });
     expect(aligned).toBe(true);
+    const summaryEdges = await page.locator('.installments-summary dd').evaluateAll(values => values.map(value => value.getBoundingClientRect().right));
+    expect(summaryEdges).toHaveLength(3);
+    expect(new Set(summaryEdges).size).toBe(1);
   }
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByText('1 paga · 1 em aberto', { exact: false })).toBeVisible();
