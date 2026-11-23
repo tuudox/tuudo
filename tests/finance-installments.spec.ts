@@ -75,6 +75,17 @@ test('parcelamentos shows the grouped purchase and opens its card and invoice mo
   }
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByText('1 paga · 1 em aberto', { exact: false })).toBeVisible();
+  await page.getByRole('button', { name: /Ver parcelas deste mês/ }).click();
+  await expect(page.getByRole('region', { name: 'Parcelas em aberto de novembro de 2026' })).toContainText('Nenhuma parcela em aberto');
+  await page.getByText('Compromissos por mês', { exact: true }).click();
+  const december = page.getByRole('button', { name: /dezembro de 2026/ });
+  await december.click();
+  const monthItems = page.getByRole('region', { name: 'Parcelas em aberto de dezembro de 2026' });
+  await expect(monthItems).toContainText('Celular');
+  await expect(monthItems).toContainText('Parcela 2/2');
+  await expect(monthItems).not.toContainText('Parcela 1/2');
+  await december.click();
+  await expect(monthItems).toHaveCount(0);
   const purchase = page.locator('.installments-purchase');
   await purchase.locator('summary').click();
   await expect(purchase.getByText('Parcela 1/2')).toBeVisible();
@@ -90,4 +101,11 @@ test('parcelamentos shows the grouped purchase and opens its card and invoice mo
   await purchase.getByRole('button', { name: /Abrir fatura de dezembro/ }).click();
   await expect(page.getByRole('heading', { name: 'Faturas de dezembro de 2026' })).toBeVisible();
   await expect(page.getByRole('combobox', { name: 'Cartão', exact: true })).toHaveValue('visa');
+});
+
+test('purchases sort by remaining installment count before invoice month', () => {
+  const early = { ...original, id: 'early', purchaseId: 'early-plan', status: 'aberta' as const };
+  const earlyNext = { ...early, id: 'early-next', installment: 2, month: '2026-12' };
+  const result = summarizeInstallments(withCharges([early, earlyNext, original, upcoming]));
+  expect(result.purchases.map(purchase => purchase.remaining)).toEqual([1, 2]);
 });

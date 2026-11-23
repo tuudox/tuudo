@@ -43,7 +43,7 @@ export function summarizeInstallments(data: FinanceData, cardId = '') {
       lastMonth: byMonth.at(-1)!.month,
     };
   }).sort((a, b) =>
-    Number(Boolean(b.next)) - Number(Boolean(a.next)) ||
+    a.remaining - b.remaining ||
     (a.next?.month ?? '').localeCompare(b.next?.month ?? '') ||
     b.lastMonth.localeCompare(a.lastMonth) ||
     a.first.title.localeCompare(b.first.title, 'pt-BR'));

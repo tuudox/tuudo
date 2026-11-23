@@ -912,6 +912,19 @@ html[data-theme="dark"] .statement-variance { border-color:#70474b; background:#
 .installments-detail li { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto; gap:12px; }
 .installments-detail li>span:nth-child(2) { text-align:right; font-variant-numeric:tabular-nums; }
 .installments-detail .capture { min-height:34px; white-space:nowrap; }
+.installments-current-month, .installments-month-button {
+  border:0; background:transparent; color:var(--mineral); font:inherit; cursor:pointer;
+}
+.installments-current-month { padding:2px 0; text-decoration:underline; text-underline-offset:3px; }
+.installments-forecast>ul>li { display:block; padding:0; }
+.installments-month-button {
+  display:grid; grid-template-columns:minmax(0,1fr) auto; gap:12px; align-items:center;
+  width:100%; min-height:44px; padding:8px 0; text-align:left;
+}
+.installments-month-button strong { text-align:right; font-variant-numeric:tabular-nums; }
+.installments-month-detail { padding:0 10px 4px; background:var(--surface-soft); border-radius:10px; }
+.installments-month-detail>ul { margin:0; }
+.installments-month-detail li:first-child { border-top:0; }
 @media(max-width:360px) {
   .installments-detail li { grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:6px 12px; }
   .installments-detail .capture { grid-column:2; justify-self:end; }
