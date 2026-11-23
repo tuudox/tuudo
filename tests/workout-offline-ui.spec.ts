@@ -78,3 +78,47 @@ test('main workout screen exposes a Supabase plan update when the local copy has
   await expect(page.getByRole('status')).toContainText('Versão da conta carregada.');
   expect(await page.evaluate(id=>JSON.parse(localStorage.getItem(`tuudo.training.offline.v1.${id}`)!).dirty,userId)).toBe(false);
 });
+
+test('saves an exercise photo to the account when local storage is full',async({page})=>{
+  const plan=createTrainingPlan({goal:'strength',frequency:2,weekdays:[1,4],setup:'full_gym',focus:[],experience:'beginner'});
+  const exerciseName='Supino com halteres';
+  plan.days[0].exercises[0].name=exerciseName;
+  const userId='55555555-5555-4555-8555-555555555555';
+  const originalStamp='2026-10-19T00:00:00.000Z';
+  let state=plan;
+  let stamp=originalStamp;
+  await page.addInitScript(id=>{
+    const user={id,aud:'authenticated',role:'authenticated',email:'test@example.invalid',app_metadata:{provider:'email'},user_metadata:{},created_at:'2026-10-01T00:00:00Z'};
+    localStorage.setItem('tuudo.auth.v1',JSON.stringify({access_token:'test.fake.signature',refresh_token:'test-refresh',token_type:'bearer',expires_in:86400,expires_at:Math.floor(Date.now()/1000)+86400,user}));
+    const setItem=Storage.prototype.setItem;
+    Storage.prototype.setItem=function(key,value){
+      if(key===`tuudo.training.offline.v1.${id}`&&JSON.parse(value).state.customExercises?.some((item:{imageDataUrl?:string})=>item.imageDataUrl)){
+        throw new DOMException('The quota has been exceeded.','QuotaExceededError');
+      }
+      setItem.call(this,key,value);
+    };
+  },userId);
+  await page.route('https://iqsuankjqwpklwvlnfgy.supabase.co/**',route=>route.fulfill({json:[]}));
+  await page.route('**/rest/v1/training_plans*',route=>{
+    const request=route.request();
+    if(request.method()==='GET')return route.fulfill({json:{state,updated_at:stamp}});
+    expect(request.method()).toBe('PATCH');
+    expect(new URL(request.url()).searchParams.get('updated_at')).toBe('eq.'+originalStamp);
+    const body=request.postDataJSON();
+    state=body.state;
+    stamp=body.updated_at;
+    return route.fulfill({json:[{updated_at:stamp}]});
+  });
+  await page.goto('/treinos?view=legacy');
+  const firstDay=page.locator('.workout-day').first();
+  await firstDay.getByText(/Ver os .* exercícios da ficha/).click();
+  const exercise=firstDay.locator('.workout-exercise-body').filter({hasText:exerciseName}).first();
+  await exercise.getByText('Ver execução e músculos',{exact:true}).click();
+  await exercise.getByRole('button',{name:'Adicionar foto e descrição à ficha'}).click();
+  await exercise.getByLabel('Adicionar foto de '+exerciseName).setInputFiles('public/exercises/Dumbbell_Bench_Press/0.jpg');
+  await expect(exercise.getByRole('img',{name:'Prévia de '+exerciseName})).toBeVisible();
+  await exercise.getByRole('button',{name:'Salvar na ficha'}).click();
+  await expect(page.locator('.workout-status')).toContainText('Salvo na conta');
+  const photo=state.customExercises?.find(item=>item.id===state.days[0].exercises[0].customExerciseId)?.imageDataUrl;
+  expect(photo?.startsWith('data:image/jpeg;base64,')).toBe(true);
+});
