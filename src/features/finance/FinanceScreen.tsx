@@ -36,6 +36,12 @@ function readPendingFinance(userId: string) {
   try { return localStorage.getItem(pendingFinanceKey(userId)); }
   catch { return null; }
 }
+function parsePendingFinance(raw:string,validate:(value:unknown)=>FinanceData):{state:FinanceData;baseUpdatedAt:string|null}{
+  const value=JSON.parse(raw);
+  if(value&&typeof value==='object'&&!Array.isArray(value)&&value.tuudoPending===1)
+    return {state:validate(value.state),baseUpdatedAt:typeof value.baseUpdatedAt==='string'?value.baseUpdatedAt:null};
+  return {state:validate(value),baseUpdatedAt:null};
+}
 
 function queueFinanceWrite(userId: string, write: () => Promise<void>) {
   const task = (financeWrites.get(userId) ?? Promise.resolve()).catch(() => {}).then(write);
@@ -132,11 +138,14 @@ export function FinanceScreen() {
   const [entryListFocus, setEntryListFocus] = useState<{ type: 'despesa' | 'receita'; status: 'pendente' | 'pago' } | null>(null);
   const [financeSyncRecord,setFinanceSyncRecord]=useState<{userId?:string;value:'idle'|'loading'|'saving'|'saved'|'error'}>({userId,value:userId?'loading':'idle'});
   const financeSync=financeSyncRecord.userId===userId?financeSyncRecord.value:userId?'loading':'idle';
+  const [financeErrorMessage,setFinanceErrorMessage]=useState('');
   const setFinanceSync=useCallback((value:'idle'|'loading'|'saving'|'saved'|'error')=>setFinanceSyncRecord({userId,value}),[userId]);
   const [saveAttempt, setSaveAttempt] = useState(0);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [loadedSnapshotFor, setLoadedSnapshotFor] = useState<string | null>(null);
   const savedSnapshot = useRef<FinanceData | null>(null);
+  const snapshotUpdatedAt = useRef<string|null>(null);
+  const [financeConflict,setFinanceConflict]=useState<{remote:FinanceData;updatedAt:string|null}|null>(null);
   const ledger = useRef<HTMLElement>(null);
   const mobileMenu = useRef<HTMLDetailsElement>(null);
   const viewLabels: Record<typeof view, string> = { summary: 'Resumo e contas', budget: 'Orçamento', goals:'Plano financeiro', reports: 'Análises', investments: 'Patrimônio', exchange: 'Câmbio', cards: 'Faturas', installments: 'Parcelamentos', entries: 'Lançamentos', review: 'Revisão do mês', manage: 'Cadastros', reconciliation: 'Conciliação' };
@@ -155,8 +164,9 @@ export function FinanceScreen() {
     const timeout = window.setTimeout(() => controller.abort(), 8000);
     const pendingAtStart = readPendingFinance(currentUserId);
     savedSnapshot.current = null;
+    setFinanceConflict(null);setFinanceErrorMessage('');
     setFinanceSync('loading');
-    void Promise.resolve(client.from('finance_snapshots').select('state').eq('user_id', currentUserId).abortSignal(controller.signal).maybeSingle())
+    void Promise.resolve(client.from('finance_snapshots').select('state,updated_at').eq('user_id', currentUserId).abortSignal(controller.signal).maybeSingle())
       .then(async ({ data: row, error }) => {
         if (!active) return;
         const pending = readPendingFinance(currentUserId);
@@ -165,43 +175,86 @@ export function FinanceScreen() {
         if (!active) return;
         const remote = row?.state ? { ...validateFinanceSnapshot(row.state), imported: true } : emptyFinance;
         const draft = pending ?? pendingAtStart;
-        const loaded = draft ? validateFinanceSnapshot(JSON.parse(draft)) : remote;
-        savedSnapshot.current = pending ? remote : loaded;
+        const pendingState=draft?parsePendingFinance(draft,validateFinanceSnapshot):null;
+        const loaded = pendingState ? pendingState.state : remote;
+        savedSnapshot.current = remote;
+        snapshotUpdatedAt.current=row?.updated_at??null;
         setData(loaded);
         setLoadedSnapshotFor(currentUserId);
-        setFinanceSync('saved');
+        if(pendingState&&row?.state&&JSON.stringify(pendingState.state)!==JSON.stringify(remote)&&pendingState.baseUpdatedAt!==row.updated_at){
+          setFinanceConflict({remote,updatedAt:row.updated_at});setFinanceSync('error');
+        }else if(pendingState&&row?.state&&JSON.stringify(pendingState.state)===JSON.stringify(remote)){
+          try{localStorage.removeItem(pendingFinanceKey(currentUserId));}catch{/* The cloud copy is authoritative. */}
+          setFinanceSync('saved');
+        }else{setFinanceConflict(null);setFinanceSync('saved');}
       }).catch(() => active && setFinanceSync('error')).finally(() => window.clearTimeout(timeout));
     return () => { active = false; window.clearTimeout(timeout); controller.abort(); };
   }, [userId, setData, setFinanceSync, loadAttempt]);
   useLayoutEffect(() => {
     const client = supabase;
     const currentUserId = userId;
-    if (!currentUserId || !client || loadedSnapshotFor !== currentUserId || !savedSnapshot.current || data === savedSnapshot.current) return;
+    if (!currentUserId || !client || loadedSnapshotFor !== currentUserId || !savedSnapshot.current || data === savedSnapshot.current || financeConflict) return;
     let active = true;
-    const serialized = JSON.stringify(data);
-    try { localStorage.setItem(pendingFinanceKey(currentUserId), serialized); } catch { /* Attempt remote save even when device storage is full. */ }
-    setFinanceSync('saving');
+    const firstPendingSerialized=JSON.stringify({tuudoPending:1,baseUpdatedAt:snapshotUpdatedAt.current,state:data});
+    try { localStorage.setItem(pendingFinanceKey(currentUserId), firstPendingSerialized); } catch { /* Attempt remote save even when device storage is full. */ }
+    setFinanceSync('saving');setFinanceErrorMessage('');
     void queueFinanceWrite(currentUserId, async () => {
       const { validateFinanceSnapshot } = await import('../data/backup');
       const validData = validateFinanceSnapshot(data);
-      const { error } = await client.from('finance_snapshots').upsert({ user_id: currentUserId, schema_version: 1, state: validData as unknown as Record<string, unknown> }, { onConflict: 'user_id' }).abortSignal(AbortSignal.timeout(8000));
-      if (error) throw error;
+      const baseUpdatedAt=snapshotUpdatedAt.current;
+      const pendingSerialized=JSON.stringify({tuudoPending:1,baseUpdatedAt,state:data});
+      try{localStorage.setItem(pendingFinanceKey(currentUserId),pendingSerialized);}catch{/* The queued snapshot remains available in memory. */}
+      const write=baseUpdatedAt
+        ?await client.from('finance_snapshots').update({schema_version:1,state:validData as unknown as Record<string,unknown>}).eq('user_id',currentUserId).eq('updated_at',baseUpdatedAt).abortSignal(AbortSignal.timeout(8000)).select('updated_at').maybeSingle()
+        :await client.from('finance_snapshots').insert({user_id:currentUserId,schema_version:1,state:validData as unknown as Record<string,unknown>}).abortSignal(AbortSignal.timeout(8000)).select('updated_at').maybeSingle();
+      if(write.error)throw write.error;
+      if(!write.data){
+        const latest=await client.from('finance_snapshots').select('state,updated_at').eq('user_id',currentUserId).abortSignal(AbortSignal.timeout(8000)).maybeSingle();
+        if(latest.error)throw latest.error;
+        const remote=latest.data?.state?{...validateFinanceSnapshot(latest.data.state),imported:true}:emptyFinance;
+        setFinanceConflict({remote,updatedAt:latest.data?.updated_at??null});setFinanceSync('error');
+        throw new Error('A conta financeira mudou em outro aparelho. Suas alterações locais foram preservadas para comparação.');
+      }
+      snapshotUpdatedAt.current=write.data.updated_at;
       try {
-        if (readPendingFinance(currentUserId) === serialized) localStorage.removeItem(pendingFinanceKey(currentUserId));
+        if (readPendingFinance(currentUserId) === pendingSerialized) localStorage.removeItem(pendingFinanceKey(currentUserId));
       } catch { /* A later visit can retry a draft the browser retained. */ }
     }).then(() => {
       if (!active) return;
       savedSnapshot.current = data;
+      setFinanceErrorMessage('');
       setFinanceSync('saved');
-    }).catch(() => { if (active) setFinanceSync('error'); });
+    }).catch((reason) => { if (active){setFinanceErrorMessage(reason instanceof Error?reason.message:'Não foi possível salvar as alterações. Confira sua conexão.');setFinanceSync('error');} });
     return () => { active = false; };
-  }, [userId, data, loadedSnapshotFor, saveAttempt, setFinanceSync]);
+  }, [userId, data, loadedSnapshotFor, saveAttempt, setFinanceSync, financeConflict]);
   useEffect(() => {
     if (!userId) return;
     const retry = () => { if (readPendingFinance(userId)) setSaveAttempt(value => value + 1); };
     window.addEventListener('online', retry);
     return () => window.removeEventListener('online', retry);
   }, [userId]);
+  async function resolveFinanceConflict(choice:'local'|'account'){
+    const client=supabase,currentUserId=userId,conflict=financeConflict;if(!client||!currentUserId||!conflict)return;
+    setFinanceErrorMessage('');
+    if(choice==='account'){
+      savedSnapshot.current=conflict.remote;snapshotUpdatedAt.current=conflict.updatedAt;setData(conflict.remote);setFinanceConflict(null);
+      try{localStorage.removeItem(pendingFinanceKey(currentUserId));}catch{/* The selected account copy is already available. */}
+      setFinanceSync('saved');return;
+    }
+    setFinanceSync('saving');
+    try{
+      const {validateFinanceSnapshot}=await import('../data/backup');
+      const validData=validateFinanceSnapshot(data);
+      const write=conflict.updatedAt
+        ?await client.from('finance_snapshots').update({schema_version:1,state:validData as unknown as Record<string,unknown>}).eq('user_id',currentUserId).eq('updated_at',conflict.updatedAt).abortSignal(AbortSignal.timeout(8000)).select('updated_at').maybeSingle()
+        :await client.from('finance_snapshots').insert({user_id:currentUserId,schema_version:1,state:validData as unknown as Record<string,unknown>}).abortSignal(AbortSignal.timeout(8000)).select('updated_at').maybeSingle();
+      if(write.error)throw write.error;
+      if(!write.data)throw new Error('A conta mudou novamente. Atualize os dados e compare as versões.');
+      snapshotUpdatedAt.current=write.data.updated_at;savedSnapshot.current=data;setFinanceConflict(null);
+      try{localStorage.removeItem(pendingFinanceKey(currentUserId));}catch{/* The cloud copy is authoritative. */}
+      setFinanceSync('saved');
+    }catch(reason){setFinanceSync('error');setFinanceConflict(conflict);setFinanceErrorMessage(reason instanceof Error?reason.message:'Não foi possível resolver a sincronização.');}
+  }
   const isInvestmentAccount = (id: string, name: string) =>
     /nomad|rico/i.test(name) || data.investments?.some(item => item.accountId === id) === true ||
     data.investmentOperations?.some(item => item.accountId === id) === true;
@@ -257,7 +310,8 @@ export function FinanceScreen() {
   if (!snapshotReady || financeSync === 'loading') return <section className="finance-screen panel" role="status" aria-busy="true">Carregando seus dados financeiros…</section>;
   return <div className="finance-screen" aria-busy={financeSync === 'saving'}>
     {financeSync === 'saving' && <p className="finance-sync-message" role="status">Salvando alterações na sua conta…</p>}
-    {financeSync === 'error' && loadedSnapshotFor === userId && <p className="finance-sync-message" role="alert">Não foi possível salvar as alterações. Confira sua conexão e tente novamente. <button type="button" className="capture" onClick={() => setSaveAttempt(value => value + 1)}>Tentar novamente</button></p>}
+    {financeConflict&&<div className="finance-sync-message" role="alert"><p>A conta foi alterada em outro aparelho. Suas alterações locais foram preservadas. Escolha qual versão manter.</p><div className="finance-conflict-actions"><button type="button" className="capture" onClick={()=>void resolveFinanceConflict('local')}>Manter alterações deste aparelho</button><button type="button" className="capture" onClick={()=>void resolveFinanceConflict('account')}>Usar versão da conta</button></div></div>}
+    {financeSync === 'error' && loadedSnapshotFor === userId && !financeConflict && <p className="finance-sync-message" role="alert">{financeErrorMessage||'Não foi possível salvar as alterações. Confira sua conexão e tente novamente.'} <button type="button" className="capture" onClick={() => setSaveAttempt(value => value + 1)}>Tentar novamente</button></p>}
     {!configurationView && <><div className="finance-navigation"><nav className="finance-views" aria-label="Visões financeiras">{financeViewGroups.map(group=><div className="finance-view-group" key={group.title} aria-label={group.title}><span>{group.title}</span>{group.views.map(key=><button key={key} aria-pressed={view === key} onClick={() => selectView(key)}>{viewLabels[key]}</button>)}</div>)}</nav>{(view !== "entries" || entryListFocus) && <button type="button" className="primary finance-launch" onClick={()=>setEntryOpen(true)}><Plus size={18}/>Novo lançamento</button>}</div><details ref={mobileMenu} className="finance-mobile-menu"><summary><span>Finanças</span><b>{viewLabels[view]}</b><span aria-hidden="true">⌄</span></summary><div className="finance-mobile-menu-list">{financeViewGroups.map(group=><div className="finance-mobile-group" key={group.title}><span>{group.title}</span>{group.views.map(key => <button key={key} type="button" className={view === key ? 'active' : ''} onClick={() => selectView(key)}>{viewLabels[key]}</button>)}</div>)}</div></details></>}
     {view === 'reconciliation' ? <AccountReconciliation data={data} onChange={setData}/> : view === 'manage' ? <AccountManagement data={data} onChange={setData}/> : view === 'budget' ? <BudgetScreen data={data} month={month} currency={currency} userId={auth.session?.user.id} onMonthChange={shift} onMonthSelect={changeMonth}/> : view === 'goals' ? <FinancialGoalsScreen data={data} onChange={setData} month={month} currency={currency} accountIds={accountIds}/> : view === 'reports' ? <ReportsScreen data={data} month={month} currency={currency} userId={auth.session?.user.id}/> : view === 'investments' ? <InvestmentsScreen data={data} onChange={setData}/> : view === 'exchange' ? <ExchangeScreen data={data}/> : view === 'entries' || view === 'review' ? <EntriesScreen onNewEntry={()=>setEntryOpen(true)} data={data} month={month} currency={currency} accountFilter={account} focus={entryListFocus} initialQuery={query} reviewMode={view === 'review'} onBackToSummary={()=>{setEntryListFocus(null);setView('summary');}} onMonthChange={changeMonth} onChange={setData} onOpenCards={(reviewOnly=false)=>{setCardToOpen('');selectView('cards',reviewOnly);}}/> : view === 'installments' ? <InstallmentsScreen data={data} currentMonth={currentSaoPauloMonth()} onOpenInvoice={(cardId,invoiceMonth)=>{setCardToOpen(cardId);setMonth(invoiceMonth);selectView('cards');}}/> : view === 'cards' ? <CardsScreen key={data.cards.map(c => c.id).join(',')+cardToOpen+String(cardReviewOnly)} initialCardId={cardToOpen} reviewCategoryOnly={cardReviewOnly} data={data} month={month} onMonthChange={changeMonth} onChange={setData}/> : <>
     <div className="finance-period"><div><span className="eyebrow">SEU MÊS EM PERSPECTIVA</span><div className="finance-month"><button type="button" aria-label="Mês anterior" onClick={() => shift(-1)}><ChevronLeft size={20}/></button><FinanceMonthPicker month={month} onChange={changeMonth} className="finance-month-choice-title"/><button type="button" aria-label="Próximo mês" onClick={() => shift(1)}><ChevronRight size={20}/></button></div></div><div className="finance-global-filters"><label>Conta<select aria-label="Conta" value={account} onChange={e => setAccount(e.target.value)}><option value="todas">Todas as contas</option>{accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label><label>Moeda<select aria-label="Moeda" value={currency} onChange={e => {setCurrency(e.target.value);setAccount('todas');}}>{[...new Set(data.accounts.map(a => a.currency))].map(c => <option key={c}>{c}</option>)}</select></label></div></div>

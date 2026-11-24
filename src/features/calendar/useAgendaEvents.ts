@@ -9,19 +9,21 @@ function readDemo():AgendaEvent[]{try{const data=JSON.parse(localStorage.getItem
 export function useAgendaEvents(userId?:string){
   const [events,setEvents]=useState<AgendaEvent[]>(()=>userId?[]:readDemo());
   const [loading,setLoading]=useState(Boolean(userId&&supabase));
-  const [error,setError]=useState('');
+  const [error,setError]=useState(userId&&!supabase?'A conexão com sua conta não está disponível.':'');
   const [busy,setBusy]=useState(false);
+  const [revision,setRevision]=useState(0);
   useEffect(()=>{
-    if(!userId||!supabase)return;
+    if(!userId)return;
+    if(!supabase)return;
     let active=true;
-    void supabase.from('agenda_events').select('id,title,notes,starts_at,duration_minutes,reminder_minutes').eq('user_id',userId).order('starts_at').then(({data,error:loadError})=>{
+    const controller=new AbortController(),timeout=window.setTimeout(()=>controller.abort(),8000);
+    void Promise.resolve(supabase.from('agenda_events').select('id,title,notes,starts_at,duration_minutes,reminder_minutes').eq('user_id',userId).order('starts_at').abortSignal(controller.signal)).then(({data,error:loadError})=>{
       if(!active)return;
       if(loadError)setError('Não foi possível carregar seus compromissos. Tente novamente.');
       else setEvents(data||[]);
-      setLoading(false);
-    });
-    return()=>{active=false;};
-  },[userId]);
+    }).catch(()=>{if(active)setError('A conexão demorou para responder. Seus compromissos continuam na conta; tente novamente.');}).finally(()=>{window.clearTimeout(timeout);if(active)setLoading(false);});
+    return()=>{active=false;window.clearTimeout(timeout);controller.abort();};
+  },[userId,revision]);
   async function save(draft:AgendaEventDraft,id?:string){
     setBusy(true);setError('');
     try{
@@ -30,7 +32,7 @@ export function useAgendaEvents(userId?:string){
       if(userId){
         if(!supabase)throw new Error('A conexão com sua conta não está disponível.');
         const query=id?supabase.from('agenda_events').update({title,notes,starts_at:new Date(draft.starts_at).toISOString(),duration_minutes:draft.duration_minutes,reminder_minutes:draft.reminder_minutes}).eq('id',id).eq('user_id',userId):supabase.from('agenda_events').insert({user_id:userId,title,notes,starts_at:new Date(draft.starts_at).toISOString(),duration_minutes:draft.duration_minutes,reminder_minutes:draft.reminder_minutes});
-        const {data,error:saveError}=await query.select('id,title,notes,starts_at,duration_minutes,reminder_minutes').single();
+        const {data,error:saveError}=await query.abortSignal(AbortSignal.timeout(8000)).select('id,title,notes,starts_at,duration_minutes,reminder_minutes').single();
         if(saveError||!data)throw saveError||new Error('Não foi possível salvar.');
         setEvents(current=>id?current.map(item=>item.id===id?data:item).sort((a,b)=>Date.parse(a.starts_at)-Date.parse(b.starts_at)):[...current,data].sort((a,b)=>Date.parse(a.starts_at)-Date.parse(b.starts_at)));
       }else{
@@ -45,10 +47,10 @@ export function useAgendaEvents(userId?:string){
   async function remove(id:string){
     setBusy(true);setError('');
     try{
-      if(userId){if(!supabase)throw new Error('A conexão com sua conta não está disponível.');const {error:deleteError}=await supabase.from('agenda_events').delete().eq('id',id).eq('user_id',userId);if(deleteError)throw deleteError;}
+      if(userId){if(!supabase)throw new Error('A conexão com sua conta não está disponível.');const {error:deleteError}=await supabase.from('agenda_events').delete().eq('id',id).eq('user_id',userId).abortSignal(AbortSignal.timeout(8000));if(deleteError)throw deleteError;}
       const next=events.filter(item=>item.id!==id);if(!userId)localStorage.setItem(demoKey,JSON.stringify(next));setEvents(next);return true;
     }catch{setError('Não foi possível excluir este compromisso. Tente novamente.');return false;}
     finally{setBusy(false);}
   }
-  return {events,loading,busy,error,save,remove};
+  return {events,loading,busy,error,save,remove,retry:()=>{if(!supabase){setError('A conexão com sua conta não está disponível.');return;}setError('');setLoading(true);setRevision(value=>value+1);}};
 }

@@ -34,7 +34,7 @@ export function useTasks(userId: string | undefined) {
   const [tasks, setTasks] = useState<Task[]>(() => (userId ? [] : demoTasks()));
   const [loading, setLoading] = useState(Boolean(userId));
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(userId&&!supabase?"A conexão com sua conta não está disponível.":"");
   const [status, setStatus] = useState("");
   const [revision, setRevision] = useState(0);
   const locked = useRef(false);
@@ -46,27 +46,20 @@ export function useTasks(userId: string | undefined) {
     };
   }, []);
   useEffect(() => {
-    if (!userId || !supabase) return;
+    if (!userId) return;
+    if (!supabase) return;
     const abort = new AbortController();
-    void supabase
-      .from("tasks")
-      .select("id,title,done,version")
-      .eq("user_id", userId)
-      .order("created_at")
-      .abortSignal(abort.signal)
-      .then(({ data, error }) => {
-        if (abort.signal.aborted) return;
-        if (error)
-          setError(
-            "Não foi possível carregar suas tarefas. Confira a conexão e tente novamente.",
-          );
-        else {
-          setTasks(data);
-          setError("");
-        }
-        setLoading(false);
-      });
-    return () => abort.abort();
+    let timedOut=false;
+    const timeout=window.setTimeout(()=>{timedOut=true;abort.abort();},8000);
+    void Promise.resolve(supabase.from("tasks").select("id,title,done,version").eq("user_id",userId).order("created_at").abortSignal(abort.signal))
+      .then(({data,error})=>{
+        if(abort.signal.aborted){if(timedOut)setError("A conexão demorou para responder. Tente carregar suas tarefas novamente.");return;}
+        if(error)setError("Não foi possível carregar suas tarefas. Confira a conexão e tente novamente.");
+        else{setTasks(data);setError("");}
+      })
+      .catch(()=>{if(timedOut)setError("A conexão demorou para responder. Tente carregar suas tarefas novamente.");else if(!abort.signal.aborted)setError("Não foi possível carregar suas tarefas. Confira a conexão e tente novamente.");})
+      .finally(()=>{window.clearTimeout(timeout);if(!abort.signal.aborted||timedOut)setLoading(false);});
+    return () => {window.clearTimeout(timeout);abort.abort();};
   }, [userId, revision]);
   async function change(operation: () => Promise<Task[]>) {
     if (locked.current || loading || error) return false;
@@ -110,7 +103,7 @@ export function useTasks(userId: string | undefined) {
       if (!supabase) throw new Error("Not configured");
       const { data, error } = await supabase
         .from("tasks")
-        .insert({ ...task, user_id: userId })
+        .insert({ ...task, user_id: userId }).abortSignal(AbortSignal.timeout(8000))
         .select("id,title,done,version")
         .single();
       if (error) throw error;
@@ -130,6 +123,7 @@ export function useTasks(userId: string | undefined) {
         .eq("id", task.id)
         .eq("user_id", userId)
         .eq("version", task.version ?? 0)
+        .abortSignal(AbortSignal.timeout(8000))
         .select("id,title,done,version")
         .single();
       if (error) throw error;
@@ -145,6 +139,7 @@ export function useTasks(userId: string | undefined) {
     add,
     toggle,
     retry: () => {
+      if(!supabase){setError("A conexão com sua conta não está disponível.");setLoading(false);return;}
       setError("");
       setLoading(Boolean(userId));
       setRevision((n) => n + 1);
