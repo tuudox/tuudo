@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { analyzeWorkouts, recentWorkoutRange } from './workout-analysis';
 import type { WorkoutSession } from './workout-session';
-import {completedSetUnit} from './workout-units';
 
 const number=(value:number)=>value.toLocaleString('pt-BR',{maximumFractionDigits:1});
 export function WorkoutAnalysis({sessions}:{sessions:WorkoutSession[]}) {
@@ -13,7 +12,7 @@ export function WorkoutAnalysis({sessions}:{sessions:WorkoutSession[]}) {
     const grouped=new Map<string,{name:string;date:string;max:number;reps:number}[]>();
     for(const session of sessions.filter(item=>item.finishedAt).slice().sort((a,b)=>Date.parse(b.startedAt)-Date.parse(a.startedAt))){
       const perSession=new Map<string,{max:number;reps:number}>();
-      for(const set of session.sets){if(set.kind==='warmup')continue;const exercise=session.exercises[set.exerciseIndex];if(!exercise)continue;const row=perSession.get(exercise.name)||{max:0,reps:0};row.max=Math.max(row.max,set.loadKg);if(completedSetUnit(exercise.reps)==='reps')row.reps=Math.max(row.reps,set.value);perSession.set(exercise.name,row);}
+      for(const set of session.sets){if(set.kind==='warmup')continue;const exercise=session.exercises[set.exerciseIndex];if(!exercise)continue;const row=perSession.get(exercise.name)||{max:0,reps:0};row.max=Math.max(row.max,set.loadKg);if(set.unit==='reps')row.reps=Math.max(row.reps,set.value);perSession.set(exercise.name,row);}
       for(const [name,row] of perSession){const list=grouped.get(name)||[];list.push({name,date:session.startedAt,max:row.max,reps:row.reps});grouped.set(name,list);}
     }
     return [...grouped.values()].filter(items=>items.length>1).map(items=>({name:items[0].name,current:items[0],previous:items[1],change:items[0].max-items[1].max})).slice(0,8);

@@ -29,6 +29,21 @@ import { InvestmentNewsCard } from './InvestmentNewsCard';
 import { FinanceMonthPicker } from './FinanceMonthPicker';
 
 type FinanceView = 'summary' | 'budget' | 'goals' | 'reports' | 'investments' | 'exchange' | 'cards' | 'installments' | 'entries' | 'review' | 'manage' | 'reconciliation';
+const financeWrites = new Map<string, Promise<void>>();
+const pendingFinanceKey = (userId: string) => `tuudo.finance.pending.v1.${userId}`;
+
+function readPendingFinance(userId: string) {
+  try { return localStorage.getItem(pendingFinanceKey(userId)); }
+  catch { return null; }
+}
+
+function queueFinanceWrite(userId: string, write: () => Promise<void>) {
+  const task = (financeWrites.get(userId) ?? Promise.resolve()).catch(() => {}).then(write);
+  financeWrites.set(userId, task);
+  const release = () => { if (financeWrites.get(userId) === task) financeWrites.delete(userId); };
+  void task.then(release, release);
+  return task;
+}
 function viewFromParameter(value: string | null): FinanceView {
   if (value === 'quick') return 'entries';
   if (value === 'summary' || value === 'budget' || value === 'goals' || value === 'reports' || value === 'investments' || value === 'exchange' || value === 'cards' || value === 'installments' || value === 'entries' || value === 'review' || value === 'manage' || value === 'reconciliation') return value;
@@ -119,6 +134,7 @@ export function FinanceScreen() {
   const financeSync=financeSyncRecord.userId===userId?financeSyncRecord.value:userId?'loading':'idle';
   const setFinanceSync=useCallback((value:'idle'|'loading'|'saving'|'saved'|'error')=>setFinanceSyncRecord({userId,value}),[userId]);
   const [saveAttempt, setSaveAttempt] = useState(0);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [loadedSnapshotFor, setLoadedSnapshotFor] = useState<string | null>(null);
   const savedSnapshot = useRef<FinanceData | null>(null);
   const ledger = useRef<HTMLElement>(null);
@@ -135,49 +151,57 @@ export function FinanceScreen() {
     const currentUserId = userId;
     if (!currentUserId || !client) return;
     let active = true;
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 8000);
+    const pendingAtStart = readPendingFinance(currentUserId);
     savedSnapshot.current = null;
-    void Promise.resolve(client.from('finance_snapshots').select('state').eq('user_id', currentUserId).maybeSingle())
+    setFinanceSync('loading');
+    void Promise.resolve(client.from('finance_snapshots').select('state').eq('user_id', currentUserId).abortSignal(controller.signal).maybeSingle())
       .then(async ({ data: row, error }) => {
         if (!active) return;
-        if (error) { setFinanceSync('error'); return; }
-        if (row?.state) {
-          try {
-            const { validateFinanceSnapshot } = await import('../data/backup');
-            const snapshot = validateFinanceSnapshot(row.state);
-            if (!active) return;
-            const loaded = { ...snapshot, imported: true, balanceDate: snapshot.balanceDate ?? null };
-            savedSnapshot.current = loaded;
-            setData(loaded);
-          } catch { if (active) setFinanceSync('error'); return; }
-        } else {
-          savedSnapshot.current = emptyFinance;
-          setData(emptyFinance);
-        }
+        const pending = readPendingFinance(currentUserId);
+        if (error && !pending && !pendingAtStart) { setFinanceSync('error'); return; }
+        const { validateFinanceSnapshot } = await import('../data/backup');
+        if (!active) return;
+        const remote = row?.state ? { ...validateFinanceSnapshot(row.state), imported: true } : emptyFinance;
+        const draft = pending ?? pendingAtStart;
+        const loaded = draft ? validateFinanceSnapshot(JSON.parse(draft)) : remote;
+        savedSnapshot.current = pending ? remote : loaded;
+        setData(loaded);
         setLoadedSnapshotFor(currentUserId);
         setFinanceSync('saved');
-      }).catch(() => active && setFinanceSync('error'));
-    return () => { active = false; };
-  }, [userId, setData, setFinanceSync]);
-  useEffect(() => {
+      }).catch(() => active && setFinanceSync('error')).finally(() => window.clearTimeout(timeout));
+    return () => { active = false; window.clearTimeout(timeout); controller.abort(); };
+  }, [userId, setData, setFinanceSync, loadAttempt]);
+  useLayoutEffect(() => {
     const client = supabase;
     const currentUserId = userId;
     if (!currentUserId || !client || loadedSnapshotFor !== currentUserId || !savedSnapshot.current || data === savedSnapshot.current) return;
     let active = true;
-    const timer = window.setTimeout(() => {
-      setFinanceSync('saving');
-      void import('../data/backup').then(({ validateFinanceSnapshot }) => {
-        const validData = validateFinanceSnapshot(data);
-        return client.from('finance_snapshots').upsert({ user_id: currentUserId, schema_version: 1, state: validData as unknown as Record<string, unknown> }, { onConflict: 'user_id' });
-      })
-        .then(({ error }) => {
-          if (!active) return;
-          if (!error) savedSnapshot.current = data;
-          setFinanceSync(error ? 'error' : 'saved');
-        })
-        .catch(() => { if (active) setFinanceSync('error'); });
-    }, 650);
-    return () => { active = false; window.clearTimeout(timer); };
+    const serialized = JSON.stringify(data);
+    try { localStorage.setItem(pendingFinanceKey(currentUserId), serialized); } catch { /* Attempt remote save even when device storage is full. */ }
+    setFinanceSync('saving');
+    void queueFinanceWrite(currentUserId, async () => {
+      const { validateFinanceSnapshot } = await import('../data/backup');
+      const validData = validateFinanceSnapshot(data);
+      const { error } = await client.from('finance_snapshots').upsert({ user_id: currentUserId, schema_version: 1, state: validData as unknown as Record<string, unknown> }, { onConflict: 'user_id' }).abortSignal(AbortSignal.timeout(8000));
+      if (error) throw error;
+      try {
+        if (readPendingFinance(currentUserId) === serialized) localStorage.removeItem(pendingFinanceKey(currentUserId));
+      } catch { /* A later visit can retry a draft the browser retained. */ }
+    }).then(() => {
+      if (!active) return;
+      savedSnapshot.current = data;
+      setFinanceSync('saved');
+    }).catch(() => { if (active) setFinanceSync('error'); });
+    return () => { active = false; };
   }, [userId, data, loadedSnapshotFor, saveAttempt, setFinanceSync]);
+  useEffect(() => {
+    if (!userId) return;
+    const retry = () => { if (readPendingFinance(userId)) setSaveAttempt(value => value + 1); };
+    window.addEventListener('online', retry);
+    return () => window.removeEventListener('online', retry);
+  }, [userId]);
   const isInvestmentAccount = (id: string, name: string) =>
     /nomad|rico/i.test(name) || data.investments?.some(item => item.accountId === id) === true ||
     data.investmentOperations?.some(item => item.accountId === id) === true;
@@ -229,7 +253,7 @@ export function FinanceScreen() {
     if (initialView === 'quick') setSearchParams({ view: 'entries' }, { replace: true });
   }
   const snapshotReady = loadedSnapshotFor === (userId ?? null);
-  if (!snapshotReady && financeSync === 'error') return <section className="finance-screen panel" role="alert"><h2>Não foi possível carregar seus dados financeiros</h2><p>Confira sua conexão e tente novamente. Seus dados não foram alterados.</p><button type="button" className="capture" onClick={() => window.location.reload()}>Tentar novamente</button></section>;
+  if (!snapshotReady && financeSync === 'error') return <section className="finance-screen panel" role="alert"><h2>Não foi possível carregar seus dados financeiros</h2><p>Confira sua conexão e tente novamente.</p><button type="button" className="capture" onClick={() => setLoadAttempt(value => value + 1)}>Tentar novamente</button></section>;
   if (!snapshotReady || financeSync === 'loading') return <section className="finance-screen panel" role="status" aria-busy="true">Carregando seus dados financeiros…</section>;
   return <div className="finance-screen" aria-busy={financeSync === 'saving'}>
     {financeSync === 'saving' && <p className="finance-sync-message" role="status">Salvando alterações na sua conta…</p>}

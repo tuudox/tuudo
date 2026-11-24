@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test';
-import {demoFinance} from '../src/features/finance/finance-data';
+import { demoFinance, seedFinanceAccount, selectFinanceView } from './fixtures/finance';
 import {saveCardPurchase} from '../src/features/finance/entry-actions';
 import {suggestInvoiceMonth,materializeRecurring,editCardCharge,deleteCardCharge,refundCardCharge} from '../src/features/finance/card-actions';
 test('open invoice respects closing day, due month and paid records; per-installment amount is not divided again',()=>{
@@ -47,34 +47,34 @@ test('partial refunds preserve original, cap duplicate refunds and delete along 
   expect(grouped.accounts).toEqual(demoFinance.accounts);
 });
 test('card row actions edit, refund and explicitly confirm deletion in the test session',async({page})=>{
-  await page.addInitScript(()=>sessionStorage.setItem('tuudo.demo','true'));
+  await seedFinanceAccount(page);
   await page.setViewportSize({width:390,height:844});
   await page.goto('/financas');
-  await page.getByRole('button',{name:'Faturas',exact:true}).click();
+  await selectFinanceView(page,'Faturas');
   await page.getByRole('button',{name:'Editar compra Supermercado',exact:true}).click();
   const dialog=page.getByRole('dialog');
   await dialog.getByLabel('Valor por lançamento').fill('30000');
-  await dialog.getByRole('button',{name:'Salvar alterações de teste'}).click();
+  await dialog.getByRole('button',{name:'Salvar alterações'}).click();
   await expect(page.locator('.finance-movement').filter({hasText:'Supermercado'})).toContainText('300,00');
   await page.getByRole('button',{name:'Estornar compra Supermercado',exact:true}).click();
   await dialog.getByLabel('Valor do estorno').fill('5000');
   await dialog.getByLabel('Fatura do crédito').fill('2026-10');
-  await dialog.getByRole('button',{name:'Registrar crédito de teste'}).click();
+  await dialog.getByRole('button',{name:'Registrar crédito'}).click();
   await expect(page.getByRole('heading',{name:'Estorno · Supermercado',exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Excluir compra Supermercado',exact:true}).click();
   await expect(dialog).toContainText('Confirme a exclusão');
   await dialog.getByRole('button',{name:'Cancelar',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Supermercado',exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Excluir compra Supermercado',exact:true}).click();
-  await dialog.getByRole('button',{name:'Confirmar exclusão de teste'}).click();
+  await dialog.getByRole('button',{name:'Confirmar exclusão'}).click();
   await expect(page.getByRole('heading',{name:'Supermercado',exact:true})).toHaveCount(0);
   await expect(page.getByRole('heading',{name:'Estorno · Supermercado',exact:true})).toHaveCount(0);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
 test('suggestion restores account and amount; paid card uses next invoice and monthly mode is not installment',async({page})=>{
-  await page.addInitScript(()=>sessionStorage.setItem('tuudo.demo','true'));
+  await seedFinanceAccount(page);
   await page.goto('/financas');
-  await page.getByRole('button',{name:'Lançamentos',exact:true}).click();
+  await selectFinanceView(page,'Lançamentos');
   await page.getByRole('button',{name:'Novo lançamento',exact:true}).click();
   const dialog=page.getByRole('dialog');
   await dialog.getByLabel('Conta',{exact:true}).selectOption('b');
@@ -83,14 +83,14 @@ test('suggestion restores account and amount; paid card uses next invoice and mo
   await expect(dialog.getByLabel('Conta',{exact:true})).toHaveValue('a');
   await expect(dialog.getByLabel('Valor',{exact:true})).toHaveValue('186,90');
   await dialog.getByLabel('Tipo',{exact:true}).selectOption('cartao');
-  await dialog.getByLabel('Data',{exact:true}).fill('2026-10-17');
+  await dialog.getByLabel('Data da compra',{exact:true}).fill('2026-10-17');
   await dialog.getByLabel('Cartão da compra').selectOption('card-b');
-  await expect(dialog.getByLabel('Primeira fatura')).toHaveValue('2026-11');
+  await expect(dialog.getByLabel('Fatura',{exact:true})).toHaveValue('2026-11');
   await dialog.getByLabel('Forma de cobrança').selectOption('recurring');
   await expect(dialog.getByLabel('Parcelas',{exact:true})).toHaveCount(0);
   await dialog.getByLabel('Descrição',{exact:true}).fill('Mensalidade academia teste');
   await dialog.getByLabel('Valor mensal').fill('9900');
-  await dialog.getByRole('button',{name:'Salvar teste'}).click();
+  await dialog.getByRole('button',{name:'Salvar lançamento'}).click();
   await expect(page.getByRole('heading',{name:'Faturas de novembro de 2026',exact:true})).toBeVisible();
   await expect(page.locator('.finance-movement').filter({hasText:'Mensalidade academia teste'})).toContainText('Recorrente mensal');
   await expect(page.locator('.finance-movement').filter({hasText:'Mensalidade academia teste'})).toContainText('99,00');

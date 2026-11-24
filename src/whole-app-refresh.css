@@ -37,6 +37,10 @@ html[data-theme="dark"] body { background: var(--canvas); color: var(--ink); }
 .sidebar nav a.active { background: var(--app-accent); color: #19252b; }
 html[data-theme="dark"] .sidebar nav a.active { background: var(--app-accent); color: #19252b; }
 .workspace > header { background: var(--canvas); color: var(--muted); border-color: var(--line); }
+@media (max-width:350px) {
+  .workspace > header .header-capture { width:44px; min-width:44px; justify-content:center; padding-inline:0; }
+  .workspace > header .header-capture > span { display:none; }
+}
 .workspace > main { color: var(--ink); }
 .workspace .heading h1 { color: var(--ink); }
 .workspace .heading h1 span { color: var(--app-accent); }
@@ -507,7 +511,8 @@ html[data-theme="dark"] .workspace:not(:has(.workout-screen)) {
 .workspace:not(:has(.workout-screen)) .finance-screen .finance-month { justify-content: center; }
 .workspace:not(:has(.workout-screen)) .finance-screen .finance-month>button.finance-month-choice { display: inline-flex !important; width: max-content !important; height: auto !important; min-width: 0 !important; max-width: 100%; flex: 0 1 auto; border: 0 !important; border-radius: 0 !important; padding: 0 !important; background: transparent !important; }
 .workspace:not(:has(.workout-screen)) .finance-screen .finance-month h2 { margin: 0; color: var(--ink); font-size: 19px; line-height: 1.2; white-space: nowrap; }
-.workspace:not(:has(.workout-screen)) .finance-screen .finance-month button { width: 36px; height: 36px; border-radius: 12px; }
+.workspace:not(:has(.workout-screen)) .finance-screen .finance-month > button:not(.finance-month-choice) { flex:0 0 44px; width:44px; height:44px; border-radius:12px; }
+.workspace:not(:has(.workout-screen)) .finance-screen .finance-month-choice-title > span { white-space:normal; text-align:center; }
 .workspace:not(:has(.workout-screen)) .finance-screen .finance-global-filters { display: grid; grid-template-columns: minmax(0,1fr) 88px; gap: 9px; }
 .workspace:not(:has(.workout-screen)) .finance-screen > .finance-period .finance-global-filters { width: min(100%,560px); justify-self: center; }
 .workspace:not(:has(.workout-screen)) .finance-screen .finance-global-filters label { min-width: 0; }

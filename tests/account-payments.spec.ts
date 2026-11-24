@@ -1,5 +1,6 @@
 import {test,expect} from '@playwright/test';
-import {demoFinance,invoiceOutstanding,projectBalance} from '../src/features/finance/finance-data';
+import { demoFinance, seedFinanceAccount, selectFinanceView } from './fixtures/finance';
+import {invoiceOutstanding,projectBalance} from '../src/features/finance/finance-data';
 import {saveAccount,removeAccount,saveCard,removeCard} from '../src/features/finance/account-actions';
 import {payInvoice,confirmInvoicePayment,type InvoicePaymentInput} from '../src/features/finance/payment-actions';
 import {suggestInvoiceMonth} from '../src/features/finance/card-actions';
@@ -48,7 +49,7 @@ test('management preserves history and balances, validates default account, dele
   expect(withDefault.cards[0].defaultAccountId).toBe('b');
 });
 test('mobile management sets default, payment override with adjustment settles invoice and preserves next default',async({page})=>{
-  await page.addInitScript(()=>sessionStorage.setItem('tuudo.demo','true'));
+  await seedFinanceAccount(page);
   await page.setViewportSize({width:390,height:844});
   await page.goto('/financas');
   await page.getByRole('link',{name:'Mais',exact:true}).click();
@@ -62,7 +63,7 @@ test('mobile management sets default, payment override with adjustment settles i
   await page.getByLabel('Conta padrão da fatura',{exact:true}).selectOption('a');
   await page.getByRole('button',{name:'Salvar cadastro',exact:true}).click();
   await page.getByRole('link',{name:'Finanças',exact:true}).click();
-  await page.getByRole('button',{name:'Faturas',exact:true}).click();
+  await selectFinanceView(page,'Faturas');
   await page.getByRole('button',{name:'Ver fatura de Cartão do dia a dia',exact:true}).click();
   const pay=page.getByRole('button',{name:'Pagar fatura',exact:true});
   await expect(pay).toBeInViewport();await pay.click();
@@ -79,6 +80,5 @@ test('mobile management sets default, payment override with adjustment settles i
   await page.getByRole('button',{name:'Pagar fatura',exact:true}).click();
   await expect(page.getByLabel('Conta de pagamento',{exact:true})).toHaveValue('a');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
-  await page.screenshot({path:'docs/validation/pagamento-fatura-mobile.png'});
   await page.getByRole('button',{name:'Cancelar',exact:true}).click();
 });

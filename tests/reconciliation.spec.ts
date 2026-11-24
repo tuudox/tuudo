@@ -1,5 +1,6 @@
 import {test,expect} from '@playwright/test';
-import {demoFinance,projectBalance,invoiceOutstanding} from '../src/features/finance/finance-data';
+import { demoFinance, seedFinanceAccount, selectFinanceView } from './fixtures/finance';
+import {projectBalance,invoiceOutstanding} from '../src/features/finance/finance-data';
 import {saveEntry} from '../src/features/finance/entry-actions';
 
 test('invoice projection avoids duplicate pending and paid debits; refunds reduce outstanding',()=>{
@@ -24,10 +25,10 @@ test('invoice projection avoids duplicate pending and paid debits; refunds reduc
 });
 
 test('reconcile a card, record partial payment and verify balance and mobile layout',async({page})=>{
-  await page.addInitScript(()=>sessionStorage.setItem('tuudo.demo','true'));
+  await seedFinanceAccount(page);
   await page.setViewportSize({width:390,height:844});
   await page.goto('/financas');
-  await page.getByRole('button',{name:'Faturas',exact:true}).click();
+  await selectFinanceView(page,'Faturas');
   await page.getByRole('button',{name:'Ver fatura de Cartão do dia a dia',exact:true}).click();
   await page.getByRole('button',{name:'Pagar fatura',exact:true}).click();
   await page.getByLabel('Conta de pagamento',{exact:true}).selectOption('a');
@@ -39,7 +40,7 @@ test('reconcile a card, record partial payment and verify balance and mobile lay
   await page.getByText('Conferir pagamentos, conta desta fatura e ajustes',{exact:true}).click();
   await expect(page.getByText('Pagamentos vinculados',{exact:true})).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
-  await page.getByRole('button',{name:'Resumo e contas',exact:true}).click();
+  await selectFinanceView(page,'Resumo e contas');
   await expect(page.locator('.finance-account-grid article').first()).toContainText('8.320,50');
-  await expect(page.locator('.finance-projection strong')).toHaveText(/19.264,20/);
+  await expect(page.locator('.finance-projection strong').first()).toHaveText(/19.264,20/);
 });

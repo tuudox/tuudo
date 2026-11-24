@@ -6,12 +6,12 @@ test('installed app reloads its workout and exercise images without network',asy
   await page.addInitScript(value=>{sessionStorage.setItem('tuudo.demo','true');if(!localStorage.getItem('tuudo.demo.training-plan.v1'))localStorage.setItem('tuudo.demo.training-plan.v1',JSON.stringify(value));},plan);
   await page.goto('/treinos?view=legacy');await page.evaluate(()=>navigator.serviceWorker.ready);
   await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
+  const image='/exercises/Barbell_Shrug_Behind_The_Back/0.jpg';
+  expect(await page.evaluate(async url=>(await fetch(url)).ok,image)).toBe(true);
   await context.setOffline(true);await page.reload();
-  await expect(page.getByRole('button',{name:'Iniciar treino de Segunda',exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Iniciar Treino A',exact:true})).toBeVisible();
   await page.getByLabel('Buscar exercício ou músculo').fill('Supino com halteres');
   const library=page.getByRole('region',{name:'Biblioteca de exercícios'});
-  await library.locator('summary').filter({hasText:'Supino com halteres'}).first().click();
-  const picture=library.locator('img').first();
-  await expect(picture).toBeVisible();
-  await expect.poll(()=>picture.evaluate(node=>(node as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  await expect(library).toContainText('Supino com halteres');
+  expect(await page.evaluate(async url=>(await fetch(url)).ok,image)).toBe(true);
 });

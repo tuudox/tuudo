@@ -40,7 +40,7 @@ test('exercise controls remain responsive while an online save is stalled',async
   const form=page.locator('.workout-set-form').first();
   await form.getByLabel('Quantidade').fill('10');
   await form.getByLabel('Carga (kg)').fill('20');
-  await form.getByRole('button',{name:'Concluir série 1'}).click();
+  await page.getByRole('button',{name:/Concluir série 1/}).click();
   await expect(player.locator('.workout-player-rest')).toBeVisible();
   const saved=await page.evaluate(id=>JSON.parse(localStorage.getItem(`tuudo.training.offline.v1.${id}`)!).state,userId);
   expect(saved.sessions[0].sets).toHaveLength(1);
@@ -75,7 +75,7 @@ test('main workout screen exposes a Supabase plan update when the local copy has
   await expect(page.getByRole('heading',{name:'A ficha da sua conta foi atualizada'})).toBeVisible();
   await page.getByRole('button',{name:'Usar versão da conta'}).click();
   await expect(page.getByRole('heading',{name:'Nova ficha da conta'})).toBeVisible();
-  await expect(page.getByRole('status')).toContainText('Versão da conta carregada.');
+  await expect(page.getByRole('status').filter({hasText:'Versão da conta carregada.'})).toBeVisible();
   expect(await page.evaluate(id=>JSON.parse(localStorage.getItem(`tuudo.training.offline.v1.${id}`)!).dirty,userId)).toBe(false);
 });
 
@@ -121,4 +121,28 @@ test('saves an exercise photo to the account when local storage is full',async({
   await expect(page.locator('.workout-status')).toContainText('Salvo na conta');
   const photo=state.customExercises?.find(item=>item.id===state.days[0].exercises[0].customExerciseId)?.imageDataUrl;
   expect(photo?.startsWith('data:image/jpeg;base64,')).toBe(true);
+});
+
+test('cached workout stays usable while the account read stalls',async({page})=>{
+  const plan=createTrainingPlan({goal:'strength',frequency:2,weekdays:[1,4],setup:'full_gym',focus:[],experience:'beginner'});
+  const userId='55555555-5555-4555-8555-555555555555';
+  const stamp='2026-10-19T00:00:00.000Z';
+  await page.addInitScript(({id,state,base})=>{
+    const user={id,aud:'authenticated',role:'authenticated',email:'test@example.invalid',app_metadata:{provider:'email'},user_metadata:{}};
+    localStorage.setItem('tuudo.auth.v1',JSON.stringify({access_token:'test.fake.signature',refresh_token:'test-refresh',token_type:'bearer',expires_at:4102444800,user}));
+    localStorage.setItem('tuudo.training.offline.v1.'+id,JSON.stringify({state,base,dirty:false}));
+  },{id:userId,state:plan,base:stamp});
+  await page.route('https://iqsuankjqwpklwvlnfgy.supabase.co/**',route=>route.fulfill({json:[]}));
+  let reads=0;
+  await page.route('**/rest/v1/training_plans*',()=>{reads++;return new Promise(()=>{});});
+  await page.goto('/treinos');
+  await expect.poll(()=>reads).toBeGreaterThan(0);
+  await page.locator('.wm-today').getByText('Iniciar treino',{exact:true}).click();
+  await expect(page.locator('.workout-player')).toBeVisible();
+  await page.getByRole('spinbutton',{name:/Quantidade.*série 1/}).fill('10');
+  await page.getByRole('button',{name:/Concluir série 1/}).click();
+  await expect(page.getByRole('alert').filter({hasText:'Aguarde a sincronização'})).toHaveCount(0);
+  const cached=await page.evaluate(id=>JSON.parse(localStorage.getItem('tuudo.training.offline.v1.'+id)!),userId);
+  expect(cached.dirty).toBe(true);
+  expect(cached.state.sessions[0].sets).toHaveLength(1);
 });

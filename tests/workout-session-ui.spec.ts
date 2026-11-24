@@ -93,7 +93,7 @@ test('mobile session saves sets, resumes after reload and displays history',asyn
   await targets.getByRole('button',{name:'Restaurar meta'}).click();
   await targets.getByRole('button',{name:'Ver metas ativas'}).click();
   await expect(targets.getByRole('heading',{name:'Completar 10 treinos'})).toBeVisible();
-  await page.getByRole('button',{name:'Iniciar treino de Segunda',exact:true}).click();
+  await page.getByRole('button',{name:'Iniciar Treino A',exact:true}).click();
   const form=page.locator('.workout-set-form').first();
   await form.getByLabel('Quantidade').fill('12');
   await form.getByLabel('Carga (kg)').fill('12,5');
@@ -275,7 +275,7 @@ test('measurement entries and pause controls work on mobile',async({page})=>{
   await page.screenshot({path:'docs/validation/workouts-mobile.png'});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
   await page.goto('/treinos?view=legacy');
-  await page.getByRole('button',{name:'Iniciar treino de Segunda',exact:true}).click();
+  await page.getByRole('button',{name:'Iniciar Treino A',exact:true}).click();
   const form=page.locator('.workout-set-form').first();
   await form.getByLabel('Quantidade').fill('10');
   await form.getByLabel('Carga (kg)').fill('10');
@@ -297,7 +297,7 @@ test('between-set timer stands out and load guidance appears after repeated rep 
   });
   await page.addInitScript(value=>{sessionStorage.setItem('tuudo.demo','true');localStorage.setItem('tuudo.demo.training-plan.v1',JSON.stringify(value));},plan);
   await page.goto('/treinos?view=legacy');
-  await page.getByRole('button',{name:'Iniciar treino de Segunda',exact:true}).click();
+  await page.getByRole('button',{name:'Iniciar Treino A',exact:true}).click();
   await expect(page.locator('.workout-progression-session-note')).toContainText('topo das repetições em dois treinos');
   const form=page.locator('.workout-set-form').first();
   await form.getByLabel('Quantidade').fill('10');
@@ -323,7 +323,7 @@ test('replacing a partially completed exercise keeps completed sets with the ori
   const plan=createTrainingPlan({goal:'hypertrophy',frequency:3,weekdays:[1,3,5],setup:'full_gym',focus:[],experience:'beginner'});
   await page.addInitScript(value=>{sessionStorage.setItem('tuudo.demo','true');localStorage.setItem('tuudo.demo.training-plan.v1',JSON.stringify(value));},plan);
   await page.goto('/treinos?view=legacy');
-  await page.getByRole('button',{name:'Iniciar treino de Segunda',exact:true}).click();
+  await page.getByRole('button',{name:'Iniciar Treino A',exact:true}).click();
   const originalName=plan.days[0].exercises[0].name;
   const firstCard=page.locator('.workout-player-exercise-card').first();
   const firstSet=firstCard.locator('.workout-set-form').first();
@@ -349,7 +349,7 @@ test('replacement search can find strength exercises outside the suggested muscl
   plan.days[0].exercises[0].name='Supino com halteres';
   await page.addInitScript(value=>{sessionStorage.setItem('tuudo.demo','true');localStorage.setItem('tuudo.demo.training-plan.v1',JSON.stringify(value));},plan);
   await page.goto('/treinos?view=legacy');
-  await page.getByRole('button',{name:'Iniciar treino de Segunda',exact:true}).click();
+  await page.getByRole('button',{name:'Iniciar Treino A',exact:true}).click();
   await page.getByRole('button',{name:'Trocar exercício Supino com halteres'}).click();
   const dialog=page.getByRole('dialog',{name:'Trocar exercício'});
   const picker=dialog.locator('.exercise-picker');
@@ -366,7 +366,7 @@ test('mobile workout follows the set-card layout, keeps exercise images and cont
   await page.goto('/treinos?view=legacy');
   await expect(page.getByRole('button',{name:'Ativar avisos de treino'})).toBeVisible();
   await expect(page.locator('.workout-day').first()).toContainText('Treino A');
-  await page.getByRole('button',{name:'Iniciar treino de Segunda',exact:true}).click();
+  await page.getByRole('button',{name:'Iniciar Treino A',exact:true}).click();
   const plannedSetCount=plan.days[0].exercises[0].sets;
   await expect(page.locator('.workout-set-form')).toHaveCount(plannedSetCount);
   await expect(page.locator('.workout-player-card-head h4').first()).toBeInViewport();

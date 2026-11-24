@@ -45,7 +45,7 @@ export default defineConfig({
       },
       injectManifest: {
         globPatterns: ["**/*.{js,css,html,png,jpg,woff2,svg}"],
-        globIgnores: ["**/exercises/**", "**/workouts/muscle-atlas-pair.png", "**/assets/exercise-catalog-*.js", "**/assets/wger-exercise-catalog-*.js"],
+        globIgnores: ["**/exercises/**", "**/workouts/muscle-atlas-pair.png"],
       },
       integration: {
         configureCustomSWViteBuild(options) {

@@ -287,7 +287,7 @@ function AppContent() {
             <span className="header-symbol">✳</span> Sua vida, por inteiro.
           </span>
           <div className="header-actions">
-            <button type="button" className="capture global-search-trigger" onClick={() => setSearchOpen(true)}><Search size={17}/><span>Buscar</span><kbd>Ctrl K</kbd></button>
+            <button type="button" className="capture global-search-trigger" aria-label="Buscar" onClick={() => setSearchOpen(true)}><Search size={17}/><span>Buscar</span><kbd>Ctrl K</kbd></button>
             <button type="button" className="icon-button theme-toggle" aria-label="Alternar tema" aria-pressed={preferences.theme === 'dark'} title={preferences.theme === 'dark' ? 'Usar modo claro' : 'Ativar modo escuro'} onClick={() => updateUiPreferences({ theme: preferences.theme === 'dark' ? 'light' : 'dark' })}>{preferences.theme === 'dark' ? <Sun size={19}/> : <Moon size={19}/>}</button>
             <button
               type="button"
@@ -298,12 +298,13 @@ function AppContent() {
               onClick={() => updateUiPreferences({ hideValues: !preferences.hideValues })}
             >{preferences.hideValues ? <EyeOff size={19}/> : <Eye size={19}/>}</button>
             <button
-              className="capture"
+              className="capture header-capture"
+              aria-label="Captura rápida"
               onClick={() => setCapture(true)}
               disabled={loading || busy || Boolean(error)}
             >
               <Plus size={18} />
-              Captura rápida
+              <span>Captura rápida</span>
             </button>
             <button
               className="capture account-exit"

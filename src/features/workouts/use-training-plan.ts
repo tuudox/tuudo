@@ -16,11 +16,11 @@ export function useTrainingPlan(userId:string|undefined){
   const writingDirectlyRef=useRef(false);
   const [plan,setPlan]=useState<TrainingPlan|null>(initialCache?.state||null);
   const [pendingSync,setPendingSync]=useState(Boolean(initialCache?.dirty));
-  const [loading,setLoading]=useState(Boolean(userId));
+  const [loading,setLoading]=useState(Boolean(userId&&!initialCache));
   const [error,setError]=useState(''),[status,setStatus]=useState('');
   const [conflict,setConflict]=useState<{remote:TrainingPlan|null;stamp:string|null}|null>(null);
-  async function syncPending(){
-    if(!userId||!supabase||syncingRef.current||readingRef.current||conflict||!navigator.onLine)return;
+  async function syncPending(verified=false){
+    if(!userId||!supabase||syncingRef.current||readingRef.current||(!verified&&conflict)||!navigator.onLine)return;
     syncingRef.current=true;
     try{
       while(navigator.onLine){
@@ -62,10 +62,11 @@ export function useTrainingPlan(userId:string|undefined){
     readingRef.current=true;setError('');
     try{
     if(!userId||!supabase){setLoading(false);return;}
+    if(!navigator.onLine){setLoading(false);setStatus('Sem internet. Alterações serão guardadas neste aparelho até reconectar.');return;}
+    const {data,error:loadError}=await supabase.from('training_plans').select('state,updated_at').eq('user_id',userId).abortSignal(AbortSignal.timeout(8000)).maybeSingle();
+    // Local changes can be saved while this request is pending.
     const cached=read(userId);
-    if(!navigator.onLine){setPlan(cached?.state||null);setLoading(false);setStatus('Sem internet. Alterações serão guardadas neste aparelho até reconectar.');return;}
-    const {data,error:loadError}=await supabase.from('training_plans').select('state,updated_at').eq('user_id',userId).maybeSingle();
-    if(loadError){setPlan(cached?.state||null);setError('Não foi possível atualizar a conta. O último planejamento deste aparelho está disponível.');setLoading(false);return;}
+    if(loadError){setError(cached?'Não foi possível atualizar a conta. O planejamento deste aparelho está disponível.':'Não foi possível carregar o planejamento da conta. Tente sincronizar novamente.');return;}
     try{
       const remote=data?.state?validateTrainingPlan(data.state):null;
       if(cached?.dirty){
@@ -73,16 +74,17 @@ export function useTrainingPlan(userId:string|undefined){
         if(cached.base!==(data?.updated_at||null)){
         if(remote&&JSON.stringify(remote)===JSON.stringify(cached.state)){
             setPendingSync(false);
+            setConflict(null);
             baseRef.current=data?.updated_at||null;
             localStorage.setItem(key(userId),JSON.stringify({state:cached.state,base:baseRef.current,dirty:false}));
             setStatus('Treino sincronizado na conta TUUDO.');
           }else{setPendingSync(true);setConflict({remote,stamp:data?.updated_at||null});setStatus('Existem alterações na conta e neste aparelho. Escolha qual versão manter.');}
         }
-        else {setPendingSync(true);baseRef.current=data?.updated_at||null;setStatus('Treino salvo neste aparelho; sincronizando…');window.setTimeout(()=>void syncPending(),0);}
+        else {setPendingSync(true);setConflict(null);baseRef.current=data?.updated_at||null;setStatus('Treino salvo neste aparelho; sincronizando…');window.setTimeout(()=>void syncPending(true),0);}
       }else{setPendingSync(false);baseRef.current=data?.updated_at||null;setPlan(remote);if(remote){try{localStorage.setItem(key(userId),JSON.stringify({state:remote,base:data!.updated_at,dirty:false}));}catch{setStatus('Conta carregada. Falta espaço para guardar uma cópia offline neste aparelho.');}}}
     }catch(reason){setError(reason instanceof Error?reason.message:'Planejamento inválido.');}
-    setLoading(false);
-    }finally{readingRef.current=false;}
+    }catch{setError('Não foi possível atualizar a conta. Tente sincronizar novamente.');}
+    finally{readingRef.current=false;setLoading(false);}
   }
   const refresh=useEffectEvent(()=>{void load();});
   useEffect(()=>{
@@ -102,6 +104,11 @@ export function useTrainingPlan(userId:string|undefined){
       document.removeEventListener('visibilitychange',onVisible);
     };
   },[userId]);
+  useEffect(()=>{
+    if(!userId||!pendingSync||conflict)return;
+    const timer=window.setInterval(refresh,10000);
+    return()=>window.clearInterval(timer);
+  },[userId,pendingSync,conflict]);
   async function write(next:TrainingPlan,base:string|null,conditional=false){
     if(!userId||!supabase)throw new Error('Conta indisponível.');
     const stamp=new Date().toISOString();
@@ -118,7 +125,7 @@ export function useTrainingPlan(userId:string|undefined){
     }
   }
   async function persist(value:TrainingPlan){
-    if(readingRef.current||writingDirectlyRef.current)throw new Error('Aguarde a sincronização terminar e tente salvar novamente. Seus campos em preenchimento continuam neste aparelho.');
+    if(writingDirectlyRef.current)throw new Error('Aguarde a gravação na conta terminar e tente novamente.');
     const next=validateTrainingPlan(value);
     if(!userId){localStorage.setItem(demoKey,JSON.stringify(next));setPlan(next);setPendingSync(false);setStatus('Salvo neste dispositivo.');return;}
     const cached=read(userId);
@@ -128,7 +135,7 @@ export function useTrainingPlan(userId:string|undefined){
     }catch(reason){
       if(!(reason instanceof DOMException)||reason.name!=='QuotaExceededError')throw reason;
       if(!navigator.onLine)throw new Error('Sem espaço para salvar neste aparelho. Reconecte à internet e tente salvar na conta.');
-      if(conflict||syncingRef.current)throw new Error('Sem espaço para a cópia local. Aguarde a sincronização da conta antes de salvar novamente.');
+      if(conflict||syncingRef.current||readingRef.current)throw new Error('Sem espaço para a cópia local. Aguarde a sincronização da conta antes de salvar novamente.');
       writingDirectlyRef.current=true;
       syncingRef.current=true;
       try{await write(next,base,Boolean(base));}

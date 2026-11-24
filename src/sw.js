@@ -10,11 +10,30 @@ const offlineAppShell = createHandlerBoundToURL('/index.html');
 registerRoute(new NavigationRoute(async ({ request, event }) => {
   // Prefer the live app shell so installed PWAs don't keep an older UI after deployment.
   try {
-    const response = await fetch(request, { cache: 'no-store' });
+    const response = await fetch(request, { cache: 'no-store', signal: AbortSignal.timeout(3000) });
     if (response.ok) return response;
   } catch { /* Fall back to the precached shell while offline. */ }
   return offlineAppShell({ request, event });
 }, { denylist: [/^\/estudos(?:\/|$)/] }));
+
+registerRoute(({ url, sameOrigin }) => sameOrigin && /^\/exercises\/[^/]+\/\d+\.jpg$/.test(url.pathname), async ({ request }) => {
+  try {
+    const cache = await caches.open('tuudo-exercise-images-v1');
+    const cached = await cache.match(request);
+    if (cached) return cached;
+    const response = await fetch(request);
+    if (response.ok) {
+      try {
+        await cache.put(request, response.clone());
+        const keys = await cache.keys();
+        await Promise.all(keys.slice(0, Math.max(0, keys.length - 250)).map(key => cache.delete(key)));
+      } catch { /* The online image remains available when storage is full. */ }
+    }
+    return response;
+  } catch {
+    return Response.error();
+  }
+});
 
 self.addEventListener('push', event => {
   let payload = {};
