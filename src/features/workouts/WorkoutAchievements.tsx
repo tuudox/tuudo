@@ -2,12 +2,31 @@ import { useWorkoutClock } from './use-workout-clock';
 import type {TrainingPlan} from './workout-plan';
 import {targetProgress} from './workout-targets';
 import {workoutDate} from './workout-analysis';
+import {workoutGamification} from './workout-gamification';
+import {Award, Check} from 'lucide-react';
 
 export function WorkoutAchievements({plan}:{plan:TrainingPlan}){
   const now=useWorkoutClock();
-  const completed=(plan.sessions||[]).filter(session=>session.finishedAt&&session.sets.some(set=>set.kind!=='warmup')).length;
-  const cardio=(plan.cardio||[]).reduce((sum,item)=>sum+item.minutes,0);
-  const goals=(plan.targets||[]).filter(goal=>targetProgress(goal,plan.sessions||[],workoutDate(now),plan.cardio||[],plan.measures||[]).status==='Alcançada').length;
-  const milestones=[{title:'Primeiro treino registrado',done:completed>=1},{title:'10 treinos no seu ritmo',done:completed>=10},{title:'50 treinos registrados',done:completed>=50},{title:'Primeiros 60 minutos de cardio',done:cardio>=60},{title:'Primeira meta alcançada',done:goals>=1}];
-  return <section className="panel workout-targets"><h3>Suas conquistas</h3><p>Marcos pessoais, sem penalidade por descansar ou interromper uma sequência.</p><ul className="workout-achievements">{milestones.map(item=><li key={item.title}><span aria-hidden="true">{item.done?'✓':'○'}</span> {item.title} — {item.done?'Conquistada':'Em construção'}</li>)}</ul></section>;
+  const sessions=plan.sessions||[];
+  const cardio=plan.cardio||[];
+  const today=workoutDate(now);
+  const {badges}=workoutGamification(sessions,cardio,plan.profile.frequency,new Date(now));
+  const goals=(plan.targets||[]).filter(goal=>targetProgress(goal,sessions,today,cardio,plan.measures||[]).status==='Alcançada');
+  const periodGoals=goals.filter(goal=>!goal.weekly).length;
+  const milestones=[
+    ...badges,
+    {id:'first-goal',title:'Primeira meta alcançada',progress:Math.min(goals.length,1),target:1,unit:'meta',unlocked:goals.length>=1},
+    ...[3,5].map(target=>({id:`goals-${target}`,title:`${target} metas de período alcançadas`,progress:Math.min(periodGoals,target),target,unit:'metas',unlocked:periodGoals>=target})),
+  ];
+  const number=new Intl.NumberFormat('pt-BR',{maximumFractionDigits:1});
+  return <section className="panel workout-targets" aria-labelledby="workout-achievements-title">
+    <h3 id="workout-achievements-title">Suas conquistas</h3>
+    <p>Seu histórico conta para estes marcos. Dias de descanso fazem parte do plano.</p>
+    <ul className="workout-achievements">{milestones.map(item=><li key={item.id} className={item.unlocked?'unlocked':undefined}>
+      <span className="workout-achievement-icon">{item.unlocked?<Check size={17} aria-hidden="true"/>:<Award size={17} aria-hidden="true"/>}</span>
+      <strong>{item.title}</strong>
+      <small>{item.unlocked?'Conquistada':`${number.format(item.progress)}/${number.format(item.target)} ${item.unit}`}</small>
+      {!item.unlocked&&<progress max={item.target} value={item.progress} aria-label={item.title}/>}
+    </li>)}</ul>
+  </section>;
 }

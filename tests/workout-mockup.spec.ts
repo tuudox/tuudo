@@ -172,6 +172,9 @@ test('gamification totals XP, weekly workouts and cardio from recorded activity'
   expect(stats.weeklyCardioMinutes).toBe(20);
   expect(stats.badges.find(badge => badge.id === 'first-workout')?.unlocked).toBe(true);
   expect(stats.badges.find(badge => badge.id === 'cardio-hour')?.progress).toBe(20);
+  expect(stats.badges.find(badge => badge.id === 'seventy-five-workouts')).toMatchObject({ progress: 2, target: 75, unlocked: false });
+  expect(stats.badges.find(badge => badge.id === 'twenty-cardio-hours')).toMatchObject({ progress: 20, target: 1200, unlocked: false });
+  expect(stats.badges.find(badge => badge.id === 'thousand-sets')).toMatchObject({ progress: 2, target: 1000, unlocked: false });
 });
 
 test('gamification counts a partial workout with work sets but excludes empty or warm-up-only sessions', () => {

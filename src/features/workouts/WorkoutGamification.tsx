@@ -4,15 +4,15 @@ import { workoutGamification, xpPerLevel } from './workout-gamification';
 
 export function WorkoutGamification({ plan }: { plan: TrainingPlan }) {
   const progress = workoutGamification(plan.sessions || [], plan.cardio || [], plan.profile.frequency);
-  const nextBadge = (ids: string[]) => {
-    const milestones = ids.map(id => progress.badges.find(badge => badge.id === id)).filter((badge): badge is typeof progress.badges[number] => Boolean(badge));
+  const nextBadge = (unit: string) => {
+    const milestones = progress.badges.filter(badge => badge.unit === unit);
     return milestones.find(badge => !badge.unlocked) || milestones.at(-1);
   };
   const featured = [
     { tone: 'first', Icon: Award, badge: progress.badges.find(badge => badge.id === 'first-workout') },
-    { tone: 'workouts', Icon: Dumbbell, badge: nextBadge(['five-workouts', 'ten-workouts', 'twenty-five-workouts', 'fifty-workouts', 'hundred-workouts']) },
-    { tone: 'sets', Icon: Layers, badge: nextBadge(['hundred-sets', 'two-hundred-fifty-sets', 'five-hundred-sets']) },
-    { tone: 'cardio', Icon: HeartPulse, badge: nextBadge(['cardio-hour', 'five-cardio-hours', 'ten-cardio-hours']) },
+    { tone: 'workouts', Icon: Dumbbell, badge: nextBadge('treinos') },
+    { tone: 'sets', Icon: Layers, badge: nextBadge('séries') },
+    { tone: 'cardio', Icon: HeartPulse, badge: nextBadge('min') },
   ];
   const challengeDone = progress.weeklyWorkouts >= progress.weeklyTarget;
   return <section className="wm-gamification" aria-label="Incentivos de treino">

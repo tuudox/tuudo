@@ -78,12 +78,12 @@ test('mobile session saves sets, resumes after reload and displays history',asyn
   const targets=page.getByRole('region',{name:'Metas mensuráveis'});
   await targets.getByRole('button',{name:'Criar meta'}).click();
   await targets.getByLabel('Prazo',{exact:true}).fill('2099-12-31');
-  await targets.getByLabel('Treinos no período').fill('12');
+  await targets.getByLabel('Meta de treinos').fill('12');
   await targets.getByRole('button',{name:'Salvar meta'}).click();
   await expect(targets.getByRole('heading',{name:'Completar 12 treinos'})).toBeVisible();
   await targets.getByRole('button',{name:'Editar meta',exact:true}).click();
-  await expect(targets.getByLabel('Treinos no período')).toHaveValue('12');
-  await targets.getByLabel('Treinos no período').fill('10');
+  await expect(targets.getByLabel('Meta de treinos')).toHaveValue('12');
+  await targets.getByLabel('Meta de treinos').fill('10');
   await targets.getByRole('button',{name:'Salvar meta'}).click();
   await expect(targets.getByRole('heading',{name:'Completar 10 treinos'})).toBeVisible();
   await targets.getByRole('button',{name:'Arquivar meta',exact:true}).click();
