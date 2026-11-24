@@ -124,7 +124,6 @@ export function WorkoutMockup() {
   const [editingHistoryId, setEditingHistoryId] = useState<string | null>(null);
   const sessions = plan?.sessions || emptySessions;
   const now = useWorkoutClock();
-  const today = new Date(now).getDay();
   const completedSessions = completedWorkoutSessions(sessions);
   const activityDates = new Set([...completedSessions.map(session => localDateKey(session.finishedAt!)), ...(plan?.cardio || []).map(entry => entry.date)]);
   const recoveryRecommendation = plan ? nextRecoveryReadyWorkout(plan.days, sessions, new Date(now)) : undefined;
