@@ -5,6 +5,13 @@ export const monthIndex=(m:string)=>{const [y,n]=m.split('-').map(Number);return
 export function shiftMonth(m:string,delta:number){const i=monthIndex(m)+delta;return `${Math.floor(i/12)}-${String(i%12+1).padStart(2,'0')}`;}
 export function validDate(date:string){return /^\d{4}-\d{2}-\d{2}$/.test(date)&&Number.isFinite(Date.parse(date+'T12:00:00Z'))&&new Date(date+'T12:00:00Z').toISOString().slice(0,10)===date;}
 export const validMonth=(m:string)=>/^\d{4}-(0[1-9]|1[0-2])$/.test(m);
+export function isInvoiceSettled(data:FinanceData,cardId:string,month:string){
+  const debits=data.charges.filter(c=>c.cardId===cardId&&c.month===month&&c.cents>0);
+  if(!debits.length)return false;
+  const hasPayment=data.invoiceLinks?.some(link=>link.cardId===cardId&&link.month===month&&
+    link.movementIds.some(id=>data.movements.some(m=>m.id===id&&m.status==='pago')));
+  return debits.every(c=>c.status==='paga')||Boolean(hasPayment&&invoiceOutstanding(data,cardId,month)===0);
+}
 export function suggestInvoiceMonth(data:FinanceData,cardId:string,date:string){
   const card=data.cards.find(c=>c.id===cardId);
   if(!card||!validDate(date))return '';
@@ -12,10 +19,7 @@ export function suggestInvoiceMonth(data:FinanceData,cardId:string,date:string){
   const lastDay=new Date(Date.UTC(year,month,0)).getUTCDate();
   let candidate=shiftMonth(date.slice(0,7),(day>=Math.min(card.closingDay,lastDay)?1:0)+(card.dueDay<=card.closingDay?1:0));
   for(let i=0;i<120;i++){
-    const rows=data.charges.filter(c=>c.cardId===cardId&&c.month===candidate);
-    const debits=rows.filter(c=>c.cents>0);
-    const paidInSession=data.invoiceLinks?.some(l=>l.cardId===cardId&&l.month===candidate&&l.movementIds.some(id=>data.movements.some(m=>m.id===id&&m.status==='pago')))&&invoiceOutstanding(data,cardId,candidate)===0;
-    if(!debits.length||(!debits.every(c=>c.status==='paga')&&!paidInSession))return candidate;
+    if(!isInvoiceSettled(data,cardId,candidate))return candidate;
     candidate=shiftMonth(candidate,1);
   }
   throw new Error('Não foi possível sugerir a fatura. Confira o cadastro do cartão.');

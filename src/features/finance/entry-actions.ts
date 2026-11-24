@@ -1,5 +1,5 @@
 import type {ExpenseFrequency,ExpensePriority,ExpenseRecurring,FinanceData,Movement,Transfer} from './finance-data';
-import {materializeRecurring,monthIndex,shiftMonth,suggestInvoiceMonth} from './card-actions';
+import {isInvoiceSettled,materializeRecurring,monthIndex,shiftMonth,suggestInvoiceMonth} from './card-actions';
 import {isParentExpenseCategory,isReimbursableExpense,reimbursementClaims} from './reimbursements';
 export type EntryInput = {id:string;type:'receita'|'despesa'|'transferencia';title:string;date:string;cents:number;accountId:string;toId:string;category:string;status:'pago'|'pendente';recurring?:boolean;recurrenceScope?:'one'|'future'|'all';recurringId?:string;occurrenceMonth?:string;expensePriority?:ExpensePriority;expenseFrequency?:ExpenseFrequency;reimbursable?:boolean;reimbursementOf?:string};
 export type ExpenseScope='one'|'future';
@@ -18,7 +18,7 @@ export function maskAmount(value:string) {
   if(digits.length>11) throw new Error('O valor máximo é 999.999.999,99.');
   return digits ? new Intl.NumberFormat('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(digits)/100) : '';
 }
-export type CardPurchaseInput={id:string;cardId:string;title:string;category:string;date:string;month:string;cents:number;installments:number;amountMode?:'total'|'installment';recurring?:boolean;expensePriority?:ExpensePriority;expenseFrequency?:ExpenseFrequency;reimbursable?:boolean};
+export type CardPurchaseInput={id:string;cardId:string;title:string;category:string;date:string;month:string;cents:number;installments:number;amountMode?:'total'|'installment';invoiceOverride?:boolean;recurring?:boolean;expensePriority?:ExpensePriority;expenseFrequency?:ExpenseFrequency;reimbursable?:boolean};
 export function saveCardPurchase(data:FinanceData,input:CardPurchaseInput):FinanceData {
   if(!data.cards.some(c=>c.id===input.cardId&&c.active))throw new Error('Escolha um cartão ativo.');
   const title=input.title.trim();
@@ -29,11 +29,16 @@ export function saveCardPurchase(data:FinanceData,input:CardPurchaseInput):Finan
   if(!Number.isSafeInteger(input.cents)||input.cents<(input.amountMode==='installment'||input.recurring?1:input.installments)||input.cents>99999999999)throw new Error('O valor total deve permitir parcelas de pelo menos um centavo.');
   const reimbursable=Boolean(input.reimbursable||isParentExpenseCategory(input.category));
   if(data.charges.some(c=>c.id.startsWith(`${input.id}-`)))throw new Error('Esta compra já foi registrada.');
-  const earliest=suggestInvoiceMonth(data,input.cardId,input.date);
-  if(input.month<earliest)throw new Error('Esta fatura já está fechada ou paga. A primeira fatura disponível é '+earliest+'.');
+  if(input.invoiceOverride&&isInvoiceSettled(data,input.cardId,input.month))throw new Error('Essa fatura já está paga. Escolha outra fatura.');
+  if(!input.invoiceOverride){
+    const earliest=suggestInvoiceMonth(data,input.cardId,input.date);
+    if(input.month<earliest)throw new Error('Esta fatura já está fechada ou paga. A primeira fatura disponível é '+earliest+'.');
+  }
   if(input.recurring){
     if((data.cardRecurring||[]).some(p=>p.id===input.id))throw new Error('Esta recorrência já foi registrada.');
-    return materializeRecurring({...data,edited:true,cardRecurring:[...(data.cardRecurring||[]),{id:input.id,cardId:input.cardId,title,category:input.category.trim()||'Sem categoria',cents:input.cents,startMonth:input.month,startDate:input.date,skippedMonths:[],recordedAt:new Date().toISOString(),expensePriority:input.expensePriority,expenseFrequency:'fixed',reimbursable}]},shiftMonth(input.month,11));
+    const laterMonths = new Set(data.charges.filter(charge => charge.cardId === input.cardId && charge.month > input.month).map(charge => charge.month));
+    const skippedMonths = [...laterMonths].filter(month => isInvoiceSettled(data,input.cardId,month));
+    return materializeRecurring({...data,edited:true,cardRecurring:[...(data.cardRecurring||[]),{id:input.id,cardId:input.cardId,title,category:input.category.trim()||'Sem categoria',cents:input.cents,startMonth:input.month,startDate:input.date,skippedMonths,recordedAt:new Date().toISOString(),expensePriority:input.expensePriority,expenseFrequency:'fixed',reimbursable}]},shiftMonth(input.month,11));
   }
   const total=input.amountMode==='installment'?input.cents*input.installments:input.cents;
   if(!Number.isSafeInteger(total)||total>99999999999)throw new Error('O total da compra excede o limite suportado.');
@@ -42,6 +47,9 @@ export function saveCardPurchase(data:FinanceData,input:CardPurchaseInput):Finan
     const index=year*12+month-1+i;
     return {id:`${input.id}-${i+1}`,recordedAt:new Date().toISOString(),purchaseId:input.id,cardId:input.cardId,title,category:input.category.trim()||'Sem categoria',date:input.date,month:`${Math.floor(index/12)}-${String(index%12+1).padStart(2,'0')}`,installment:i+1,installments:input.installments,cents:base+(i<remainder?1:0),status:'aberta' as const,expensePriority:input.expensePriority,expenseFrequency:input.expenseFrequency,reimbursable};
   });
+  if(input.invoiceOverride&&charges.slice(1).some(charge=>isInvoiceSettled(data,input.cardId,charge.month))){
+    throw new Error('Uma das parcelas cairia em uma fatura já paga. Escolha outra primeira fatura.');
+  }
   return {...data,charges:[...data.charges,...charges],edited:true};
 }
 export function readAmount(value:string) {

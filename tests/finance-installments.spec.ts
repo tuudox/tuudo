@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { summarizeInstallments } from '../src/features/finance/card-installments';
+import { saveCardPurchase } from '../src/features/finance/entry-actions';
 import type { CardCharge, FinanceData } from '../src/features/finance/finance-data';
 
 const original: CardCharge = {
@@ -28,6 +29,21 @@ test('only fully settled invoices make open installments count as paid', () => {
   expect(settled.charges[0].status).toBe('aberta');
   expect(summarizeInstallments(withInvoicePayment(original.cents - 1)).outstanding).toBe(original.cents + upcoming.cents);
   expect(summarizeInstallments(withInvoicePayment(original.cents, 'pendente')).outstanding).toBe(original.cents + upcoming.cents);
+});
+
+test('manual invoice selection protects paid invoices when backdating a card purchase', () => {
+  const data = withInvoicePayment(original.cents);
+  const purchase = {
+    id: 'backdated', cardId: card.id, title: 'Compra antiga', category: 'Casa',
+    date: '2026-10-21', month: '2026-10', cents: 10000, installments: 1, invoiceOverride: true,
+  };
+  const single = saveCardPurchase(data, purchase);
+  expect(single.charges.at(-1)).toMatchObject({ date: '2026-10-21', month: '2026-10' });
+  expect(() => saveCardPurchase(data, { ...purchase, month: '2026-11' })).toThrow('fatura já está paga');
+  expect(() => saveCardPurchase(data, { ...purchase, installments: 2 })).toThrow('cairia em uma fatura já paga');
+  const recurring = saveCardPurchase(data, { ...purchase, recurring: true });
+  expect(recurring.cardRecurring?.[0].skippedMonths).toEqual(['2026-11']);
+  expect(recurring.charges.filter(charge => charge.recurringId === purchase.id).map(charge => charge.month)).not.toContain('2026-11');
 });
 
 test('installments retain unlinked records and exclude credits, recurring and single charges', () => {

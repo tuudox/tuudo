@@ -6,7 +6,7 @@ import {isReimbursableExpense,isReimbursementIncome} from './reimbursements';
 import './finance.css';
 import { InstallmentsScreen } from './InstallmentsScreen';
 import { CardsScreen } from './CardsScreen';
-import { EntriesScreen } from './EntriesScreen';
+import { EntriesScreen, EntryForm } from './EntriesScreen';
 import { AccountManagement } from './AccountManagement';
 import {materializeRecurring,shiftMonth} from './card-actions';
 import {materializeExpenseRecurring} from './entry-actions';
@@ -17,7 +17,7 @@ import { ReportsScreen } from './ReportsScreen';
 import { InvestmentsScreen } from './InvestmentsScreen';
 import { ExchangeScreen } from './ExchangeScreen';
 import { AccountReconciliation } from './AccountReconciliation';
-import { QuickEntryDialog } from './QuickEntryDialog';
+import { createRecurringExpense, saveCardPurchase, saveEntry } from './entry-actions';
 import { DueAlerts } from './DueAlerts';
 import { CashFlowWindow } from './CashFlowWindow';
 import { ProjectedBalanceChart } from './ProjectedBalanceChart';
@@ -45,9 +45,9 @@ export function FinanceScreen() {
   useLayoutEffect(() => {
     window.scrollTo(0, 0);
   }, [view]);
-  const [quickOpen, setQuickOpen] = useState(initialView === 'quick');
+  const [entryOpen, setEntryOpen] = useState(initialView === 'quick');
   useEffect(() => {
-    const openQuickEntry = () => { setView('entries'); setQuickOpen(true); };
+    const openQuickEntry = () => { setView('entries'); setEntryOpen(true); };
     window.addEventListener('tuudo:open-quick-entry', openQuickEntry);
     return () => window.removeEventListener('tuudo:open-quick-entry', openQuickEntry);
   }, [setView]);
@@ -224,9 +224,9 @@ export function FinanceScreen() {
     setView('entries');
     if (mobileMenu.current) mobileMenu.current.open = false;
   }
-  function closeQuickEntry() {
-    setQuickOpen(false);
-    setSearchParams({ view: 'entries' }, { replace: true });
+  function closeNewEntry() {
+    setEntryOpen(false);
+    if (initialView === 'quick') setSearchParams({ view: 'entries' }, { replace: true });
   }
   const snapshotReady = loadedSnapshotFor === (userId ?? null);
   if (!snapshotReady && financeSync === 'error') return <section className="finance-screen panel" role="alert"><h2>Não foi possível carregar seus dados financeiros</h2><p>Confira sua conexão e tente novamente. Seus dados não foram alterados.</p><button type="button" className="capture" onClick={() => window.location.reload()}>Tentar novamente</button></section>;
@@ -234,8 +234,8 @@ export function FinanceScreen() {
   return <div className="finance-screen" aria-busy={financeSync === 'saving'}>
     {financeSync === 'saving' && <p className="finance-sync-message" role="status">Salvando alterações na sua conta…</p>}
     {financeSync === 'error' && loadedSnapshotFor === userId && <p className="finance-sync-message" role="alert">Não foi possível salvar as alterações. Confira sua conexão e tente novamente. <button type="button" className="capture" onClick={() => setSaveAttempt(value => value + 1)}>Tentar novamente</button></p>}
-    {!configurationView && <><div className="finance-navigation"><nav className="finance-views" aria-label="Visões financeiras">{financeViewGroups.map(group=><div className="finance-view-group" key={group.title} aria-label={group.title}><span>{group.title}</span>{group.views.map(key=><button key={key} aria-pressed={view === key} onClick={() => selectView(key)}>{viewLabels[key]}</button>)}</div>)}</nav><button type="button" className="primary finance-launch" onClick={()=>setQuickOpen(true)}><Plus size={18}/>Lançar</button></div><details ref={mobileMenu} className="finance-mobile-menu"><summary><span>Finanças</span><b>{viewLabels[view]}</b><span aria-hidden="true">⌄</span></summary><div className="finance-mobile-menu-list">{financeViewGroups.map(group=><div className="finance-mobile-group" key={group.title}><span>{group.title}</span>{group.views.map(key => <button key={key} type="button" className={view === key ? 'active' : ''} onClick={() => selectView(key)}>{viewLabels[key]}</button>)}</div>)}</div></details></>}
-    {view === 'reconciliation' ? <AccountReconciliation data={data} onChange={setData}/> : view === 'manage' ? <AccountManagement data={data} onChange={setData}/> : view === 'budget' ? <BudgetScreen data={data} month={month} currency={currency} userId={auth.session?.user.id} onMonthChange={shift} onMonthSelect={changeMonth}/> : view === 'goals' ? <FinancialGoalsScreen data={data} onChange={setData} month={month} currency={currency} accountIds={accountIds}/> : view === 'reports' ? <ReportsScreen data={data} month={month} currency={currency} userId={auth.session?.user.id}/> : view === 'investments' ? <InvestmentsScreen data={data} onChange={setData}/> : view === 'exchange' ? <ExchangeScreen data={data}/> : view === 'entries' || view === 'review' ? <EntriesScreen data={data} month={month} currency={currency} accountFilter={account} focus={entryListFocus} initialQuery={query} reviewMode={view === 'review'} onBackToSummary={()=>{setEntryListFocus(null);setView('summary');}} onMonthChange={changeMonth} onChange={setData} onOpenCards={(reviewOnly=false)=>{setCardToOpen('');selectView('cards',reviewOnly);}}/> : view === 'installments' ? <InstallmentsScreen data={data} currentMonth={currentSaoPauloMonth()} onOpenInvoice={(cardId,invoiceMonth)=>{setCardToOpen(cardId);setMonth(invoiceMonth);selectView('cards');}}/> : view === 'cards' ? <CardsScreen key={data.cards.map(c => c.id).join(',')+cardToOpen+String(cardReviewOnly)} initialCardId={cardToOpen} reviewCategoryOnly={cardReviewOnly} data={data} month={month} onMonthChange={changeMonth} onChange={setData}/> : <>
+    {!configurationView && <><div className="finance-navigation"><nav className="finance-views" aria-label="Visões financeiras">{financeViewGroups.map(group=><div className="finance-view-group" key={group.title} aria-label={group.title}><span>{group.title}</span>{group.views.map(key=><button key={key} aria-pressed={view === key} onClick={() => selectView(key)}>{viewLabels[key]}</button>)}</div>)}</nav>{(view !== "entries" || entryListFocus) && <button type="button" className="primary finance-launch" onClick={()=>setEntryOpen(true)}><Plus size={18}/>Novo lançamento</button>}</div><details ref={mobileMenu} className="finance-mobile-menu"><summary><span>Finanças</span><b>{viewLabels[view]}</b><span aria-hidden="true">⌄</span></summary><div className="finance-mobile-menu-list">{financeViewGroups.map(group=><div className="finance-mobile-group" key={group.title}><span>{group.title}</span>{group.views.map(key => <button key={key} type="button" className={view === key ? 'active' : ''} onClick={() => selectView(key)}>{viewLabels[key]}</button>)}</div>)}</div></details></>}
+    {view === 'reconciliation' ? <AccountReconciliation data={data} onChange={setData}/> : view === 'manage' ? <AccountManagement data={data} onChange={setData}/> : view === 'budget' ? <BudgetScreen data={data} month={month} currency={currency} userId={auth.session?.user.id} onMonthChange={shift} onMonthSelect={changeMonth}/> : view === 'goals' ? <FinancialGoalsScreen data={data} onChange={setData} month={month} currency={currency} accountIds={accountIds}/> : view === 'reports' ? <ReportsScreen data={data} month={month} currency={currency} userId={auth.session?.user.id}/> : view === 'investments' ? <InvestmentsScreen data={data} onChange={setData}/> : view === 'exchange' ? <ExchangeScreen data={data}/> : view === 'entries' || view === 'review' ? <EntriesScreen onNewEntry={()=>setEntryOpen(true)} data={data} month={month} currency={currency} accountFilter={account} focus={entryListFocus} initialQuery={query} reviewMode={view === 'review'} onBackToSummary={()=>{setEntryListFocus(null);setView('summary');}} onMonthChange={changeMonth} onChange={setData} onOpenCards={(reviewOnly=false)=>{setCardToOpen('');selectView('cards',reviewOnly);}}/> : view === 'installments' ? <InstallmentsScreen data={data} currentMonth={currentSaoPauloMonth()} onOpenInvoice={(cardId,invoiceMonth)=>{setCardToOpen(cardId);setMonth(invoiceMonth);selectView('cards');}}/> : view === 'cards' ? <CardsScreen key={data.cards.map(c => c.id).join(',')+cardToOpen+String(cardReviewOnly)} initialCardId={cardToOpen} reviewCategoryOnly={cardReviewOnly} data={data} month={month} onMonthChange={changeMonth} onChange={setData}/> : <>
     <div className="finance-period"><div><span className="eyebrow">SEU MÊS EM PERSPECTIVA</span><div className="finance-month"><button type="button" aria-label="Mês anterior" onClick={() => shift(-1)}><ChevronLeft size={20}/></button><FinanceMonthPicker month={month} onChange={changeMonth} className="finance-month-choice-title"/><button type="button" aria-label="Próximo mês" onClick={() => shift(1)}><ChevronRight size={20}/></button></div></div><div className="finance-global-filters"><label>Conta<select aria-label="Conta" value={account} onChange={e => setAccount(e.target.value)}><option value="todas">Todas as contas</option>{accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label><label>Moeda<select aria-label="Moeda" value={currency} onChange={e => {setCurrency(e.target.value);setAccount('todas');}}>{[...new Set(data.accounts.map(a => a.currency))].map(c => <option key={c}>{c}</option>)}</select></label></div></div>
     <details className="finance-market-details"><summary><span className="finance-market-icon"><Newspaper size={19}/></span><span className="finance-market-label"><strong>Mercado e investimentos</strong><small>Notícias e panorama semanal da sua carteira</small></span><ChevronDown className="finance-market-chevron" size={18} aria-hidden="true"/></summary><InvestmentNewsCard /></details>
     <section className="finance-accounts" aria-label="Saldos das contas"><div className="finance-section-title"><h2>Onde seu dinheiro está</h2><span>Saldos cadastrados · cada conta na própria moeda</span></div><div className="finance-account-grid">{everydayAccounts.map(a => <article key={a.id}><button type="button" className="card-open-target" aria-label={'Ver movimentações de '+a.name} onClick={()=>{setCurrency(a.currency);setAccount(a.id);setQuery('');setStatus('todos');ledger.current?.focus();ledger.current?.scrollIntoView({block:'start'});}}/><Wallet size={19}/><span>{a.name}</span><strong>{money(a.balance, a.currency)}</strong><small className="account-card-link">Ver movimentações →</small></article>)}</div>{investmentAccounts.length>0&&<><div className="finance-section-title investment-cash-heading"><h3>Caixa para investimentos</h3><span>Dividendos e transferências disponíveis para investir</span></div><div className="finance-account-grid investment-cash-grid">{investmentAccounts.map(a => <article key={a.id}><button type="button" className="card-open-target" aria-label={'Ver caixa de investimentos de '+a.name} onClick={()=>setView('investments')}/><Wallet size={19}/><span>{a.name}</span><strong>{money(a.balance, a.currency)}</strong><small className="account-card-link">Saldo disponível para investir · {a.currency}</small></article>)}</div></>}</section>
@@ -258,6 +258,21 @@ export function FinanceScreen() {
     {!filtered.length && <p className="finance-empty">Nenhuma movimentação com esses filtros. Escolha outro mês, conta ou termo de busca.</p>}{filtered.length > 100 && <p>Mostrando as primeiras 100 movimentações. Refine a busca para encontrar as demais.</p>}
     </section>
     </>}
-    {quickOpen && <QuickEntryDialog data={data} onChange={setData} onClose={closeQuickEntry} onManageAccounts={() => { setQuickOpen(false); setView('manage'); setSearchParams({ view: 'manage' }); }}/>}
+    {entryOpen && <EntryForm data={data} entry={null} onClose={closeNewEntry}
+      onSave={value => {
+        setData(value.recurring ? createRecurringExpense(data, value) : saveEntry(data, value));
+        setMonth(value.date.slice(0, 7));
+        selectView('entries');
+        closeNewEntry();
+      }}
+      onSaveCard={value => {
+        setData(saveCardPurchase(data, value));
+        setMonth(value.month);
+        setCardToOpen(value.cardId);
+        selectView('cards');
+        setEntryOpen(false);
+        if (initialView === 'quick') setSearchParams({view:'cards'}, {replace:true});
+      }}
+    />}
   </div>;
 }
