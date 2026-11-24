@@ -153,6 +153,22 @@ test('due alert settings filter accounts and cards and persist after reload', as
   await page.goto('/financas');
   const panel = page.getByRole('region', { name: 'Contas e faturas a vencer' });
   await expect(panel).toContainText('Aluguel');
+  const list = panel.locator('.due-alerts-list');
+  await expect(list.locator('li')).toHaveCount(2);
+  for (const width of [1280, 1024, 390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    const rows = await list.locator('li').evaluateAll(items => items.map(row => {
+      const bounds = row.getBoundingClientRect();
+      const date = row.querySelector('.due-alerts-date')!.getBoundingClientRect();
+      const amount = row.querySelector('.due-alerts-amount')!.getBoundingClientRect();
+      const pay = row.querySelector('.due-alerts-pay')!.getBoundingClientRect();
+      const open = row.querySelector('.due-alerts-open')!.getBoundingClientRect();
+      return { date: date.left, amount: amount.right, pay: pay.left, payWidth: pay.width, open: open.left, fits: open.right <= bounds.right && pay.right <= open.left };
+    }));
+    expect(rows[0]).toEqual(rows[1]);
+    expect(rows[0].fits).toBe(true);
+  }
+  await page.setViewportSize({ width: 1280, height: 844 });
   await page.getByRole('button', { name: 'Configurar' }).click();
   await page.getByLabel('Antecedência dos lembretes').selectOption('3');
   await page.getByRole('checkbox', { name: 'Conta principal' }).uncheck();
