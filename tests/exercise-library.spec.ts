@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { existsSync } from 'node:fs';
-import { customExercisesAsLibrary, exerciseLibrary, filterExercises, findLibraryExercise, isStrengthExercise, loadExerciseLibrary } from '../src/features/workouts/exercise-library';
+import { customExercisesAsLibrary, exerciseLibrary, filterExercises, findLibraryExercise, findPlannedExercise, isStrengthExercise, loadExerciseLibrary } from '../src/features/workouts/exercise-library';
 
 test.beforeAll(async()=>{await loadExerciseLibrary();});
 
@@ -65,4 +65,9 @@ test('personal exercises with descriptions and photos can be searched and displa
   const personal=customExercisesAsLibrary([{id:'custom-123e4567-e89b-12d3-a456-426614174000',name:'Puxada da minha academia',focus:'back',equipment:'Máquina',primary:'Costas',secondary:'',instructions:['Puxe a barra até o peito com controle.'],imageDataUrl:'data:image/jpeg;base64,AA==',source:'user',category:'strength',level:'intermediate',hasImages:false}]);
   expect(filterExercises('puxada minha academia','', [...exerciseLibrary,...personal])).toMatchObject([{id:'custom-123e4567-e89b-12d3-a456-426614174000',imageDataUrl:'data:image/jpeg;base64,AA==',instructions:['Puxe a barra até o peito com controle.']}]);
   expect(isStrengthExercise(personal[0])).toBe(true);
+});
+
+test('reuses a personal photo by exercise name when the workout row has no linked custom ID',()=>{
+  const custom={id:'custom-123e4567-e89b-12d3-a456-426614174000',name:'Puxada frontal',focus:'back' as const,equipment:'Polia alta',primary:'Costas',secondary:'',instructions:['Puxe a barra com controle.'],imageDataUrl:'data:image/jpeg;base64,AA==',source:'user' as const,category:'strength' as const,level:'intermediate' as const,hasImages:false};
+  expect(findPlannedExercise('puxada frontal',undefined,[custom])).toMatchObject({id:custom.id,imageDataUrl:custom.imageDataUrl});
 });

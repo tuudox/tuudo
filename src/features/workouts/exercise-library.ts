@@ -128,8 +128,8 @@ function normalizeExerciseText(value:string){return value.normalize('NFD').repla
 
 export function findPlannedExercise(name: string, customExerciseId?: string, customExercises: CustomExercise[] = []): LibraryExercise | undefined {
   return customExercises.find(item => item.id === customExerciseId)
-    ?? findLibraryExercise(name)
-    ?? customExercises.find(item => item.name.toLocaleLowerCase('pt-BR') === name.toLocaleLowerCase('pt-BR'));
+    ?? customExercises.find(item => normalizeExerciseText(item.name) === normalizeExerciseText(name))
+    ?? findLibraryExercise(name);
 }
 
 export function exerciseThumbnail(exercise: LibraryExercise | undefined): string | undefined {

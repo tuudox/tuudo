@@ -19,12 +19,15 @@ function ExerciseDetails({ exercise }: { exercise: LibraryExercise }) {
   </div>;
 }
 
-export function PlannedExerciseDetails({ name,focus,customExercises=[],customExerciseId,onSaveCustomExercise }: { name: string;focus?:CustomExercise['focus'];customExercises?:CustomExercise[];customExerciseId?:string;onSaveCustomExercise?:(exercise:CustomExercise)=>Promise<void> }) {
+export function PlannedExerciseDetails({ name,focus,customExercises=[],customExerciseId:requestedCustomExerciseId,onSaveCustomExercise }: { name: string;focus?:CustomExercise['focus'];customExercises?:CustomExercise[];customExerciseId?:string;onSaveCustomExercise?:(exercise:CustomExercise)=>Promise<void> }) {
   const [draft,setDraft]=useState<CustomExercise|null>(null);
   const [saving,setSaving]=useState(false);
   const [error,setError]=useState('');
   const [,setLibraryReady]=useState(false);
   useEffect(()=>{let active=true;void loadExerciseLibrary().then(()=>{if(active)setLibraryReady(true);});return()=>{active=false;};},[]);
+  const normalizeName=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR').replace(/[^a-z0-9]+/g,' ').trim();
+  const existingCustom=customExercises.find(item=>item.id===requestedCustomExerciseId)||customExercises.find(item=>normalizeName(item.name)===normalizeName(name));
+  const customExerciseId=requestedCustomExerciseId||existingCustom?.id;
   const exercise = findPlannedExercise(name, customExerciseId, customExercises)||(focus?{id:name,name,focus,equipment:'',primary:workoutFocusAreas.find(area=>area.value===focus)?.label||'Músculos',secondary:'',instructions:[],hasImages:false}:undefined);
   async function choosePhoto(file:File){setError('');try{const imageDataUrl=await prepareProgressPhoto(file);setDraft(current=>current?{...current,imageDataUrl}:current);}catch(reason){setError(reason instanceof Error?reason.message:'Não foi possível preparar a foto.');}}
   async function savePersonal(event:FormEvent<HTMLFormElement>){event.preventDefault();if(!draft||!onSaveCustomExercise)return;setSaving(true);setError('');try{await onSaveCustomExercise(normalizeCustomExercise(draft));setDraft(null);}catch(reason){setError(reason instanceof Error?reason.message:'Não foi possível salvar o exercício.');}finally{setSaving(false);}}
