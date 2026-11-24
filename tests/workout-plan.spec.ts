@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { assertCustomExercisePhotoLimit, createCardioOnlyPlan, createTrainingPlan, validateTrainingPlan } from '../src/features/workouts/workout-plan';
+import { assertCustomExercisePhotoLimit, createCardioOnlyPlan, createTrainingPlan, maxCustomExercisePhotoDataChars, validateTrainingPlan } from '../src/features/workouts/workout-plan';
 
 const profile = {
   goal: 'strength' as const,
@@ -65,14 +65,20 @@ test('loads legacy custom exercise IDs and metadata saved in older app versions'
   expect(validateTrainingPlan(JSON.parse(JSON.stringify(plan))).customExercises?.[0]).toEqual(legacy);
 });
 
-test('allows replacing photos on older plans above the current photo limit',()=>{
+test('allows replacing and adding small photos after the old 40-photo limit',()=>{
   const plan=createTrainingPlan({...profile,focus:[...profile.focus]},'2026-10-18T00:00:00.000Z');
   const template={name:'Exercício pessoal',focus:'back' as const,equipment:'Máquina',primary:'Costas',secondary:'',instructions:[],imageDataUrl:'data:image/jpeg;base64,AA==',source:'user' as const,category:'strength' as const,level:'intermediate' as const,hasImages:false};
   plan.customExercises=Array.from({length:41},(_,index)=>({...template,id:`custom-123e4567-e89b-12d3-a456-${String(index).padStart(12,'0')}`}));
   expect(validateTrainingPlan(JSON.parse(JSON.stringify(plan))).customExercises).toHaveLength(41);
   const replacement=plan.customExercises.map((item,index)=>index===0?{...item,imageDataUrl:'data:image/jpeg;base64,AQ=='}:item);
   expect(()=>assertCustomExercisePhotoLimit(plan.customExercises||[],replacement)).not.toThrow();
-  expect(()=>assertCustomExercisePhotoLimit(plan.customExercises||[],[...replacement,{...template,id:'custom-123e4567-e89b-12d3-a456-999999999999'}])).toThrow('substituir fotos existentes');
+  expect(()=>assertCustomExercisePhotoLimit(plan.customExercises||[],[...replacement,{...template,id:'custom-123e4567-e89b-12d3-a456-999999999999'}])).not.toThrow();
+});
+
+test('bounds total personal exercise photo data without counting photos',()=>{
+  const atLimit=[{imageDataUrl:'x'.repeat(maxCustomExercisePhotoDataChars)}];
+  expect(()=>assertCustomExercisePhotoLimit(atLimit,[{imageDataUrl:'x'.repeat(maxCustomExercisePhotoDataChars)}])).not.toThrow();
+  expect(()=>assertCustomExercisePhotoLimit(atLimit,[...atLimit,{imageDataUrl:'x'}])).toThrow('ocupam muito espaço');
 });
 
 test('supports a seven-workout target while keeping sequence slots separate from weekdays', () => {

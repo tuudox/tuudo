@@ -36,11 +36,11 @@ export type PlannedWorkoutDay = { weekday: number; title: string; focus: Workout
 export type CardioSettings = { weeklyDaysTarget: number; weeklyMinutesTarget: number };
 export type TrainingPlan = { schema_version: 1; workoutReminders?: boolean; cardioOnly?: boolean; cardioSettings?: CardioSettings; sessions?: WorkoutSession[]; targets?: WorkoutTarget[]; cardio?: CardioEntry[]; measures?: BodyMeasure[]; customExercises?:CustomExercise[]; profile: TrainingProfile; split: string; days: PlannedWorkoutDay[]; generatedAt: string };
 
-export const maxCustomExercisePhotos=40;
-export function countCustomExercisePhotos(exercises:readonly Pick<CustomExercise,'imageDataUrl'>[]){return exercises.filter(exercise=>Boolean(exercise.imageDataUrl)).length;}
+export const maxCustomExercisePhotoDataChars=6_000_000;
+export function countCustomExercisePhotoData(exercises:readonly Pick<CustomExercise,'imageDataUrl'>[]){return exercises.reduce((total,exercise)=>total+(exercise.imageDataUrl?.length||0),0);}
 export function assertCustomExercisePhotoLimit(previous:readonly Pick<CustomExercise,'imageDataUrl'>[],next:readonly Pick<CustomExercise,'imageDataUrl'>[]){
-  const before=countCustomExercisePhotos(previous),after=countCustomExercisePhotos(next);
-  if(after>maxCustomExercisePhotos&&after>before)throw new Error(`Sua biblioteca já tem ${before} fotos. Remova uma foto antes de adicionar outra; você ainda pode substituir fotos existentes.`);
+  const before=countCustomExercisePhotoData(previous),after=countCustomExercisePhotoData(next);
+  if(after>maxCustomExercisePhotoDataChars&&after>before)throw new Error('As fotos da biblioteca ocupam muito espaço. Reduza o tamanho ou remova uma foto antes de adicionar outra; você ainda pode substituir fotos existentes.');
 }
 
 export function createCardioOnlyPlan(now=new Date()):TrainingPlan {
