@@ -118,7 +118,7 @@ test('saves an exercise photo to the account when local storage is full',async({
   await exercise.getByLabel('Adicionar foto de '+exerciseName).setInputFiles('public/exercises/Dumbbell_Bench_Press/0.jpg');
   await expect(exercise.getByRole('img',{name:'Prévia de '+exerciseName})).toBeVisible();
   await exercise.getByRole('button',{name:'Salvar na ficha'}).click();
-  await expect(page.locator('.workout-status')).toContainText('Salvo na conta');
+  await expect(page.locator('.workout-status')).toContainText('sincronizado na conta');
   const photo=state.customExercises?.find(item=>item.id===state.days[0].exercises[0].customExerciseId)?.imageDataUrl;
   expect(photo?.startsWith('data:image/jpeg;base64,')).toBe(true);
 });
@@ -145,4 +145,39 @@ test('cached workout stays usable while the account read stalls',async({page})=>
   const cached=await page.evaluate(id=>JSON.parse(localStorage.getItem('tuudo.training.offline.v1.'+id)!),userId);
   expect(cached.dirty).toBe(true);
   expect(cached.state.sessions[0].sets).toHaveLength(1);
+});
+
+test('full localStorage and a stalled cloud save do not block series or skipping rest',async({page})=>{
+  const plan=createTrainingPlan({goal:'strength',frequency:2,weekdays:[1,4],setup:'full_gym',focus:[],experience:'beginner'});
+  const id='66666666-6666-4666-8666-666666666666';
+  const stamp='2026-10-19T00:00:00.000Z';
+  await page.addInitScript(({id,state,stamp})=>{
+    const user={id,aud:'authenticated',role:'authenticated',email:'test@example.invalid',app_metadata:{provider:'email'},user_metadata:{}};
+    const key='tuudo.training.offline.v1.'+id;
+    localStorage.setItem('tuudo.auth.v1',JSON.stringify({access_token:'test.fake.signature',refresh_token:'test-refresh',token_type:'bearer',expires_at:4102444800,user}));
+    if(!sessionStorage.getItem('quota-test'))localStorage.setItem(key,JSON.stringify({state,base:stamp,dirty:false}));
+    sessionStorage.setItem('quota-test','1');
+    const write=Storage.prototype.setItem;
+    Storage.prototype.setItem=function(name,value){
+      if(name===key)throw new DOMException('Storage is full','QuotaExceededError');
+      write.call(this,name,value);
+    };
+  },{id,state:plan,stamp});
+  await page.route('https://iqsuankjqwpklwvlnfgy.supabase.co/**',route=>route.fulfill({json:[]}));
+  await page.route('**/rest/v1/training_plans*',route=>route.request().method()==='GET'?route.fulfill({json:{state:plan,updated_at:stamp}}):new Promise(()=>{}));
+  await page.goto('/treinos');
+  await page.getByRole('button',{name:/Iniciar treino/}).click();
+  await page.getByRole('spinbutton',{name:/Quantidade.*série 1/}).fill('10');
+  await page.getByRole('button',{name:/Concluir série 1/}).click();
+  await expect(page.getByText(/1\/\d+ séries/).last()).toBeVisible();
+  await page.getByRole('button',{name:'Pular',exact:true}).click();
+  await expect(page.getByRole('spinbutton',{name:/Quantidade.*série 2/})).toBeEnabled();
+  await page.reload();
+  await expect(page.getByRole('spinbutton',{name:/Quantidade.*série 2/})).toBeEnabled();
+  await page.getByRole('button',{name:'Encerrar treino agora'}).click();
+  await page.getByRole('dialog',{name:'Encerrar treino'}).getByRole('button',{name:/Encerrar treino \(1\//}).click();
+  await expect(page).toHaveURL(/tab=progress/);
+  await page.goto('/treinos');
+  await expect(page.getByRole('button',{name:/Iniciar treino/})).toBeVisible();
+  await expect(page.getByRole('button',{name:/Retomar treino/})).toHaveCount(0);
 });
