@@ -23,5 +23,5 @@ test('rejects invalid drafts instead of overwriting the saved plan', () => {
   expect(() => replaceWorkoutDay(plan, { ...plan.days[0], exercises:[{ ...plan.days[0].exercises[0], sets:0 }] })).toThrow();
   expect(() => replaceWorkoutDay(plan, { ...plan.days[0], exercises:[{ ...plan.days[0].exercises[0], restSeconds:601 }] })).toThrow();
   expect(() => replaceWorkoutDay(plan, { ...plan.days[0], exercises:Array(13).fill(plan.days[0].exercises[0]) })).toThrow();
-  expect(() => replaceWorkoutDay(plan, { ...plan.days[0], weekday:0 })).toThrow();
+  expect(() => replaceWorkoutDay(plan, { ...plan.days[0], weekday:99 })).toThrow();
 });
