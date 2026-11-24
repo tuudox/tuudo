@@ -33,9 +33,9 @@ export function ExercisePicker({onChoose,disabled=false,similarTo,customExercise
   },[pool]);
   const equipmentOptions=useMemo(()=>catalog?[...new Set(pool.map(item=>catalog.exerciseEquipmentGroup(item.equipment)))].sort((a,b)=>a.localeCompare(b,'pt-BR')):[],[catalog,pool]);
   const matches=useMemo(()=>{
-    const matching=catalog?catalog.filterExercises(query,'',library).filter(item=>searchPool.includes(item)&&(!muscle||item.primary===muscle)&&(!equipment||catalog.exerciseEquipmentGroup(item.equipment)===equipment)):[];
+    const matching=catalog?catalog.filterExercises(query,'',library).filter(item=>searchPool.includes(item)&&item.name!==similarTo?.name&&(!muscle||item.primary===muscle)&&(!equipment||catalog.exerciseEquipmentGroup(item.equipment)===equipment)):[];
     return matching;
-  },[catalog,query,muscle,equipment,searchPool,library]);
+  },[catalog,query,muscle,equipment,searchPool,library,similarTo?.name]);
   const visibleLimit=similarTo&&!query.trim()?4:12;
   return <div className="exercise-picker">
     {!catalog&&<p role="status">Carregando biblioteca de exercícios…</p>}

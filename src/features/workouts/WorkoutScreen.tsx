@@ -89,10 +89,19 @@ export function WorkoutScreen(){
     if(!plan)throw new Error('Sua ficha não está disponível para salvar a troca.');
     const day=plan.days.find(item=>item.weekday===nextSession.weekday);
     const normalize=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR');
-    const dayIndex=day?.exercises.findIndex(item=>previous.customExerciseId&&item.customExerciseId?item.customExerciseId===previous.customExerciseId:normalize(item.name)===normalize(previous.name)&&item.focus===previous.focus)??-1;
+    const matchesPrevious=(item:PlannedExercise)=>previous.customExerciseId||item.customExerciseId
+      ?item.customExerciseId===previous.customExerciseId
+      :normalize(item.name)===normalize(previous.name)&&item.focus===previous.focus;
+    const matchingIndices=day?.exercises.flatMap((item,index)=>matchesPrevious(item)?[index]:[])||[];
+    const dayIndex=matchingIndices.includes(targetIndex)?targetIndex:matchingIndices.length===1?matchingIndices[0]:-1;
     const newExerciseIndex=nextSession.activeExerciseIndex??targetIndex;
     const replacement=nextSession.exercises[newExerciseIndex];
-    if(!day||dayIndex<0||!replacement)throw new Error('Não encontrei a posição deste exercício na ficha. Atualize a ficha e tente de novo.');
+    if(!replacement)throw new Error('Não foi possível localizar o novo exercício na sessão.');
+    const sessions=(plan.sessions||[]).map(item=>item.id===nextSession.id?nextSession:item);
+    if(!day||dayIndex<0){
+      await persist({...plan,sessions});
+      return;
+    }
     const exercises=day.exercises.map((item,index)=>{
       if(index!==dayIndex)return item;
       const updated:PlannedExercise={...item,name:replacement.name,focus:replacement.focus,loadKg:undefined};
@@ -100,7 +109,6 @@ export function WorkoutScreen(){
       return updated;
     });
     const days=plan.days.map(item=>item.weekday===day.weekday?{...item,exercises,focus:[...new Set(exercises.map(exercise=>exercise.focus))]}:item);
-    const sessions=(plan.sessions||[]).map(item=>item.id===nextSession.id?nextSession:item);
     await persist({...plan,days,sessions});
   }
   async function saveCustomExercises(customExercises:NonNullable<TrainingPlan['customExercises']>){if(!plan)throw new Error('Crie uma ficha antes de salvar exercícios pessoais.');const byId=new Map(customExercises.map(item=>[item.id,item]));const days=plan.days.map(day=>{const exercises=day.exercises.map(exercise=>{const custom=exercise.customExerciseId?byId.get(exercise.customExerciseId):undefined;return custom?{...exercise,name:custom.name,focus:custom.focus}:{...exercise};});return {...day,exercises,focus:[...new Set(exercises.map(exercise=>exercise.focus))]};});await persist({...plan,customExercises,days});}

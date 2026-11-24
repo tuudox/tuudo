@@ -442,3 +442,24 @@ test('mobile workout follows the set-card layout, keeps exercise images and cont
   await page.locator('.workout-player-exercise-row').nth(1).click();
   await expect(page.locator('.workout-player-card-head h4').first()).toHaveText(plan.days[0].exercises[1].name);
 });
+
+test('replaces a session-only exercise and keeps its recorded series', async ({page}) => {
+  const plan=createTrainingPlan({goal:'hypertrophy',frequency:3,weekdays:[1,3,5],setup:'full_gym',focus:[],experience:'beginner'});
+  const now=new Date().toISOString();
+  const original={name:'Panturrilha avulsa',focus:'legs' as const,sets:3,reps:'10–15',restSeconds:60};
+  plan.sessions=[{id:'session-only',weekday:plan.days[0].weekday,title:'Treino em andamento',exercises:[original],startedAt:now,sets:[{exerciseIndex:0,setIndex:0,value:12,unit:'reps',loadKg:20,completedAt:now}]}];
+  await page.setViewportSize({width:390,height:844});
+  await page.addInitScript(value=>{sessionStorage.setItem('tuudo.demo','true');localStorage.setItem('tuudo.demo.training-plan.v1',JSON.stringify(value));},plan);
+  await page.goto('/treinos?view=legacy');
+  await page.getByRole('button',{name:'Trocar exercício Panturrilha avulsa'}).click();
+  const dialog=page.getByRole('dialog',{name:'Trocar exercício'});
+  await dialog.getByRole('searchbox',{name:'Buscar exercício'}).fill('press de panturrilha');
+  const alternative=dialog.locator('.exercise-picker-card').filter({has:page.getByRole('heading',{name:'Press de Panturrilha',exact:true})});
+  await alternative.getByRole('button',{name:'Trocar por este'}).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('heading',{name:'Press de Panturrilha',exact:true})).toBeVisible();
+  const stored=await page.evaluate(()=>JSON.parse(localStorage.getItem('tuudo.demo.training-plan.v1')!));
+  expect(stored.days).toEqual(plan.days);
+  expect(stored.sessions[0].sets).toEqual(plan.sessions[0].sets);
+  expect(stored.sessions[0].exercises.map((exercise:{sets:number})=>exercise.sets)).toEqual([1,2]);
+});
