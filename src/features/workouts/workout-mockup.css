@@ -160,8 +160,6 @@
   border-color:var(--wm-border);
 }
 .wm-day-card { padding:19px; }
-.wm-day-card[tabindex="-1"] { scroll-margin-top:80px; }
-.wm-day-card:focus { outline:2px solid var(--wm-accent); outline-offset:-2px; }
 .wm-day-card>h2 { font-size:20px; }
 .wm-exercise-list>div { min-height:70px; }
 .wm-exercise-list b { font-size:14px; }

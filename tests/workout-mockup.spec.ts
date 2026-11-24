@@ -233,7 +233,7 @@ test('overview suggests the next scheduled workout after a workout was completed
   plan.sessions = [{ id: 'completed-today', weekday: today, title: todayWorkout.title, exercises: todayWorkout.exercises, startedAt: finishedAt, finishedAt, sets: [{ exerciseIndex: 0, setIndex: 0, value: 10, unit: 'reps', loadKg: 20, completedAt: finishedAt }] }];
   await page.addInitScript(value => {
     sessionStorage.setItem('tuudo.demo', 'true');
-    localStorage.setItem('tuudo.demo.training-plan.v1', JSON.stringify(value));
+    if (!localStorage.getItem('tuudo.demo.training-plan.v1')) localStorage.setItem('tuudo.demo.training-plan.v1', JSON.stringify(value));
   }, plan);
   await page.goto('/treinos');
   const suggestion = page.locator('.wm-today');
@@ -243,14 +243,16 @@ test('overview suggests the next scheduled workout after a workout was completed
   await expect(suggestion).not.toContainText('Treino concluído hoje');
   await page.setViewportSize({ width: 390, height: 844 });
   await suggestion.click();
-  const sheet = page.locator('.wm-day-card').filter({ has: page.getByRole('heading', { name: 'Próxima ficha', exact: true }) });
-  await expect(sheet).toBeFocused();
-  await expect(page.getByRole('button', { name: 'Fichas', exact: true })).toHaveAttribute('aria-current', 'page');
-  await expect(page).toHaveURL(/tab=plan/);
-  await sheet.getByRole('button', { name: 'Iniciar esta ficha' }).click();
   await expect(page).toHaveURL(/view=legacy/);
   await expect(page.getByRole('heading', { name: 'Próxima ficha', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: /Concluir série 1/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Leg press', exact: true })).toBeVisible();
+  await page.getByRole('spinbutton', { name: /Quantidade.*série 1/ }).fill('10');
+  await page.getByRole('button', { name: /Concluir série 1/ }).click();
+  await expect(page.getByText('Série 2 de 2', { exact: true })).toBeVisible();
+  await page.goto('/treinos');
+  await page.getByRole('button', { name: /Retomar treino/ }).click();
+  await expect(page.getByRole('heading', { name: 'Próxima ficha', exact: true })).toBeVisible();
+  await expect(page.getByText('Série 2 de 2', { exact: true })).toBeVisible();
 });
 
 test('Today and the workout overview recommend the same recovery-based split', async ({ page }) => {
