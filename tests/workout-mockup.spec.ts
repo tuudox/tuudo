@@ -210,11 +210,15 @@ test('overview and gamification both count partial workouts with logged work set
     localStorage.setItem('tuudo.demo.training-plan.v1', JSON.stringify(value));
   }, plan);
   await page.goto('/treinos');
-  await expect(page.locator('.wm-quick-stats article').filter({ hasText: 'Treinos realizados' })).toContainText('1');
+  await expect(page.locator('.wm-home-overview .wm-evolution-stats article').filter({ hasText: 'Treinos de força' })).toContainText('1');
   const gamification = page.getByRole('region', { name: 'Incentivos de treino' });
   await expect(gamification).toContainText('65 XP');
   await expect(gamification.getByRole('progressbar', { name: '1 de 3 treinos nesta semana' })).toBeVisible();
-  await expect(gamification.locator('.wm-badge-list article').filter({ hasText: 'Primeiro treino' })).toContainText('Conquistada');
+  await expect(gamification.locator('.wm-badge-list article')).toHaveCount(4);
+  const completed = gamification.locator('.wm-completed-badges');
+  await expect(completed.getByText('Primeiro treino', { exact: true })).toBeHidden();
+  await completed.locator('summary').click();
+  await expect(completed.getByText('Primeiro treino', { exact: true })).toBeVisible();
 });
 
 test('overview suggests the next scheduled workout after a workout was completed today', async ({ page }) => {
