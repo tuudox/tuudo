@@ -121,11 +121,15 @@ test('investment history filters older operations before applying the display li
       id: String(index),
       date: '2026-10-' + String(index + 1).padStart(2, '0'),
       amountCents: (index + 1) ** 4,
-      ...(index === 0 ? { kind: 'compra', ticker: 'FUNDO', quantity: 1 } : {}),
+      ...(index === 0 ? { kind: 'compra', quantity: 1 } : {}),
+      ...(index === 10 ? { ticker: 'abcd11', broker: 'Outra corretora' } : {}),
+      ...(index === 23 ? { kind: 'venda', quantity: 0.5 } : {}),
+      ...(index === 24 ? { ticker: 'OUTRO' } : {}),
     })),
   };
   await page.route('**/rest/v1/finance_snapshots**', route => route.fulfill({ json: { state: snapshot, schema_version: 1, updated_at: '2026-10-17T12:00:00.000Z' } }));
   await page.route('**/rest/v1/category_budgets**', route => route.fulfill({ json: [] }));
+  await page.route('**/functions/v1/investment-quotes**', route => route.fulfill({ json: { quotes: [] } }));
   await page.goto('/financas');
   await page.getByRole('navigation', { name: 'Visões financeiras' }).getByRole('button', { name: 'Patrimônio' }).click();
   const history = page.locator('.investment-operations-panel');
@@ -154,6 +158,31 @@ test('investment history filters older operations before applying the display li
     expect(new Set(layout.actionEdges).size).toBe(1);
     expect(layout.pageWidth).toBeLessThanOrEqual(width);
   }
+  await history.getByRole('button', { name: 'Dividendos' }).click();
+  const asset = page.getByRole('button', { name: 'Ver histórico de ABCD11 · Fundo' });
+  await asset.click();
+  const dialog = page.getByRole('dialog', { name: 'ABCD11 · Fundo' });
+  const assetRows = dialog.locator('article');
+  await expect(assetRows).toHaveCount(24);
+  await expect(assetRows.first()).toContainText('Venda');
+  await expect(assetRows.last()).toContainText('Compra');
+  await expect(assetRows.last()).toContainText('01/10/2026');
+  await expect(dialog.getByText('Rendimento · RICO').first()).toBeVisible();
+  await expect(dialog.getByText('Rendimento · Outra corretora')).toBeVisible();
+  await expect(dialog).not.toContainText('OUTRO');
+  for (const width of [360, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    const layout = await dialog.evaluate(element => ({
+      width: element.clientWidth,
+      scrollWidth: element.scrollWidth,
+      valueEdges: [...element.querySelectorAll('article > strong')].map(value=>value.getBoundingClientRect().right),
+    }));
+    expect(layout.scrollWidth).toBeLessThanOrEqual(layout.width);
+    expect(new Set(layout.valueEdges).size).toBe(1);
+  }
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(asset).toBeFocused();
 });
 
 const dueData: FinanceData = {
