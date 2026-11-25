@@ -158,7 +158,7 @@ test('mobile investment screen records a dollar purchase and dividend against NO
   await page.locator('.finance-mobile-menu-list').getByRole('button',{name:'Patrimônio'}).click();
   await expect(page.locator('.investment-overview')).toContainText('+10% sobre o custo estimado');
   await expect(page.locator('.investment-overview')).toContainText('US$ 250,00');
-  await expect(page.locator('.investment-overview')).toContainText('sem conversão entre moedas');
+  await expect(page.locator('.investment-overview')).toContainText('Saldo integral das contas');
   await expect(page.locator('.investment-list')).toContainText('+10%');
   await expect(page.locator('.investment-highlights')).toContainText('Maior alta');
   await page.getByRole('button',{name:'Registrar operação'}).first().click();

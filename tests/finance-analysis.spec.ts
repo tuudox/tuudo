@@ -110,6 +110,52 @@ test('finance summary shows NOMAD and RICO investment cash in each account curre
   await expect(page.getByRole('heading', { name: 'Saldo projetado no fim do mês' })).toBeVisible();
 });
 
+test('investment history filters older operations before applying the display limit', async ({ page }) => {
+  const userId = '550e8400-e29b-41d4-a716-446655440022';
+  await page.addInitScript(id => localStorage.setItem('tuudo.auth.v1', JSON.stringify({ access_token: 'test.test.test', token_type: 'bearer', expires_in: 3600, expires_at: 4102444800, refresh_token: 'test-refresh', user: { id, aud: 'authenticated', role: 'authenticated', email: 'test@example.com', app_metadata: { provider: 'email', providers: ['email'] }, user_metadata: {}, created_at: '2026-10-17T12:00:00.000Z' } })), userId);
+  const dividend = data.investmentOperations![0];
+  const snapshot = {
+    ...data,
+    investmentOperations: Array.from({ length: 25 }, (_, index) => ({
+      ...dividend,
+      id: String(index),
+      date: '2026-10-' + String(index + 1).padStart(2, '0'),
+      amountCents: (index + 1) ** 4,
+      ...(index === 0 ? { kind: 'compra', ticker: 'FUNDO', quantity: 1 } : {}),
+    })),
+  };
+  await page.route('**/rest/v1/finance_snapshots**', route => route.fulfill({ json: { state: snapshot, schema_version: 1, updated_at: '2026-10-17T12:00:00.000Z' } }));
+  await page.route('**/rest/v1/category_budgets**', route => route.fulfill({ json: [] }));
+  await page.goto('/financas');
+  await page.getByRole('navigation', { name: 'Visões financeiras' }).getByRole('button', { name: 'Patrimônio' }).click();
+  const history = page.locator('.investment-operations-panel');
+  const rows = history.locator('article');
+  await expect(rows).toHaveCount(20);
+  await history.getByRole('button', { name: 'Compras' }).click();
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText('01/10/2026');
+  await history.getByRole('button', { name: 'Dividendos' }).click();
+  await history.getByLabel('Data final').fill('2026-10-03');
+  await expect(rows).toHaveCount(2);
+  await history.getByLabel('Data inicial').fill('2026-10-04');
+  await expect(history.getByRole('alert')).toBeVisible();
+  await history.getByRole('button', { name: 'Limpar filtros' }).click();
+  await history.getByLabel('Exibir').selectOption('all');
+  await expect(history.getByText('25 de 25 operações')).toBeVisible();
+  await expect(rows.last()).toContainText('01/10/2026');
+  for (const width of [1280, 360]) {
+    await page.setViewportSize({ width, height: 844 });
+    const layout = await rows.evaluateAll(elements => ({
+      valueEdges: elements.map(row => row.querySelector('strong')!.getBoundingClientRect().right),
+      actionEdges: elements.map(row => row.querySelector('.investment-operation-actions')!.getBoundingClientRect().right),
+      pageWidth: document.documentElement.scrollWidth,
+    }));
+    expect(new Set(layout.valueEdges).size).toBe(1);
+    expect(new Set(layout.actionEdges).size).toBe(1);
+    expect(layout.pageWidth).toBeLessThanOrEqual(width);
+  }
+});
+
 const dueData: FinanceData = {
   imported: true,
   balanceDate: '2026-10-01',
