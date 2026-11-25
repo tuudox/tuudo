@@ -127,7 +127,27 @@ export function InvestmentsScreen({ data,onChange }: Props) {
   const [historyAsset,setHistoryAsset]=useState<Pick<InvestmentPosition,'ticker'|'name'>>();
   const [endDate,setEndDate]=useState('');
   const [historySize,setHistorySize]=useState<'20'|'all'>('20');
-  const positions=investmentPositions(data);
+  const brokerPositions=investmentPositions(data);
+  const positions=[...brokerPositions.reduce((groups,item)=>{
+    const key=item.ticker.trim().toLocaleUpperCase('pt-BR');
+    const group=groups.get(key);
+    if(!group){
+      groups.set(key,{...item,brokerCount:1,brokers:new Set([item.broker])});
+      return groups;
+    }
+    group.quantity+=item.quantity;
+    group.currentValueBrl+=item.currentValueBrl;
+    group.costValueBrl+=item.costValueBrl;
+    group.brokers.add(item.broker);
+    group.brokerCount=group.brokers.size;
+    group.broker=group.brokerCount>1?'Diversas corretoras':item.broker;
+    group.accountId=group.brokerCount>1?undefined:group.accountId;
+    group.currency=group.currency===item.currency?group.currency:'BRL';
+    group.quote=group.quote?.ticker===item.quote?.ticker?group.quote:undefined;
+    group.costValueNative=undefined;
+    return groups;
+  },new Map<string,InvestmentPosition&{brokerCount:number;brokers:Set<string>}>()).values()]
+    .map(({brokerCount:_,brokers:__,...position})=>position);
   const total=positions.reduce((n,item)=>n+item.currentValueBrl,0);
   const cost=positions.reduce((n,item)=>n+item.costValueBrl,0);
   const variation=total-cost;
@@ -140,7 +160,7 @@ export function InvestmentsScreen({ data,onChange }: Props) {
   const investmentCash=data.accounts.filter(account=>!account.archived&&(/nomad|rico/i.test(account.name)||data.investments?.some(item=>item.accountId===account.id)||operations.some(item=>item.accountId===account.id)));
   const cashBrl=investmentCash.filter(account=>account.currency==='BRL').reduce((sum,account)=>sum+account.balance,0);
   const cashUsd=investmentCash.filter(account=>account.currency==='USD').reduce((sum,account)=>sum+account.balance,0);
-  const accountTotals=new Map(data.accounts.filter(account=>positions.some(item=>item.accountId===account.id)||(data.investmentOperations||[]).some(item=>item.accountId===account.id)).map(account=>[account.id,positions.filter(item=>item.accountId===account.id).reduce((sum,item)=>sum+item.currentValueBrl,0)]));
+  const accountTotals=new Map(data.accounts.filter(account=>brokerPositions.some(item=>item.accountId===account.id)||(data.investmentOperations||[]).some(item=>item.accountId===account.id)).map(account=>[account.id,brokerPositions.filter(item=>item.accountId===account.id).reduce((sum,item)=>sum+item.currentValueBrl,0)]));
   const byType=[...positions.reduce((map,item)=>map.set(item.type,(map.get(item.type)||0)+item.currentValueBrl),new Map<string,number>()).entries()].sort((a,b)=>b[1]-a[1]);
   const insights=positionInsights(positions);
   const dividendHistory=monthlyDividendHistory(operations);
@@ -174,6 +194,9 @@ export function InvestmentsScreen({ data,onChange }: Props) {
           sum+(operation.kind==='compra'?1:-1)*(operation.amountCents+operation.feeCents)*operation.fxRateToBrl,0);
         return {...position,quantity,costValueBrl};
       }).filter(item=>item.quantity>1e-8)
+    :[];
+  const currentAssetPositions=historyTicker
+    ?brokerPositions.filter(item=>item.ticker.trim().toLocaleUpperCase('pt-BR')===historyTicker)
     :[];
   const assetOperations=historyTicker
     ?sortedOperations.filter(item=>item.ticker.trim().toLocaleUpperCase('pt-BR')===historyTicker)
@@ -246,6 +269,17 @@ export function InvestmentsScreen({ data,onChange }: Props) {
         <table className="investment-accounts-table">
           <thead><tr><th scope="col">Corretora</th><th scope="col">Quantidade</th><th scope="col">Custo em reais</th></tr></thead>
           <tbody>{openingPositions.map(item=><tr key={item.id}>
+            <th scope="row">{item.broker}</th>
+            <td>{item.quantity.toLocaleString('pt-BR',{maximumFractionDigits:8})}</td>
+            <td>{money(item.costValueBrl)}</td>
+          </tr>)}</tbody>
+        </table>
+      </section>}
+      {currentAssetPositions.length>0&&<section className="investment-opening-position" aria-label="Posição atual por corretora">
+        <h4>Posição atual por corretora</h4>
+        <table className="investment-accounts-table">
+          <thead><tr><th scope="col">Corretora</th><th scope="col">Quantidade</th><th scope="col">Custo em reais</th></tr></thead>
+          <tbody>{currentAssetPositions.map(item=><tr key={item.id}>
             <th scope="row">{item.broker}</th>
             <td>{item.quantity.toLocaleString('pt-BR',{maximumFractionDigits:8})}</td>
             <td>{money(item.costValueBrl)}</td>
