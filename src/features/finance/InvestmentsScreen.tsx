@@ -161,6 +161,19 @@ export function InvestmentsScreen({ data,onChange }: Props) {
   const historyTicker=historyAsset?.ticker.trim().toLocaleUpperCase('pt-BR');
   const openingPositions=historyTicker
     ?(data.investments||[]).filter(item=>item.quantity>0&&item.ticker.trim().toLocaleUpperCase('pt-BR')===historyTicker)
+      .map(position=>{
+        const trades=sortedOperations.filter(operation=>
+          operation.ticker.trim().toLocaleUpperCase('pt-BR')===historyTicker&&
+          (operation.accountId&&position.accountId
+            ?operation.accountId===position.accountId
+            :operation.broker.trim().toLocaleUpperCase('pt-BR')===position.broker.trim().toLocaleUpperCase('pt-BR'))
+        );
+        const quantity=position.quantity-trades.reduce((sum,operation)=>
+          sum+(operation.kind==='compra'?operation.quantity:operation.kind==='venda'?-operation.quantity:0),0);
+        const costValueBrl=position.costValueBrl-trades.reduce((sum,operation)=>
+          sum+(operation.kind==='compra'?1:-1)*(operation.amountCents+operation.feeCents)*operation.fxRateToBrl,0);
+        return {...position,quantity,costValueBrl};
+      }).filter(item=>item.quantity>1e-8)
     :[];
   const assetOperations=historyTicker
     ?sortedOperations.filter(item=>item.ticker.trim().toLocaleUpperCase('pt-BR')===historyTicker)

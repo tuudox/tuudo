@@ -627,7 +627,7 @@ html[data-theme="dark"] .expense-heatmap-day.level-4,html[data-theme="dark"] .ex
 .investment-operation-list article>strong { color:var(--ink); white-space:nowrap; text-align:right; font-variant-numeric:tabular-nums; }
 .investment-operation-actions { display:flex; gap:5px; }
 .investment-operation-actions .capture { min-height:36px; padding:7px 9px; }
-.investment-history-dialog { box-sizing:border-box; width:min(720px,calc(100% - 32px)); max-height:calc(100dvh - 32px); overflow:auto; padding:clamp(14px,4vw,24px); border:1px solid var(--line); border-radius:20px; background:var(--surface); color:var(--ink); }
+.investment-history-dialog { position:fixed; inset:0; box-sizing:border-box; width:min(720px,calc(100% - 32px)); max-width:none; max-height:calc(100dvh - 32px); margin:auto; overflow:auto; padding:clamp(14px,4vw,24px); border:1px solid var(--line); border-radius:20px; background:var(--surface); color:var(--ink); }
 .investment-history-dialog::backdrop { background:rgba(13,37,49,.62); }
 .investment-history-dialog .investment-dialog-head { margin-bottom:10px; }
 .investment-history-dialog h3 { overflow-wrap:anywhere; }
