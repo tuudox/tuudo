@@ -281,7 +281,7 @@ html[data-theme="dark"] .projection-value-balance { color:#b9e5f1; }
 .entry-notice { font-size:14px; line-height:1.5; color:var(--muted); margin-top:8px; max-width:70ch; }
 .entries-filters { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,2fr); gap:12px; align-items:end; }
 .entries-filters input,.entry-modal input,.entry-modal select { min-height:44px; padding:10px 12px; border:1px solid var(--line); border-radius:9px; background:var(--surface); color:var(--ink); min-width:0; width:100%; }
-.entries-filters>label { min-width:0; }
+.entries-filters>label { display:grid; gap:6px; align-content:end; min-width:0; }
 .entries-filters>label:not(.finance-search)>:is(input,select) { box-sizing:border-box; width:100%; min-width:0; height:46px; }
 .entries-filters .finance-search input { padding:0; border:0; min-height:22px; }
 .entry-row { display:grid; grid-template-columns:1fr auto auto; align-items:center; gap:20px; padding:20px 0; border-bottom:1px solid var(--line); }
