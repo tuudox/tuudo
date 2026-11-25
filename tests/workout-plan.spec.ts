@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { assertCustomExercisePhotoLimit, createCardioOnlyPlan, createTrainingPlan, maxCustomExercisePhotoDataChars, validateTrainingPlan } from '../src/features/workouts/workout-plan';
+import { assertCustomExercisePhotoLimit, createCardioOnlyPlan, createTrainingPlan, maxCustomExercisePhotoDataChars, normalizeCustomExerciseDraft, validateTrainingPlan } from '../src/features/workouts/workout-plan';
 
 const profile = {
   goal: 'strength' as const,
@@ -79,6 +79,15 @@ test('bounds total personal exercise photo data without counting photos',()=>{
   const atLimit=[{imageDataUrl:'x'.repeat(maxCustomExercisePhotoDataChars)}];
   expect(()=>assertCustomExercisePhotoLimit(atLimit,[{imageDataUrl:'x'.repeat(maxCustomExercisePhotoDataChars)}])).not.toThrow();
   expect(()=>assertCustomExercisePhotoLimit(atLimit,[...atLimit,{imageDataUrl:'x'}])).toThrow('ocupam muito espaço');
+});
+
+test('repairs legacy custom exercise metadata while preserving the photo',()=>{
+  const plan=createTrainingPlan({...profile,focus:[...profile.focus]},'2026-10-18T00:00:00.000Z');
+  const malformed={id:'legacy-id',name:' Remada personalizada ',focus:'invalid',equipment:null,primary:'',secondary:'',instructions:null,imageDataUrl:'data:image/jpeg;base64,AA==',source:'catalog',category:'other',level:'regular',hasImages:null} as unknown as import('../src/features/workouts/workout-plan').CustomExercise;
+  const repaired=normalizeCustomExerciseDraft(malformed,'back');
+  plan.customExercises=[repaired];
+  plan.days[0].exercises.push({name:repaired.name,focus:'back',sets:3,reps:'8–12',restSeconds:90,customExerciseId:repaired.id});
+  expect(validateTrainingPlan(plan).customExercises?.[0]).toMatchObject({name:'Remada personalizada',focus:'back',primary:'Costas',source:'user',category:'strength',level:'intermediate',hasImages:false,imageDataUrl:malformed.imageDataUrl});
 });
 
 test('supports a seven-workout target while keeping sequence slots separate from weekdays', () => {

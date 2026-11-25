@@ -36,6 +36,14 @@ export type PlannedWorkoutDay = { weekday: number; title: string; focus: Workout
 export type CardioSettings = { weeklyDaysTarget: number; weeklyMinutesTarget: number };
 export type TrainingPlan = { schema_version: 1; workoutReminders?: boolean; cardioOnly?: boolean; cardioSettings?: CardioSettings; sessions?: WorkoutSession[]; targets?: WorkoutTarget[]; cardio?: CardioEntry[]; measures?: BodyMeasure[]; customExercises?:CustomExercise[]; profile: TrainingProfile; split: string; days: PlannedWorkoutDay[]; generatedAt: string };
 
+export function normalizeCustomExerciseDraft(exercise:CustomExercise,fallbackFocus?:WorkoutFocus):CustomExercise{
+  const focus=workoutFocusAreas.some(area=>area.value===exercise.focus)?exercise.focus:fallbackFocus||'legs';
+  const focusName=workoutFocusAreas.find(area=>area.value===focus)?.label||'Músculos';
+  const validId=typeof exercise.id==='string'&&/^(?:custom-[\da-f-]{36}|custom-tuudo-\d{8}-\d+)$/i.test(exercise.id);
+  const validLevel=['beginner','intermediate','advanced'].includes(exercise.level);
+  return {...exercise,id:validId?exercise.id:`custom-${crypto.randomUUID()}`,name:typeof exercise.name==='string'?exercise.name.trim().slice(0,100):'Exercício personalizado',focus,equipment:typeof exercise.equipment==='string'?exercise.equipment.trim().slice(0,100):'',primary:typeof exercise.primary==='string'?exercise.primary.trim().slice(0,100)||focusName:focusName,secondary:typeof exercise.secondary==='string'?exercise.secondary.trim().slice(0,100):'',instructions:Array.isArray(exercise.instructions)?exercise.instructions.filter((line):line is string=>typeof line==='string').map(line=>line.trim().slice(0,1200)).filter(Boolean).slice(0,5):[],source:'user',category:'strength',level:validLevel?exercise.level:'intermediate',hasImages:typeof exercise.hasImages==='boolean'?exercise.hasImages:false};
+}
+
 export const maxCustomExercisePhotoDataChars=6_000_000;
 export function countCustomExercisePhotoData(exercises:readonly Pick<CustomExercise,'imageDataUrl'>[]){return exercises.reduce((total,exercise)=>total+(exercise.imageDataUrl?.length||0),0);}
 export function assertCustomExercisePhotoLimit(previous:readonly Pick<CustomExercise,'imageDataUrl'>[],next:readonly Pick<CustomExercise,'imageDataUrl'>[]){
