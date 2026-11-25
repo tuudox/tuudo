@@ -159,6 +159,9 @@ export function InvestmentsScreen({ data,onChange }: Props) {
     [data.investmentOperations]
   );
   const historyTicker=historyAsset?.ticker.trim().toLocaleUpperCase('pt-BR');
+  const openingPositions=historyTicker
+    ?(data.investments||[]).filter(item=>item.quantity>0&&item.ticker.trim().toLocaleUpperCase('pt-BR')===historyTicker)
+    :[];
   const assetOperations=historyTicker
     ?sortedOperations.filter(item=>item.ticker.trim().toLocaleUpperCase('pt-BR')===historyTicker)
     :[];
@@ -173,7 +176,18 @@ export function InvestmentsScreen({ data,onChange }: Props) {
     <div className="investments-hero"><div><span className="eyebrow">PATRIMÔNIO · CARTEIRA DE INVESTIMENTOS</span><h2 id="investments-title">Sua carteira, em movimento</h2><p>Posições, operações e proventos reunidos num só lugar.</p></div><div className="investment-hero-action"><BriefcaseBusiness size={34}/><button className="investment-add" onClick={()=>{setEditing(undefined);setFormOpen(true);}}><Plus size={17}/>Registrar operação</button></div></div>
     <div className="reports-cards investment-overview"><article><span><WalletCards size={15}/> Ativos na carteira</span><strong>{money(total)}</strong><small>estimativa em reais · saldo bancário à parte</small></article><article><span><TrendingUp size={15}/> Variação estimada</span><strong className={variation>=0?'':'budget-negative'}>{money(variation)}</strong><small>{variationPercent===undefined?'Percentual indisponível sem custo registrado':`${new Intl.NumberFormat('pt-BR',{style:'percent',signDisplay:'always',maximumFractionDigits:2}).format(variationPercent)} sobre o custo estimado de ${money(cost)}`}</small></article><article><span>Proventos em {thisYear}</span><strong>{money(dividendYear)}</strong><small>{money(dividendTotal)} recebidos no histórico</small></article><article><span><WalletCards size={15}/> Saldo nas contas usadas</span><strong>{investmentCash.some(account=>account.currency==='BRL')?money(cashBrl,'BRL'):'—'}</strong><small>Saldo integral das contas · BRL · {investmentCash.some(account=>account.currency==='USD')?money(cashUsd,'USD'):'—'} USD</small></article></div>
     {data.balanceDate&&<p className="investment-baseline">Posições do backup em {data.balanceDate.split('-').reverse().join('/')} · operações posteriores atualizam esta base.</p>}
-    {accountTotals.size>0&&<section className="investment-accounts" aria-label="Contas usadas nos investimentos"><div className="finance-section-title"><div><h3>Contas usadas nos investimentos</h3><p>Os ativos aparecem à parte; compras e proventos movimentam o saldo da conta escolhida.</p></div></div><div className="investment-account-grid">{data.accounts.filter(account=>accountTotals.has(account.id)).map(account=><article key={account.id}><span>{account.name}</span><strong>{money(accountTotals.get(account.id)||0)}</strong><small>ativos · saldo em conta {money(account.balance,account.currency)}</small></article>)}</div></section>}
+    {accountTotals.size>0&&<section className="investment-accounts" aria-labelledby="investment-accounts-title">
+      <h3 id="investment-accounts-title">Contas usadas nos investimentos</h3>
+      <p>O saldo em conta é exibido na moeda da conta.</p>
+      <table className="investment-accounts-table">
+        <thead><tr><th scope="col">Conta</th><th scope="col">Ativos em reais</th><th scope="col">Saldo em conta</th></tr></thead>
+        <tbody>{data.accounts.filter(account=>accountTotals.has(account.id)).map(account=><tr key={account.id}>
+          <th scope="row">{account.name}</th>
+          <td>{money(accountTotals.get(account.id)||0)}</td>
+          <td>{money(account.balance,account.currency)}</td>
+        </tr>)}</tbody>
+      </table>
+    </section>}
     <section className="panel investment-panel investment-history-panel" aria-labelledby="investment-history-title"><div className="finance-section-title"><div><h3 id="investment-history-title">Evolução do patrimônio investido</h3><p>Os pontos são registrados automaticamente quando as posições têm cotações disponíveis.</p></div></div>
       {portfolioHistory.length?<><div className="investment-history-legend"><span><i className="value"/> Valor estimado</span><span><i className="cost"/> Custo registrado</span></div><svg className="investment-history-chart" viewBox="0 0 320 132" role="img" aria-label="Evolução do valor estimado e do custo registrado da carteira"><path d={historyPath('costY')} className="investment-history-cost-line"/><path d={historyPath('valueY')} className="investment-history-value-line"/>{chartCoordinates.map(({point,x,valueY})=><circle key={point.date} cx={x} cy={valueY} r="3.5" className="investment-history-point"><title>{point.date.split('-').reverse().join('/')} · {money(point.valueBrl)}</title></circle>)}</svg><div className="investment-history-dates">{chartCoordinates.map(({point})=><small key={point.date}>{point.date.slice(5).replace('-','/')}</small>)}</div><small className="investment-history-note">{portfolioHistory.length===1?'Histórico iniciado; novos pontos serão adicionados conforme as cotações forem atualizadas.':`${portfolioHistory.length} meses registrados · até 12 pontos exibidos`}. Apenas ativos com cotação disponível entram no histórico.</small></>:<p className="finance-empty">O histórico começa assim que todos os ativos tiverem uma cotação disponível. Os dados novos serão registrados automaticamente.</p>}
     </section>
@@ -213,9 +227,21 @@ export function InvestmentsScreen({ data,onChange }: Props) {
         </div>
         <button type="button" className="capture" aria-label="Fechar histórico" onClick={()=>historyDialog.current?.close()}><X size={18}/></button>
       </header>
+      {openingPositions.length>0&&<section className="investment-opening-position" aria-label="Posição inicial">
+        <h4>Posição inicial do backup{data.balanceDate&&` de ${data.balanceDate.split('-').reverse().join('/')}`}</h4>
+        <p>O backup trouxe a quantidade e os valores da posição, sem o histórico de operações. O valor atual pode mudar com as cotações.</p>
+        <table className="investment-accounts-table">
+          <thead><tr><th scope="col">Corretora</th><th scope="col">Quantidade</th><th scope="col">Custo em reais</th></tr></thead>
+          <tbody>{openingPositions.map(item=><tr key={item.id}>
+            <th scope="row">{item.broker}</th>
+            <td>{item.quantity.toLocaleString('pt-BR',{maximumFractionDigits:8})}</td>
+            <td>{money(item.costValueBrl)}</td>
+          </tr>)}</tbody>
+        </table>
+      </section>}
       {assetOperations.length>0
         ?<div className="investment-operation-list investment-asset-history-list">{assetOperations.map(item=><OperationRow key={item.id} item={item}/>)}</div>
-        :<p className="finance-empty">Nenhuma operação registrada para este ativo.</p>}
+        :<p className="finance-empty">{openingPositions.length?'Nenhuma operação registrada no TUUDO para esta posição inicial.':'Nenhuma operação registrada para este ativo.'}</p>}
     </dialog>
     {formOpen&&<OperationForm key={editing?.id||'new'} data={data} operation={editing} onClose={()=>{setEditing(undefined);setFormOpen(false);}} onSave={save}/>}
     {manualQuote&&<ManualQuoteForm key={`${manualQuote.ticker}-${manualQuote.quote?.fetchedAt||'new'}`} position={manualQuote} onClose={()=>setManualQuote(undefined)} onSave={(price,fx)=>{onChange(saveManualInvestmentQuote(data,manualQuote.ticker,price,fx));setManualQuote(undefined);}}/>}

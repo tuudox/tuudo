@@ -161,6 +161,27 @@ test('mobile investment screen records a dollar purchase and dividend against NO
   await expect(page.locator('.investment-overview')).toContainText('Saldo integral das contas');
   await expect(page.locator('.investment-list')).toContainText('+10%');
   await expect(page.locator('.investment-highlights')).toContainText('Maior alta');
+  const accounts=page.getByRole('region',{name:'Contas usadas nos investimentos'});
+  const nomad=accounts.getByRole('row',{name:/NOMAD/});
+  await expect(nomad.getByRole('cell').nth(0)).toHaveText('R$ 1.100,00');
+  await expect(nomad.getByRole('cell').nth(1)).toHaveText('US$ 250,00');
+  for(const width of [320,1280]){
+    await page.setViewportSize({width,height:844});
+    const layout=await accounts.getByRole('table').evaluate(table=>({
+      fits:table.getBoundingClientRect().right<=table.parentElement!.getBoundingClientRect().right,
+      columnEdges:[...table.querySelectorAll('td')].map(cell=>cell.getBoundingClientRect().right),
+      headerEdges:[...table.querySelectorAll('thead th')].slice(1).map(cell=>cell.getBoundingClientRect().right),
+    }));
+    expect(layout.fits).toBe(true);
+    expect(layout.columnEdges).toEqual(layout.headerEdges);
+  }
+  await page.setViewportSize({width:390,height:844});
+  await page.getByRole('button',{name:'Ver histórico de AAPL · Apple'}).click();
+  const history=page.getByRole('dialog',{name:'AAPL · Apple'});
+  await expect(history.getByText('Posição inicial do backup de 17/10/2026')).toBeVisible();
+  await expect(history.getByRole('row',{name:/NOMAD/})).toContainText('R$ 1.000,00');
+  await expect(history.getByText('Nenhuma operação registrada no TUUDO para esta posição inicial.')).toBeVisible();
+  await history.getByRole('button',{name:'Fechar histórico'}).click();
   await page.getByRole('button',{name:'Registrar operação'}).first().click();
   let dialog=page.getByRole('dialog');
   await dialog.getByLabel('Tipo de operação').selectOption('compra');
@@ -172,7 +193,7 @@ test('mobile investment screen records a dollar purchase and dividend against NO
   await dialog.getByLabel('Conta de caixa').selectOption('nomad');
   await dialog.getByRole('button',{name:'Salvar operação'}).click();
   await expect(page.locator('.investment-list')).toContainText('3 unidades');
-  await expect(page.locator('.investment-account-grid')).toContainText('200,00');
+  await expect(nomad.getByRole('cell').nth(1)).toHaveText('US$ 200,00');
   await page.getByRole('button',{name:'Registrar operação'}).first().click();dialog=page.getByRole('dialog');
   await dialog.getByLabel('Tipo de operação').selectOption('dividendo');
   await dialog.getByLabel('Ativo',{exact:true}).selectOption('AAPL');
@@ -183,11 +204,18 @@ test('mobile investment screen records a dollar purchase and dividend against NO
   await dialog.getByLabel('Conta de caixa').selectOption('nomad');
   await dialog.getByRole('button',{name:'Salvar operação'}).click();
   await expect(page.locator('.investment-overview')).toContainText('110,00');
-  await expect(page.locator('.investment-account-grid')).toContainText('220,00');
-  await expect(page.locator('.investment-operation-list')).toContainText('JCP');
+  await expect(nomad.getByRole('cell').nth(1)).toHaveText('US$ 220,00');
+  await expect(page.locator('.investment-operations-panel .investment-operation-list')).toContainText('JCP');
   await expect(page.locator('.investment-dividend-history')).toContainText('110,00');
   await expect(page.locator('.investment-list')).toContainText('3 unidades');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await page.getByRole('button',{name:'Ver histórico de AAPL · Apple'}).click();
+  await expect(history.getByText('Posição inicial do backup de 17/10/2026')).toBeVisible();
+  await expect(history.locator('.investment-asset-history-list article')).toHaveCount(2);
+  for(const width of [320,1280]){
+    await page.setViewportSize({width,height:844});
+    expect(await history.evaluate(element=>element.scrollWidth<=element.clientWidth)).toBe(true);
+  }
 });
 
 test('Nubank remains a bank account while investment purchases and dividends move its shared balance',async({page})=>{
@@ -211,7 +239,7 @@ test('Nubank remains a bank account while investment purchases and dividends mov
   await dialog.getByLabel('Conta de caixa').selectOption('nubank');
   await dialog.getByRole('button',{name:'Salvar operação'}).click();
   await expect(page.locator('.investment-overview')).toContainText('R$ 899,00');
-  await expect(page.locator('.investment-account-grid')).toContainText('saldo em conta R$ 899,00');
+  await expect(page.getByRole('row',{name:/Nubank/}).getByRole('cell').nth(1)).toHaveText('R$ 899,00');
 
   await page.getByRole('button',{name:'Registrar operação'}).first().click();
   dialog=page.getByRole('dialog');
@@ -223,7 +251,7 @@ test('Nubank remains a bank account while investment purchases and dividends mov
   await dialog.getByLabel('Conta de caixa').selectOption('nubank');
   await dialog.getByRole('button',{name:'Salvar operação'}).click();
   await expect(page.locator('.investment-overview')).toContainText('R$ 914,00');
-  await expect(page.locator('.investment-account-grid')).toContainText('saldo em conta R$ 914,00');
+  await expect(page.getByRole('row',{name:/Nubank/}).getByRole('cell').nth(1)).toHaveText('R$ 914,00');
   await page.locator('.finance-mobile-menu summary').click();
   await page.locator('.finance-mobile-menu-list').getByRole('button',{name:'Resumo e contas'}).click();
   const accountBalances=page.getByRole('region',{name:'Saldos das contas'});
