@@ -10,9 +10,12 @@ export function useTrainingPlan(userId:string|undefined){
   const baseRef=useRef<string|null>(initialCache?.base||null);
   const readingRef=useRef(false);
   const syncingRef=useRef(false);
+  const resolvingRef=useRef(false);
   const [plan,setPlan]=useState<TrainingPlan|null>(initialCache?.state||null);
   const [pendingSync,setPendingSync]=useState(Boolean(initialCache?.dirty));
   const [loading,setLoading]=useState(Boolean(userId&&!initialCache));
+  const [checking,setChecking]=useState(false);
+  const [resolving,setResolving]=useState<'local'|'account'|null>(null);
   const [error,setError]=useState(''),[status,setStatus]=useState('');
   const [conflict,setConflict]=useState<{remote:TrainingPlan|null;stamp:string|null}|null>(null);
   async function syncPending(verified=false){
@@ -58,6 +61,7 @@ export function useTrainingPlan(userId:string|undefined){
   async function load(){
     if(!userId||!supabase||readingRef.current||syncingRef.current)return;
     readingRef.current=true;
+    setChecking(true);
     setError('');
     try{
       if(!initialCache&&loading){
@@ -118,6 +122,7 @@ export function useTrainingPlan(userId:string|undefined){
       setError('Não foi possível atualizar a conta. Tente sincronizar novamente.');
     }finally{
       readingRef.current=false;
+      setChecking(false);
       setLoading(false);
     }
   }
@@ -173,7 +178,14 @@ export function useTrainingPlan(userId:string|undefined){
     if(navigator.onLine&&!conflict)void syncPending();
   }
   async function resolve(useLocal:boolean){
-    try{if(!conflict||!userId)return;if(useLocal&&plan)await write(plan,conflict.stamp,Boolean(conflict.stamp));else{const remote=conflict.remote;await withTrainingCacheLock(userId,()=>remote?writeTrainingCache(userId,{state:remote,base:conflict.stamp,dirty:false}):clearTrainingCache(userId));setPlan(conflict.remote);setPendingSync(false);setConflict(null);setStatus('Versão da conta carregada.');}}catch(reason){setError(reason instanceof Error?reason.message:'Não foi possível resolver a sincronização.');}
+    if(!conflict||!userId||resolvingRef.current)return;
+    const choice=useLocal?'local':'account';
+    resolvingRef.current=true;
+    setResolving(choice);setError('');
+    setStatus(useLocal?'Enviando a ficha deste aparelho…':'Carregando a ficha da conta…');
+    try{if(useLocal&&plan)await write(plan,conflict.stamp,Boolean(conflict.stamp));else{const remote=conflict.remote;await withTrainingCacheLock(userId,()=>remote?writeTrainingCache(userId,{state:remote,base:conflict.stamp,dirty:false}):clearTrainingCache(userId));setPlan(conflict.remote);setPendingSync(false);setConflict(null);setStatus('Versão da conta carregada.');}}
+    catch(reason){setError(reason instanceof Error?reason.message:'Não foi possível resolver a sincronização.');setStatus('A ficha deste aparelho continua salva. Tente novamente quando a conexão estiver estável.');}
+    finally{resolvingRef.current=false;setResolving(null);}
   }
-  return {plan,loading,error,status,pendingSync,setError,setStatus,persist,conflict,resolve,retrySync:load};
+  return {plan,loading,error,status,pendingSync,checking,resolving,setError,setStatus,persist,conflict,resolve,retrySync:load};
 }

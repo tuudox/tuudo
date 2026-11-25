@@ -111,7 +111,7 @@ export function WorkoutMockup() {
   const navigate = useNavigate();
   const [searchParams,setSearchParams] = useSearchParams();
   const auth = useAuth();
-  const { plan, loading, error, status, pendingSync, persist, conflict, resolve, retrySync } = useTrainingPlan(auth.session?.user.id);
+  const { plan, loading, error, status, pendingSync, persist, conflict, resolve, retrySync, checking, resolving } = useTrainingPlan(auth.session?.user.id);
   const [cardioOnlyPlan]=useState(()=>createCardioOnlyPlan());
   const cardioPlan=plan||cardioOnlyPlan;
   const tab=readTab(searchParams.get('tab'));
@@ -208,13 +208,13 @@ export function WorkoutMockup() {
         <div><span className="eyebrow">SINCRONIZAÇÃO PENDENTE</span><h2 id="wm-sync-conflict-title">A ficha da sua conta foi atualizada</h2></div>
         <p>Este aparelho também tem alterações salvas. Exporte a versão local se quiser guardá-la e escolha qual ficha manter.</p>
         <div className="wm-sync-actions">
-          <button type="button" className="wm-primary-label" onClick={() => void resolve(false)}>Usar versão da conta</button>
-          <button type="button" className="wm-text-action" onClick={() => void resolve(true)}>Manter versão deste aparelho</button>
+          <button type="button" className="wm-primary-label" disabled={Boolean(resolving)} aria-busy={resolving==='account'} onClick={() => void resolve(false)}>{resolving==='account'?'Carregando versão da conta…':'Usar versão da conta'}</button>
+          <button type="button" className="wm-text-action" disabled={Boolean(resolving)} aria-busy={resolving==='local'} onClick={() => void resolve(true)}>{resolving==='local'?'Enviando versão deste aparelho…':'Manter versão deste aparelho'}</button>
         </div>
       </section>}
       {!conflict && auth.session?.user.id && <div className={`wm-sync-status${pendingSync?' is-pending':''}`}>
         <span role="status" aria-live="polite">{pendingSync ? navigator.onLine ? 'Alterações salvas neste aparelho. Aguardando envio à sua conta.' : 'Sem conexão. Suas alterações estão salvas neste aparelho.' : !navigator.onLine ? 'Sem conexão. Exibindo a última ficha salva neste aparelho.' : status || 'Ficha sincronizada com sua conta.'}</span>
-        <button type="button" onClick={() => void retrySync()} disabled={!navigator.onLine}>{pendingSync ? 'Tentar sincronizar' : 'Verificar atualizações'}</button>
+        <button type="button" onClick={() => void retrySync()} disabled={!navigator.onLine||checking} aria-busy={checking}>{checking?'Verificando…':pendingSync ? 'Tentar sincronizar' : 'Verificar atualizações'}</button>
       </div>}
       {tab === 'home' && <div className="wm-page wm-stack wm-home-page">
         <section className="wm-evolution-hero wm-home-overview" aria-labelledby="wm-home-overview-title">
