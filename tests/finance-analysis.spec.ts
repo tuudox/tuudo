@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import type { FinanceData } from '../src/features/finance/finance-data';
-import { analyzeMonth, budgetSpendingByCategory, currentSaoPauloMonth, shiftReportMonth } from '../src/features/finance/reports-data';
+import { analyzeMonth, budgetSpendingByCategory, currentSaoPauloMonth, monthlyFlowTotals, shiftReportMonth } from '../src/features/finance/reports-data';
 import { buildDueAlerts, confirmDueBillPayment, dueStatus } from '../src/features/finance/due-alerts';
 
 const data: FinanceData = {
@@ -38,6 +38,14 @@ test('financial analysis separates currencies, counts card purchases once and re
   expect(report.byCategory).toEqual([['Mercado', 125000], ['Moradia', 120000]]);
   expect(analyzeMonth(data, '2026-10', 'USD')).toMatchObject({ income: 70000, expenses: 0, cardExpenses: 0, pendingExpenses: 0, dividends: 0 });
   expect(shiftReportMonth('2026-01', -1)).toBe('2025-12');
+});
+
+test('monthly chart totals include received and pending flows and count card purchases once', () => {
+  expect(monthlyFlowTotals(data, '2026-10', 'BRL', new Set(['brl']))).toEqual({ income: 525000, expenses: 245000 });
+  expect(monthlyFlowTotals(data, '2026-10', 'USD', new Set(['usd']))).toEqual({ income: 70000, expenses: 0 });
+  expect(monthlyFlowTotals(data, '2026-10', 'BRL', new Set(['usd']))).toEqual({ income: 0, expenses: 0 });
+  const withOverdue = { ...data, movements: [...data.movements, { ...data.movements[3], id: 'overdue', date: '2026-09-30' }] };
+  expect(monthlyFlowTotals(withOverdue, '2026-10', 'BRL', new Set(['brl']))).toEqual({ income: 525000, expenses: 245000 });
 });
 
 test('budgets count paid card purchases and refunds once while excluding linked invoice payments', () => {

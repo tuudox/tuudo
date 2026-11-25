@@ -72,6 +72,24 @@ export function shiftReportMonth(month: string, delta: number) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
 }
 
+export function monthlyFlowTotals(data: FinanceData, month: string, currency: string, accountIds: Set<string>) {
+  const linkedInvoicePayments = new Set((data.invoiceLinks || []).flatMap(link => link.movementIds));
+  const selectedAccountIds = new Set(data.accounts.filter(account => account.currency === currency && accountIds.has(account.id)).map(account => account.id));
+  const movements = data.movements.filter(item => item.date.startsWith(month) && selectedAccountIds.has(item.accountId));
+  const income = movements.filter(item => item.type === 'receita').reduce((sum, item) => sum + item.cents, 0);
+  const accountExpenses = movements.filter(item => item.type === 'despesa' && !linkedInvoicePayments.has(item.id)).reduce((sum, item) => sum + item.cents, 0);
+  if (currency !== 'BRL') return { income, expenses: accountExpenses };
+
+  const invoiceLinks = (data.invoiceLinks || []).filter(link => link.month === month && selectedAccountIds.has(link.accountId));
+  const cardIds = new Set(data.cards.filter(card => {
+    const invoiceAccount = (data.invoiceLinks || []).find(link => link.cardId === card.id && link.month === month)?.accountId || card.defaultAccountId;
+    return selectedAccountIds.has(invoiceAccount || '');
+  }).map(card => card.id));
+  const cardExpenses = data.charges.filter(charge => charge.month === month && cardIds.has(charge.cardId)).reduce((sum, charge) => sum + charge.cents, 0);
+  const adjustments = invoiceLinks.flatMap(link => link.adjustments || []).reduce((sum, adjustment) => sum + adjustment.cents, 0);
+  return { income, expenses: accountExpenses + cardExpenses + adjustments };
+}
+
 export function analyzeMonth(data: FinanceData, month: string, currency: string): ReportMonth {
   const accountIds = new Set(data.accounts.filter(account => account.currency === currency).map(account => account.id));
   const linkedInvoicePayments = new Set((data.invoiceLinks || []).flatMap(link => link.movementIds));

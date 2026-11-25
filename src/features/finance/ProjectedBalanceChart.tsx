@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { money, projectBalance, type FinanceData } from './finance-data';
+import { currentSaoPauloMonth, monthlyFlowTotals } from './reports-data';
 
 type Props = { data: FinanceData; month: string; currency: string; accountIds: Set<string> };
 type Point = { month: string; income: number; expense: number; projected: number };
@@ -13,29 +14,20 @@ function monthName(month: string, year = false) {
   return new Intl.DateTimeFormat('pt-BR', { month: 'short', ...(year ? { year: '2-digit' as const } : {}) })
     .format(new Date(`${month}-15T12:00:00`)).replace('.', '');
 }
-function buildSeries(data: FinanceData, month: string, accountIds: Set<string>): Point[] {
+function buildSeries(data: FinanceData, month: string, currency: string, accountIds: Set<string>): Point[] {
   const result: Point[] = [];
-  let previousCardPayable = 0;
   for (let index = 0; index < 6; index += 1) {
     const currentMonth = shiftMonth(month, index);
     const projection = projectBalance(data, currentMonth, accountIds);
     if (!projection) return [];
-    const movements = data.movements.filter(item => accountIds.has(item.accountId) && item.status === 'pendente' &&
-      (index === 0 ? item.date.slice(0, 7) <= currentMonth : item.date.slice(0, 7) === currentMonth));
-    const income = movements.filter(item => item.type === 'receita').reduce((sum, item) => sum + item.cents, 0);
-    const movementExpenses = movements.filter(item => item.type === 'despesa').reduce((sum, item) => sum + item.cents, 0);
-    // Projected invoice debt is cumulative; its month-to-month increase is the
-    // new card expense, net of linked payment movements already in the ledger.
-    const newCardExpenses = projection.cardPayable - previousCardPayable;
-    const expense = Math.max(0, movementExpenses + newCardExpenses);
-    result.push({ month: currentMonth, income, expense, projected: projection.projected });
-    previousCardPayable = projection.cardPayable;
+    const flow = monthlyFlowTotals(data, currentMonth, currency, accountIds);
+    result.push({ month: currentMonth, income: flow.income, expense: flow.expenses, projected: projection.projected });
   }
   return result;
 }
 
 export function ProjectedBalanceChart({ data, month, currency, accountIds }: Props) {
-  const points = useMemo(() => buildSeries(data, month, accountIds), [data, month, accountIds]);
+  const points = useMemo(() => buildSeries(data, month, currency, accountIds), [data, month, currency, accountIds]);
   const [selectedMonth, setSelectedMonth] = useState(0);
   const [chartMode, setChartMode] = useState<'flow' | 'balance'>('flow');
   if (!points.length) return null;
@@ -53,12 +45,12 @@ export function ProjectedBalanceChart({ data, month, currency, accountIds }: Pro
 
   return <section className="projection-chart panel" aria-labelledby="projection-chart-title">
     <div className="projection-chart-heading">
-      <div><span className="eyebrow">PROJEÇÃO · 6 MESES</span><h3 id="projection-chart-title">Movimento previsto</h3><p>Compare os valores esperados e a trajetória do saldo.</p></div>
+      <div><span className="eyebrow">PROJEÇÃO · 6 MESES</span><h3 id="projection-chart-title">Movimento do mês</h3><p>Totais mensais realizados e pendentes nas contas e faturas vinculadas; compras no cartão entram no mês da fatura.</p></div>
     </div>
     <div className="projection-chart-selected" aria-live="polite">
-      <div className="projection-chart-selected-heading"><span className="projection-chart-selected-month">{monthName(selected.month, true)}</span><span className="projection-chart-forecast-tag">PREVISTO</span></div>
+      <div className="projection-chart-selected-heading"><span className="projection-chart-selected-month">{monthName(selected.month, true)}</span><span className="projection-chart-forecast-tag">{selected.month > currentSaoPauloMonth() ? 'PREVISTO' : 'REALIZADO + PENDENTE'}</span></div>
       <div className="projection-chart-balance-summary"><span>Saldo no fim do mês</span><strong>{money(selected.projected, currency)}</strong></div>
-      <div className="projection-chart-flow-summary"><article className="projection-value-income"><span><i className="income"/>Receitas</span><b>{money(selected.income, currency)}</b></article><article className="projection-value-expense"><span><i className="expense"/>Despesas</span><b>{money(selected.expense, currency)}</b></article></div>
+      <div className="projection-chart-flow-summary"><article className="projection-value-income"><span><i className="income"/>Receitas no mês</span><b>{money(selected.income, currency)}</b></article><article className="projection-value-expense"><span><i className="expense"/>Despesas no mês</span><b>{money(selected.expense, currency)}</b></article></div>
     </div>
     <div className="projection-chart-switch" role="group" aria-label="Tipo de gráfico">
       <button type="button" aria-pressed={chartMode === 'flow'} className={chartMode === 'flow' ? 'active' : ''} onClick={() => setChartMode('flow')}>Entradas e saídas</button>
@@ -75,8 +67,8 @@ export function ProjectedBalanceChart({ data, month, currency, accountIds }: Pro
           const incomeHeight = point.income / maxFlow * 100;
           const expenseHeight = point.expense / maxFlow * 100;
           return <g key={point.month} className={index === selectedMonth ? 'is-selected' : ''}>
-            <rect className="projection-chart-income" x={x - 20} y={145 - incomeHeight} width="18" height={Math.max(2, incomeHeight)} rx="5"><title>{monthName(point.month, true)} · receitas previstas: {money(point.income, currency)}</title></rect>
-            <rect className="projection-chart-expense" x={x + 3} y={145 - expenseHeight} width="18" height={Math.max(2, expenseHeight)} rx="5"><title>{monthName(point.month, true)} · despesas previstas: {money(point.expense, currency)}</title></rect>
+            <rect className="projection-chart-income" x={x - 20} y={145 - incomeHeight} width="18" height={Math.max(2, incomeHeight)} rx="5"><title>{monthName(point.month, true)} · receitas no mês: {money(point.income, currency)}</title></rect>
+            <rect className="projection-chart-expense" x={x + 3} y={145 - expenseHeight} width="18" height={Math.max(2, expenseHeight)} rx="5"><title>{monthName(point.month, true)} · despesas no mês: {money(point.expense, currency)}</title></rect>
           </g>;
         })}
       </svg> : <svg viewBox="0 0 360 188" role="img" aria-label={`Trajetória do saldo projetado entre ${monthName(points[0].month, true)} e ${monthName(points[5].month, true)}`}>
