@@ -179,22 +179,6 @@ export function InvestmentsScreen({ data,onChange }: Props) {
     [data.investmentOperations]
   );
   const historyTicker=historyAsset?.ticker.trim().toLocaleUpperCase('pt-BR');
-  const openingPositions=historyTicker
-    ?(data.investments||[]).filter(item=>item.quantity>0&&item.ticker.trim().toLocaleUpperCase('pt-BR')===historyTicker)
-      .map(position=>{
-        const trades=sortedOperations.filter(operation=>
-          operation.ticker.trim().toLocaleUpperCase('pt-BR')===historyTicker&&
-          (operation.accountId&&position.accountId
-            ?operation.accountId===position.accountId
-            :operation.broker.trim().toLocaleUpperCase('pt-BR')===position.broker.trim().toLocaleUpperCase('pt-BR'))
-        );
-        const quantity=position.quantity-trades.reduce((sum,operation)=>
-          sum+(operation.kind==='compra'?operation.quantity:operation.kind==='venda'?-operation.quantity:0),0);
-        const costValueBrl=position.costValueBrl-trades.reduce((sum,operation)=>
-          sum+(operation.kind==='compra'?1:-1)*(operation.amountCents+operation.feeCents)*operation.fxRateToBrl,0);
-        return {...position,quantity,costValueBrl};
-      }).filter(item=>item.quantity>1e-8)
-    :[];
   const currentAssetPositions=historyTicker
     ?brokerPositions.filter(item=>item.ticker.trim().toLocaleUpperCase('pt-BR')===historyTicker)
     :[];
@@ -263,18 +247,6 @@ export function InvestmentsScreen({ data,onChange }: Props) {
         </div>
         <button type="button" className="capture" aria-label="Fechar histórico" onClick={()=>historyDialog.current?.close()}><X size={18}/></button>
       </header>
-      {openingPositions.length>0&&<section className="investment-opening-position" aria-label="Posição inicial">
-        <h4>Posição inicial do backup{data.balanceDate&&` de ${data.balanceDate.split('-').reverse().join('/')}`}</h4>
-        <p>O backup trouxe a quantidade e os valores da posição, sem o histórico de operações. O valor atual pode mudar com as cotações.</p>
-        <table className="investment-accounts-table">
-          <thead><tr><th scope="col">Corretora</th><th scope="col">Quantidade</th><th scope="col">Custo em reais</th></tr></thead>
-          <tbody>{openingPositions.map(item=><tr key={item.id}>
-            <th scope="row">{item.broker}</th>
-            <td>{item.quantity.toLocaleString('pt-BR',{maximumFractionDigits:8})}</td>
-            <td>{money(item.costValueBrl)}</td>
-          </tr>)}</tbody>
-        </table>
-      </section>}
       {currentAssetPositions.length>0&&<section className="investment-opening-position" aria-label="Posição atual por corretora">
         <h4>Posição atual por corretora</h4>
         <table className="investment-accounts-table">
@@ -288,7 +260,7 @@ export function InvestmentsScreen({ data,onChange }: Props) {
       </section>}
       {assetOperations.length>0
         ?<div className="investment-operation-list investment-asset-history-list">{assetOperations.map(item=><OperationRow key={item.id} item={item}/>)}</div>
-        :<p className="finance-empty">{openingPositions.length?'Nenhuma operação registrada no TUUDO para esta posição inicial.':'Nenhuma operação registrada para este ativo.'}</p>}
+        :<p className="finance-empty">Nenhuma operação registrada para este ativo.</p>}
     </dialog>
     {formOpen&&<OperationForm key={editing?.id||'new'} data={data} operation={editing} onClose={()=>{setEditing(undefined);setFormOpen(false);}} onSave={save}/>}
     {manualQuote&&<ManualQuoteForm key={`${manualQuote.ticker}-${manualQuote.quote?.fetchedAt||'new'}`} position={manualQuote} onClose={()=>setManualQuote(undefined)} onSave={(price,fx)=>{onChange(saveManualInvestmentQuote(data,manualQuote.ticker,price,fx));setManualQuote(undefined);}}/>}
