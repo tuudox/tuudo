@@ -190,6 +190,47 @@ test('mobile investment screen records a dollar purchase and dividend against NO
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
 
+test('Nubank remains a bank account while investment purchases and dividends move its shared balance',async({page})=>{
+  const userId='550e8400-e29b-41d4-a716-446655440099';
+  await page.addInitScript((id)=>localStorage.setItem('tuudo.auth.v1',JSON.stringify({access_token:'test.test.test',token_type:'bearer',expires_in:3600,expires_at:4102444800,refresh_token:'test-refresh',user:{id,aud:'authenticated',role:'authenticated',email:'test@example.com',app_metadata:{provider:'email',providers:['email']},user_metadata:{},created_at:'2026-10-17T12:00:00.000Z'}})),userId);
+  await page.setViewportSize({width:390,height:844});
+  const snapshot={imported:true,balanceDate:'2026-10-17',accounts:[{id:'nubank',name:'Nubank',currency:'BRL',balance:100000}],movements:[],transfers:[],cards:[],charges:[],investments:[],investmentOperations:[],exchanges:[]};
+  await page.route('**/rest/v1/finance_snapshots**',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({state:snapshot,schema_version:1,updated_at:'2026-10-17T12:00:00.000Z'})}));
+  await page.route('**/functions/v1/investment-quotes',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({quotes:[],unavailable:['MXRF11'],needsToken:false})}));
+  await page.goto('/financas');
+  await page.locator('.finance-mobile-menu summary').click();
+  await page.locator('.finance-mobile-menu-list').getByRole('button',{name:'Patrimônio'}).click();
+  await page.getByRole('button',{name:'Registrar operação'}).first().click();
+  let dialog=page.getByRole('dialog');
+  await dialog.getByLabel('Código do ativo').fill('MXRF11');
+  await dialog.getByLabel('Nome do ativo').fill('FII MXRF');
+  await dialog.getByLabel('Quantidade').fill('10');
+  await dialog.getByLabel('Valor da operação').fill('100,00');
+  await dialog.getByLabel('Taxas e custos').fill('1,00');
+  await expect(dialog.getByLabel('Conta de caixa').locator('option',{hasText:'Nubank'})).toHaveCount(1);
+  await dialog.getByLabel('Conta de caixa').selectOption('nubank');
+  await dialog.getByRole('button',{name:'Salvar operação'}).click();
+  await expect(page.locator('.investment-overview')).toContainText('R$ 899,00');
+  await expect(page.locator('.investment-account-grid')).toContainText('saldo em conta R$ 899,00');
+
+  await page.getByRole('button',{name:'Registrar operação'}).first().click();
+  dialog=page.getByRole('dialog');
+  await dialog.getByLabel('Tipo de operação').selectOption('dividendo');
+  await dialog.getByLabel('Código do ativo').fill('MXRF11');
+  await dialog.getByLabel('Nome do ativo').fill('FII MXRF');
+  await dialog.getByLabel('Tipo de rendimento').selectOption('rendimento');
+  await dialog.getByLabel('Valor da operação').fill('15,00');
+  await dialog.getByLabel('Conta de caixa').selectOption('nubank');
+  await dialog.getByRole('button',{name:'Salvar operação'}).click();
+  await expect(page.locator('.investment-overview')).toContainText('R$ 914,00');
+  await expect(page.locator('.investment-account-grid')).toContainText('saldo em conta R$ 914,00');
+  await page.locator('.finance-mobile-menu summary').click();
+  await page.locator('.finance-mobile-menu-list').getByRole('button',{name:'Resumo e contas'}).click();
+  const accountBalances=page.getByRole('region',{name:'Saldos das contas'});
+  await expect(accountBalances.locator('.finance-account-grid').first()).toContainText('Nubank');
+  await expect(accountBalances.locator('.investment-cash-grid')).toHaveCount(0);
+});
+
 test('investment screen refreshes stale Brazilian quotes and shows per-asset return',async({page})=>{
   const userId='550e8400-e29b-41d4-a716-446655440011';
   await page.addInitScript((id)=>localStorage.setItem('tuudo.auth.v1',JSON.stringify({access_token:'test.test.test',token_type:'bearer',expires_in:3600,expires_at:4102444800,refresh_token:'test-refresh',user:{id,aud:'authenticated',role:'authenticated',email:'test@example.com',app_metadata:{provider:'email',providers:['email']},user_metadata:{},created_at:'2026-10-17T12:00:00.000Z'}})),userId);

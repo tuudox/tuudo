@@ -124,7 +124,8 @@ export function saveInvestmentOperation(data:FinanceData,input:InvestmentOperati
   const current=data.investmentOperations||[];
   const previous=current.find(item=>item.id===operation.id);
   const hasLinkedInvestmentAccount=data.accounts.some(account=>/nomad|rico/i.test(account.name)||data.investments?.some(item=>item.accountId===account.id)||current.some(item=>item.accountId===account.id));
-  if(hasLinkedInvestmentAccount&&!operation.accountId)throw new Error('Escolha a conta que será movimentada por esta operação.');
+  const hasAvailableCashAccount=data.accounts.some(account=>!account.archived);
+  if((hasAvailableCashAccount||hasLinkedInvestmentAccount)&&!operation.accountId)throw new Error('Escolha a conta que será movimentada por esta operação.');
   if(operation.accountId){
     const account=data.accounts.find(item=>item.id===operation.accountId);
     if(!account)throw new Error('A conta de investimentos selecionada não existe.');
