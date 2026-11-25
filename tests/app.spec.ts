@@ -68,6 +68,24 @@ test("all routes work on mobile without horizontal overflow", async ({
   await expect(page.getByRole("heading", { name: "Corpo inteiro · 3 dias" })).toBeVisible();
 });
 
+test("home calendar keeps its dates clear of the floating quick-entry button", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  if (
+    await page
+      .getByRole("button", { name: "Conhecer demonstração" })
+      .isVisible()
+  )
+    await page.getByRole("button", { name: "Conhecer demonstração" }).click();
+
+  await expect(page.getByRole("button", { name: "Captura rápida" })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Fazer lançamento rápido" }),
+  ).toHaveCount(0);
+});
+
 test("installed shell serves routes offline after initial visit", async ({
   page,
   context,
