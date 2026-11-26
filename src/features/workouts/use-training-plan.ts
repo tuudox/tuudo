@@ -18,6 +18,7 @@ export function useTrainingPlan(userId:string|undefined){
   const [resolving,setResolving]=useState<'local'|'account'|null>(null);
   const [error,setError]=useState(''),[status,setStatus]=useState('');
   const [conflict,setConflict]=useState<{remote:TrainingPlan|null;stamp:string|null}|null>(null);
+  const hasActiveSession=(value:TrainingPlan|null|undefined)=>Boolean(value?.sessions?.some(session=>!session.finishedAt));
   async function syncPending(verified=false){
     if(!userId||!supabase||syncingRef.current||readingRef.current||(!verified&&conflict)||!navigator.onLine)return;
     syncingRef.current=true;
@@ -26,6 +27,9 @@ export function useTrainingPlan(userId:string|undefined){
         const cached=await withTrainingCacheLock(userId,()=>readTrainingCache(userId));
         if(!cached?.dirty)return;
         const next=cached.state;
+        if(hasActiveSession(next)){
+          setPendingSync(true);setStatus('Treino salvo neste aparelho. A sincronização será feita ao finalizar a sessão.');return;
+        }
         const stamp=new Date().toISOString();
         const row={user_id:userId,schema_version:1,state:next as unknown as Database['public']['Tables']['training_plans']['Insert']['state'],updated_at:stamp};
         const controller=new AbortController();
@@ -37,7 +41,8 @@ export function useTrainingPlan(userId:string|undefined){
         try{result=await request;}finally{window.clearTimeout(timeout);}
         if(result.error){setPendingSync(true);setStatus('Treino salvo neste aparelho. A sincronização será retomada quando a conexão estabilizar.');return;}
         if(!result.data?.length){
-          setPendingSync(true);setStatus('Treino salvo neste aparelho. A conta mudou; sincronize novamente para comparar as versões.');
+          setPendingSync(true);setStatus('Treino salvo neste aparelho. Atualizando a conta com esta versão…');
+          window.setTimeout(()=>void load(),0);
           return;
         }
         const savedBase=result.data[0].updated_at;
@@ -77,6 +82,19 @@ export function useTrainingPlan(userId:string|undefined){
         setStatus('Sem internet. Alterações serão guardadas neste aparelho até reconectar.');
         return;
       }
+      const localBeforeRead=await withTrainingCacheLock(userId,async()=>{
+        const cached=await readTrainingCache(userId);
+        if(!cached||!hasActiveSession(cached.state)||cached.dirty)return cached;
+        const local={...cached,dirty:true,revision:crypto.randomUUID()};
+        await writeTrainingCache(userId,local);
+        return local;
+      });
+      if(localBeforeRead?.dirty&&hasActiveSession(localBeforeRead.state)){
+        baseRef.current=localBeforeRead.base;
+        setPlan(localBeforeRead.state);setPendingSync(true);setConflict(null);
+        setStatus('Treino salvo neste aparelho. A sincronização será feita ao finalizar a sessão.');
+        return;
+      }
       const {data,error:loadError}=await supabase.from('training_plans').select('state,updated_at').eq('user_id',userId).abortSignal(AbortSignal.timeout(8000)).maybeSingle();
       // Read again because the user may have recorded sets during the request.
       await withTrainingCacheLock(userId,async()=>{
@@ -87,6 +105,14 @@ export function useTrainingPlan(userId:string|undefined){
         }
         const remote=data?.state?validateTrainingPlan(data.state):null;
         const stamp=data?.updated_at??null;
+        if(cached&&hasActiveSession(cached.state)){
+          const local=cached.dirty?cached:{...cached,dirty:true,revision:crypto.randomUUID()};
+          if(!cached.dirty)await writeTrainingCache(userId,local);
+          baseRef.current=local.base;
+          setPlan(local.state);setPendingSync(true);setConflict(null);
+          setStatus('Treino salvo neste aparelho. A sincronização será feita ao finalizar a sessão.');
+          return;
+        }
         if(!cached?.dirty){
           setPendingSync(false);
           setConflict(null);
@@ -113,9 +139,13 @@ export function useTrainingPlan(userId:string|undefined){
           setConflict(null);
           setStatus('Treino sincronizado na conta TUUDO.');
         }else{
+          await writeTrainingCache(userId,{...cached,base:stamp,dirty:true});
+          baseRef.current=stamp;
+          setPlan(cached.state);
           setPendingSync(true);
-          setConflict({remote,stamp});
-          setStatus('Existem alterações na conta e neste aparelho. Escolha qual versão manter.');
+          setConflict(null);
+          setStatus('Alteração deste aparelho detectada. Atualizando a conta TUUDO…');
+          window.setTimeout(()=>void syncPending(true),0);
         }
       });
     }catch{
