@@ -255,9 +255,12 @@ export function FinanceScreen() {
       setFinanceSync('saved');
     }catch(reason){setFinanceSync('error');setFinanceConflict(conflict);setFinanceErrorMessage(reason instanceof Error?reason.message:'Não foi possível resolver a sincronização.');}
   }
-  const isInvestmentAccount = (id: string, name: string) =>
-    data.accounts.find(item=>item.id===id)?.isInvestment===true || /nomad|rico/i.test(name) || data.investments?.some(item => item.accountId === id) === true ||
-    data.investmentOperations?.some(item => item.accountId === id) === true;
+  const isInvestmentAccount = (id: string, name: string) => {
+    const account = data.accounts.find(item=>item.id===id);
+    if (account?.isInvestment !== undefined) return account.isInvestment;
+    return !/nubank/i.test(name) && (/nomad|rico/i.test(name) || data.investments?.some(item => item.accountId === id) === true ||
+      data.investmentOperations?.some(item => item.accountId === id) === true);
+  };
   const accounts = data.accounts.filter(a => a.currency === currency && !isInvestmentAccount(a.id, a.name));
   const visibleAccounts = data.accounts.filter(a => !a.archived);
   const everydayAccounts = visibleAccounts.filter(a => !isInvestmentAccount(a.id, a.name));
