@@ -873,3 +873,14 @@ html[data-theme="light"] .workspace:not(:has(.workout-screen)) .finance-screen .
   .finance-screen .financial-allocation-rows .allocation-amount small { font-size: .64rem; }
   .finance-screen .allocation-audit-values { flex-wrap: wrap; }
 }
+
+.workspace :is(.entry-actions,.modal-actions,.agenda-form-actions,.shift-modal-actions,.offshore-form-actions,.workout-editor-actions,.workout-wizard-actions) {
+  align-items: center;
+}
+.workspace :is(.entry-actions,.modal-actions,.agenda-form-actions,.shift-modal-actions,.offshore-form-actions,.workout-editor-actions,.workout-wizard-actions) > :is(.primary,.capture) {
+  box-sizing: border-box;
+  min-height: 48px;
+  margin: 0;
+  padding: 0 16px;
+  align-self: center;
+}
