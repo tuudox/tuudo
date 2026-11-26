@@ -365,12 +365,19 @@ test('shows the six-week review reminder on the workout overview', async ({ page
   await expect(page.locator('.wm-plan-review')).toContainText('seis semanas desde o primeiro treino');
 });
 
-test('weekly activity strip and monthly calendar mark completed workout days', async ({ page }) => {
+test('weekly activity and monthly calendar distinguish strength and cardio days', async ({ page }) => {
   const plan = createTrainingPlan({ goal: 'hypertrophy', frequency: 3, weekdays: [1, 3, 5], setup: 'full_gym', focus: [], experience: 'beginner' });
-  const today = new Date();
+  const today = new Date(2026, 10, 25, 12);
+  await page.clock.setFixedTime(today);
   const finishedAt = today.toISOString();
   const day = plan.days[0];
   plan.sessions = [{ id: 'calendar-completed-today', weekday: today.getDay(), title: day.title, exercises: day.exercises, startedAt: finishedAt, finishedAt, sets: [{ exerciseIndex: 0, setIndex: 0, value: 10, unit: 'reps', loadKg: 20, completedAt: finishedAt }] }];
+  const strengthOnlyAt = new Date(2026, 10, 23, 12).toISOString();
+  plan.sessions.push({ ...plan.sessions[0], id: 'calendar-strength-only', startedAt: strengthOnlyAt, finishedAt: strengthOnlyAt });
+  plan.cardio = [
+    { id: 'calendar-cardio-only', date: '2026-11-24', mode: 'Corrida', minutes: 20, intensity: 'Moderada' },
+    { id: 'calendar-cardio-today', date: '2026-11-25', mode: 'Caminhada', minutes: 15, intensity: 'Leve' },
+  ];
   await page.addInitScript(value => {
     sessionStorage.setItem('tuudo.demo', 'true');
     localStorage.setItem('tuudo.demo.training-plan.v1', JSON.stringify(value));
@@ -378,10 +385,24 @@ test('weekly activity strip and monthly calendar mark completed workout days', a
   await page.goto('/treinos');
   const week = page.getByRole('list', { name: 'Atividade desta semana' });
   await expect(week.getByRole('listitem')).toHaveCount(7);
-  await expect(week.locator('li.today.active')).toHaveCount(1);
+  await expect(week.getByRole('listitem', { name: /dia 25, atividade registrada, hoje/ })).toBeVisible();
   await page.getByRole('navigation', { name: 'Navegação interna de treinos' }).getByRole('button', { name: 'Evolução' }).click();
   const calendar = page.getByRole('region', { name: 'Atividade no mês' });
-  await expect(calendar.locator('.wm-calendar-grid li.today.active')).toHaveCount(1);
+  await expect(calendar.getByRole('listitem', { name: /23 de novembro, Força$/ })).toHaveClass('active strength');
+  await expect(calendar.getByRole('listitem', { name: /24 de novembro, Cardio$/ })).toHaveClass('active cardio');
+  await expect(calendar.getByRole('listitem', { name: /25 de novembro, Força e cardio, hoje$/ })).toHaveClass('active both today');
+  await expect(calendar.getByRole('list', { name: 'Tipos de atividade' }).getByRole('listitem')).toHaveCount(3);
+  for (const width of [320, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    const markerBounds = await calendar.locator('.wm-calendar-grid .wm-calendar-marker').evaluateAll(markers => markers.every(marker => {
+      const bounds = marker.getBoundingClientRect();
+      const day = marker.parentElement!;
+      const dayBounds = day.getBoundingClientRect();
+      const numberBounds = day.firstElementChild!.getBoundingClientRect();
+      return bounds.left >= dayBounds.left && bounds.right <= dayBounds.right && bounds.top >= numberBounds.bottom;
+    }));
+    expect(markerBounds).toBe(true);
+  }
   await expect(calendar.getByRole('button', { name: 'Próximo mês' })).toBeDisabled();
   await calendar.getByRole('button', { name: 'Mês anterior' }).click();
   await expect(calendar.getByRole('button', { name: 'Próximo mês' })).toBeEnabled();

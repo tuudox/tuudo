@@ -50,7 +50,16 @@ function WeeklyActivityStrip({ now, activityDates }: { now: number; activityDate
     return <li key={key} className={isToday ? 'today' : ''} aria-label={`${name}, dia ${date.getDate()}${isActive ? ', atividade registrada' : ''}${isToday ? ', hoje' : ''}`}><span>{name}</span><span className={`wm-week-activity-day${isActive ? ' active' : ''}${isToday ? ' today' : ''}`}>{isActive ? <Check size={15} strokeWidth={3}/> : date.getDate()}</span></li>;
   })}</ol>;
 }
-function MonthlyActivityCalendar({ now, activityDates }: { now: number; activityDates: Set<string> }) {
+const calendarActivityLabels = { strength: 'Força', cardio: 'Cardio', both: 'Força e cardio' };
+
+function CalendarActivityIcons({ activity }: { activity: keyof typeof calendarActivityLabels }) {
+  return <span className={`wm-calendar-marker ${activity}`} aria-hidden="true">
+    {activity !== 'cardio' && <Dumbbell size={11} strokeWidth={2.5}/>}
+    {activity !== 'strength' && <HeartPulse size={11} strokeWidth={2.5}/>}
+  </span>;
+}
+
+function MonthlyActivityCalendar({ now, strengthDates, cardioDates }: { now: number; strengthDates: Set<string>; cardioDates: Set<string> }) {
   const [month, setMonth] = useState(() => { const date = new Date(now); return new Date(date.getFullYear(), date.getMonth(), 1); });
   const daysInMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
   const currentMonth = new Date(now).getMonth() === month.getMonth() && new Date(now).getFullYear() === month.getFullYear();
@@ -61,11 +70,20 @@ function MonthlyActivityCalendar({ now, activityDates }: { now: number; activity
     <ol className="wm-calendar-grid" aria-label={`Dias de ${monthLabel}`}>{Array.from({ length: month.getDay() }, (_, index) => <li key={`blank-${index}`} aria-hidden="true"/>)}{Array.from({ length: daysInMonth }, (_, index) => {
       const date = new Date(month.getFullYear(), month.getMonth(), index + 1);
       const key = localDateKey(date);
-      const isActive = activityDates.has(key);
+      const hasStrength = strengthDates.has(key);
+      const hasCardio = cardioDates.has(key);
+      const activity = hasStrength && hasCardio ? 'both' : hasStrength ? 'strength' : hasCardio ? 'cardio' : null;
       const isToday = key === localDateKey(now);
-      return <li key={key} className={`${isActive ? 'active' : ''}${isToday ? ' today' : ''}`} aria-label={`${date.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}${isActive ? ', atividade registrada' : ''}${isToday ? ', hoje' : ''}`}><span>{index + 1}</span>{isActive && <Check size={12} strokeWidth={3} aria-hidden="true"/>}</li>;
+      return <li key={key} className={`${activity ? `active ${activity}` : ''}${isToday ? ' today' : ''}`} aria-label={`${date.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}${activity ? `, ${calendarActivityLabels[activity]}` : ''}${isToday ? ', hoje' : ''}`}>
+        <span>{index + 1}</span>
+        {activity && <CalendarActivityIcons activity={activity}/>}
+      </li>;
     })}</ol>
-    <p className="wm-calendar-legend"><span aria-hidden="true"><Check size={12} strokeWidth={3}/></span>Treino ou cardio registrado</p>
+    <ul className="wm-calendar-legend" aria-label="Tipos de atividade">
+      <li><CalendarActivityIcons activity="strength"/>{calendarActivityLabels.strength}</li>
+      <li><CalendarActivityIcons activity="cardio"/>{calendarActivityLabels.cardio}</li>
+      <li><CalendarActivityIcons activity="both"/>{calendarActivityLabels.both}</li>
+    </ul>
   </section>;
 }
 function completedDuration(session: WorkoutSession) {
@@ -125,7 +143,9 @@ export function WorkoutMockup() {
   const sessions = plan?.sessions || emptySessions;
   const now = useWorkoutClock();
   const completedSessions = completedWorkoutSessions(sessions);
-  const activityDates = new Set([...completedSessions.map(session => localDateKey(session.finishedAt!)), ...(plan?.cardio || []).map(entry => entry.date)]);
+  const strengthDates = new Set(completedSessions.map(session => localDateKey(session.finishedAt!)));
+  const cardioDates = new Set((plan?.cardio || []).map(entry => entry.date));
+  const activityDates = new Set([...strengthDates, ...cardioDates]);
   const recoveryRecommendation = plan ? nextRecoveryReadyWorkout(plan.days, sessions, new Date(now)) : undefined;
   const scheduledPlan = recoveryRecommendation?.day;
   const recoveryGroups = plan ? muscleRecoverySnapshot(plan.days, sessions, new Date(now), scheduledPlan) : [];
@@ -261,7 +281,7 @@ export function WorkoutMockup() {
             <article><span>Séries de trabalho</span><strong>{completedSets}</strong><small>sem séries de aquecimento</small></article>
           </div>
         </section>
-        <MonthlyActivityCalendar now={now} activityDates={activityDates}/>
+        <MonthlyActivityCalendar now={now} strengthDates={strengthDates} cardioDates={cardioDates}/>
         <section className="wm-evolution-groups">
           <header><div><span className="eyebrow">FOCO RECENTE</span><h2>Grupos trabalhados</h2></div><span>7 dias</span></header>
           {trainedGroups.length ? <div className="wm-group-chips">{trainedGroups.map(group => <span key={group}>{focusLabel(group)}</span>)}</div> : <p className="wm-muted-card">Os grupos aparecem aqui depois que você conclui treinos com séries de trabalho.</p>}
