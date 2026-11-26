@@ -83,7 +83,8 @@ function validateFinance(state: Row): FinanceData {
   const accounts = list(state.accounts, 'contas').map(item => {
     if (item.currency !== 'BRL' && item.currency !== 'USD') throw new Error('Há uma moeda financeira inválida.');
     if (item.archived !== undefined && typeof item.archived !== 'boolean') throw new Error('Há uma situação de conta inválida.');
-    return { id: requiredText(item.id), name: requiredText(item.name), currency: item.currency, balance: amount(item.balance), archived: item.archived as boolean | undefined };
+    if (item.isInvestment !== undefined && typeof item.isInvestment !== 'boolean') throw new Error('Há uma classificação de conta inválida.');
+    return { id: requiredText(item.id), name: requiredText(item.name), currency: item.currency, balance: amount(item.balance), archived: item.archived as boolean | undefined, isInvestment: item.isInvestment as boolean | undefined };
   });
   unique(accounts);
   const accountIds = new Set(accounts.map(item => item.id));

@@ -157,7 +157,7 @@ export function InvestmentsScreen({ data,onChange }: Props) {
   const dividends=operations.filter(item=>item.kind==='dividendo');
   const dividendYear=dividends.filter(item=>item.date.startsWith(thisYear)).reduce((sum,item)=>sum+investmentOperationBrl(item),0);
   const dividendTotal=dividends.reduce((sum,item)=>sum+investmentOperationBrl(item),0);
-  const investmentCash=data.accounts.filter(account=>!account.archived&&(/nomad|rico/i.test(account.name)||data.investments?.some(item=>item.accountId===account.id)||operations.some(item=>item.accountId===account.id)));
+  const investmentCash=data.accounts.filter(account=>!account.archived&&(account.isInvestment===true||/nomad|rico/i.test(account.name)||data.investments?.some(item=>item.accountId===account.id)||operations.some(item=>item.accountId===account.id)));
   const cashBrl=investmentCash.filter(account=>account.currency==='BRL').reduce((sum,account)=>sum+account.balance,0);
   const cashUsd=investmentCash.filter(account=>account.currency==='USD').reduce((sum,account)=>sum+account.balance,0);
   const accountTotals=new Map(data.accounts.filter(account=>brokerPositions.some(item=>item.accountId===account.id)||(data.investmentOperations||[]).some(item=>item.accountId===account.id)).map(account=>[account.id,brokerPositions.filter(item=>item.accountId===account.id).reduce((sum,item)=>sum+item.currentValueBrl,0)]));

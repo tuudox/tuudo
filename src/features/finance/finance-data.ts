@@ -1,4 +1,4 @@
-export type Account = { id: string; name: string; currency: string; balance: number; archived?:boolean };
+export type Account = { id: string; name: string; currency: string; balance: number; archived?:boolean; isInvestment?:boolean };
 export type ExpensePriority = 'essential' | 'important' | 'flexible';
 export type ExpenseFrequency = 'fixed' | 'variable' | 'occasional';
 export function inferExpenseClassification(category:string,title=''): {expensePriority:ExpensePriority;expenseFrequency:ExpenseFrequency} {
