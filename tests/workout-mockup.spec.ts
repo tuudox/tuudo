@@ -433,6 +433,23 @@ test('body map uses filled anatomical muscle shapes for both views', async ({ pa
   }, plan);
   await page.goto('/treinos?tab=progress');
   const maps = page.locator('.workout-analysis .workout-body-map');
+  const secondary = page.getByRole('switch', { name: 'Incluir músculos secundários' });
+  const secondaryRow = page.locator('.workout-body-secondary');
+  for (const width of [320, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(secondary).not.toBeChecked();
+    await expect(secondaryRow).toContainText('Não');
+    const aligned = await secondaryRow.evaluate(row => {
+      const [label, state, track] = Array.from(row.children, child => child.getBoundingClientRect());
+      return label.right <= state.left && state.right <= track.left && track.right <= row.getBoundingClientRect().right;
+    });
+    expect(aligned).toBe(true);
+    await secondaryRow.getByText('Incluir músculos secundários').click();
+    await expect(secondary).toBeChecked();
+    await expect(secondaryRow).toContainText('Sim');
+    await secondary.press('Space');
+    await expect(secondary).not.toBeChecked();
+  }
   await expect(maps).toHaveCount(2);
   await expect(maps.nth(0).locator('image')).toHaveCount(0);
   await expect(maps.nth(0).locator('.workout-body-muscle')).toHaveCount(86);

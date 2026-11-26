@@ -160,8 +160,18 @@
 .workout-analysis h3,.workout-exercise-analysis h4 { margin:0 0 12px; color:var(--ink); }
 .workout-analysis-period { display:flex; align-items:end; flex-wrap:wrap; gap:10px; }
 .workout-analysis label { display:grid; gap:6px; color:var(--ink); }
-.workout-analysis input,.workout-analysis select { min-width:0; width:100%; min-height:44px; padding:8px; border:1px solid var(--line); border-radius:10px; background:var(--surface); color:var(--ink); font:inherit; }
+.workout-analysis input:where(:not([type=checkbox])),.workout-analysis select { min-width:0; width:100%; min-height:44px; padding:8px; border:1px solid var(--line); border-radius:10px; background:var(--surface); color:var(--ink); font:inherit; }
 .workout-analysis button { min-height:44px; }
+.workout-analysis .workout-body-secondary { grid-template-columns:minmax(0,1fr) 3ch auto; align-items:center; gap:10px; min-height:44px; margin:8px 0 12px; cursor:pointer; }
+.workout-body-secondary-state { color:var(--wm-muted,var(--muted)); font-size:.85rem; text-align:right; }
+.wm-switch { position:relative; display:block; width:44px; height:26px; flex:0 0 auto; cursor:pointer; }
+.wm-switch input { position:absolute; width:1px; height:1px; opacity:0; }
+.wm-switch>span { position:absolute; inset:0; border-radius:99px; background:var(--wm-border,var(--line)); transition:background .18s ease; }
+.wm-switch>span::after { position:absolute; top:3px; left:3px; width:20px; height:20px; border-radius:50%; background:#fff; content:""; transition:transform .18s ease; }
+.wm-switch input:checked+span { background:var(--accent,#f28a12); }
+.wm-switch input:checked+span::after { transform:translateX(18px); }
+.wm-switch input:focus-visible+span { outline:3px solid var(--wm-accent,var(--accent)); outline-offset:3px; }
+.wm-switch input:disabled+span { opacity:.55; cursor:not-allowed; }
 .workout-analysis-totals { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin:22px 0; }
 .workout-analysis-totals>div { display:grid; align-content:start; gap:8px; min-width:0; padding:14px; border:1px solid var(--wm-border,var(--line)); border-radius:14px; background:var(--wm-card,var(--surface)); }
 .workout-analysis-totals dt { font-size:.85rem; line-height:1.35; color:var(--wm-muted,var(--muted)); }

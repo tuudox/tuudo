@@ -139,14 +139,6 @@
 .wm-setting-reminder-copy { display:grid; gap:3px; min-width:0; }
 .wm-setting-reminder-copy strong { font-size:14px; font-weight:600; }
 .wm-setting-reminder-copy small { color:var(--wm-muted); font-size:12px; }
-.wm-switch { position:relative; display:block; width:44px; height:26px; flex:0 0 auto; cursor:pointer; }
-.wm-switch input { position:absolute; width:1px; height:1px; opacity:0; }
-.wm-switch>span { position:absolute; inset:0; border-radius:99px; background:var(--wm-border); transition:background .18s ease; }
-.wm-switch>span::after { position:absolute; top:3px; left:3px; width:20px; height:20px; border-radius:50%; background:#fff; content:""; transition:transform .18s ease; }
-.wm-switch input:checked+span { background:var(--accent,#f28a12); }
-.wm-switch input:checked+span::after { transform:translateX(18px); }
-.wm-switch input:focus-visible+span { outline:3px solid var(--wm-accent); outline-offset:3px; }
-.wm-switch input:disabled+span { opacity:.55; cursor:not-allowed; }
 .wm-setting-reminder-error { grid-column:1/-1; margin:0; }
 @media(max-width:600px) { .workout-mockup { gap:13px; }.wm-nav { top:2px; }.wm-nav button { min-height:42px; padding-inline:12px; }.wm-user { flex-wrap:wrap; }.wm-user-tag { max-width:none; margin-left:56px; }.wm-today,.wm-empty { padding:16px; }.wm-quick-stats { gap:8px; }.wm-quick-stats article { padding:11px 9px; }.wm-quick-stats article b { font-size:16px; } }
 
@@ -207,7 +199,7 @@
 .wm-evolution-detail .workout-analysis h3 { margin:0; color:var(--wm-text); font-size:19px; }
 .wm-evolution-detail .workout-analysis h4,.wm-evolution-detail .workout-analysis summary,.wm-evolution-detail .workout-analysis label { color:var(--wm-text); }
 .wm-evolution-detail .workout-analysis p,.wm-evolution-detail .workout-analysis dt { color:var(--wm-muted); }
-.wm-evolution-detail .workout-analysis input,.wm-evolution-detail .workout-analysis select { border-color:var(--wm-border); color:var(--wm-text); background:var(--wm-card); }
+.wm-evolution-detail .workout-analysis input:where(:not([type=checkbox])),.wm-evolution-detail .workout-analysis select { border-color:var(--wm-border); color:var(--wm-text); background:var(--wm-card); }
 .wm-evolution-detail .workout-analysis-totals>div { background:color-mix(in srgb,var(--wm-card) 76%,var(--wm-text)); }
 .wm-evolution-detail .workout-analysis-totals dd { color:var(--wm-text); }
 .wm-evolution-detail .workout-region-bars>div { color:var(--wm-text); }
