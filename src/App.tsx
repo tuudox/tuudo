@@ -282,7 +282,7 @@ function AppContent() {
         </div>
       </aside>
       <div className="workspace">
-        <header>
+        <header className={currentPath === "/" ? "header-home" : undefined}>
           <span>
             <span className="header-symbol">✳</span> Sua vida, por inteiro.
           </span>
@@ -306,6 +306,7 @@ function AppContent() {
               <Plus size={18} />
               <span>Captura rápida</span>
             </button>
+            {currentPath === "/" && <button type="button" className="header-expense-quick" aria-label="Fazer lançamento rápido" onClick={() => { navigate("/financas?view=quick"); window.dispatchEvent(new Event("tuudo:open-quick-entry")); }}><Plus size={17}/><span>Despesa</span></button>}
             <button
               className="capture account-exit"
               onClick={() => void leave()}

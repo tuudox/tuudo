@@ -68,7 +68,7 @@ test("all routes work on mobile without horizontal overflow", async ({
   await expect(page.getByRole("heading", { name: "Corpo inteiro · 3 dias" })).toBeVisible();
 });
 
-test("home calendar keeps its dates clear of the floating quick-entry button", async ({
+test("home keeps quick expense entry in the sticky header", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -81,9 +81,10 @@ test("home calendar keeps its dates clear of the floating quick-entry button", a
     await page.getByRole("button", { name: "Conhecer demonstração" }).click();
 
   await expect(page.getByRole("button", { name: "Captura rápida" })).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Fazer lançamento rápido" }),
-  ).toHaveCount(0);
+  const quickExpense = page.getByRole("button", { name: "Fazer lançamento rápido" });
+  await expect(quickExpense).toBeVisible();
+  await quickExpense.click();
+  await expect(page.getByRole("dialog", { name: "Novo lançamento" })).toBeVisible();
 });
 
 test("installed shell serves routes offline after initial visit", async ({
