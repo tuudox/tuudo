@@ -7,11 +7,11 @@ export type ShiftOverride={id:string;ruleId:string;date:string;typeId:string|nul
 export type ShiftPlannerData={profiles:ShiftProfile[];types:ShiftType[];rules:ShiftRule[];events:ShiftEntry[];overrides:ShiftOverride[]};
 export type GeneratedShift={id:string;profileId:string;typeId:string;date:string;notes:string;source:'rule'|'manual';ruleId?:string;calendarLabel?:string;showOnCalendar?:boolean};
 
-const colors=['#54C6A5','#F5AA4A','#67BDEB','#5FA89A','#EF827A','#8DB8F4','#D5BE65'];
+const colors=['#54C6A5','#F5AA4A','#67BDEB','#D49CEB','#EF827A','#8DB8F4','#D5BE65'];
 const id=()=>crypto.randomUUID();
 export function defaultShiftPlanner():ShiftPlannerData{
   const profiles:ShiftProfile[]=[{id:'mine',name:'Minha escala',color:'#54C6A5'},{id:'alexandra',name:'Alexandra',color:'#F5AA4A'},{id:'vinicius',name:'Com Vinícius',color:'#67BDEB'}];
-  const definitions=[['Embarque','mine','#54C6A5'],['Folga','mine','#67BDEB'],['Escritório','mine','#5FA89A'],['Trabalho','alexandra','#F5AA4A'],['Folga','alexandra','#67BDEB'],['Dia com Vinícius','vinicius','#F5AA4A']];
+  const definitions=[['Embarque','mine','#54C6A5'],['Folga','mine','#67BDEB'],['Escritório','mine','#D49CEB'],['Trabalho','alexandra','#F5AA4A'],['Folga','alexandra','#67BDEB'],['Dia com Vinícius','vinicius','#F5AA4A']];
   const types=definitions.map(([name,profileId,color])=>({id:id(),name,profileId,color}));
   return{profiles,types,rules:[],events:[],overrides:[]};
 }
