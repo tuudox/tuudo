@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 
 export type UiAccent = 'gold'|'orange'|'teal'|'violet'|'rose'|'blue';
 export const uiAccents: Record<UiAccent,{label:string;light:string;dark:string}> = {
-  gold:{label:'Dourado TUUDO',light:'#f2ce63',dark:'#edce79'},orange:{label:'Laranja',light:'#f28b24',dark:'#f6a142'},teal:{label:'Verde-água',light:'#9bd9c6',dark:'#91d3bf'},violet:{label:'Violeta',light:'#c5b4ec',dark:'#b9a8e8'},rose:{label:'Rosa',light:'#f0b0c1',dark:'#eaa1b7'},blue:{label:'Azul',light:'#a8d1ee',dark:'#a0c9e5'},
+  gold:{label:'Dourado TUUDO',light:'#f2ce63',dark:'#edce79'},orange:{label:'Laranja',light:'#f28b24',dark:'#f6a142'},teal:{label:'Verde-água',light:'#9bd9c6',dark:'#91d3bf'},violet:{label:'Azul mineral',light:'#8bbbc9',dark:'#84b6c2'},rose:{label:'Rosa',light:'#f0b0c1',dark:'#eaa1b7'},blue:{label:'Azul',light:'#a8d1ee',dark:'#a0c9e5'},
 };
 export type UiPreferences = { theme: 'light' | 'dark'; hideValues: boolean; highContrast: boolean; largeText: boolean; accent:UiAccent; appearanceVersion?: number };
 const KEY = 'tuudo.ui-preferences.v1';

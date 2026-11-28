@@ -8,6 +8,7 @@ import "./color-atmosphere.css";
 import "./mobile-input-zoom.css";
 import "./typography-refresh.css";
 import "./whole-app-refresh.css";
+import "./editorial-refresh.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
