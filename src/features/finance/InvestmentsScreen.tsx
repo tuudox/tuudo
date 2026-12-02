@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { BriefcaseBusiness, PencilLine, Plus, RefreshCw, TrendingUp, WalletCards, X } from 'lucide-react';
 import { money, type FinanceData, type InvestmentOperation, type InvestmentQuote } from './finance-data';
-import { captureInvestmentHistory, deleteInvestmentOperation, investmentOperationBrl, investmentPositions, investmentPerformance, mergeInvestmentQuotes, saveInvestmentOperation, saveManualInvestmentQuote, type InvestmentOperationInput, type InvestmentPosition } from './investment-actions';
+import { captureInvestmentHistory, deleteInvestmentOperation, investmentOperationBrl, investmentPositions, investmentPerformance, mergeInvestmentQuotes, saveInvestmentOperation, saveManualInvestmentQuote, saveInvestmentTransfer, type InvestmentOperationInput, type InvestmentPosition } from './investment-actions';
 import { maskAmount, readAmount } from './entry-actions';
 import { supabase } from '../../lib/supabase';
 import { monthlyDividendHistory, monthlyPortfolioHistory, positionInsights } from './investment-insights';
@@ -91,6 +91,31 @@ function OperationForm({data,operation,onClose,onSave}:{data:FinanceData;operati
   </form></dialog>;
 }
 
+function InvestmentPortabilityForm({positions,accounts,onClose,onSave}:{positions:InvestmentPosition[];accounts:FinanceData['accounts'];onClose:()=>void;onSave:(input:{date:string;ticker:string;name:string;quantity:number;fromBroker:string;toBroker:string;fromAccountId?:string;toAccountId?:string;notes?:string})=>void}){
+  const available=positions.filter(item=>item.quantity>0);
+  const [assetId,setAssetId]=useState(available[0]?.id||'');
+  const selected=available.find(item=>item.id===assetId)||available[0];
+  const [quantity,setQuantity]=useState(selected?String(selected.quantity).replace('.',','):'');
+  const [toBroker,setToBroker]=useState('Nubank');
+  const [toAccountId,setToAccountId]=useState('');
+  const [date,setDate]=useState(today());
+  const [notes,setNotes]=useState('');
+  const [error,setError]=useState('');
+  function submit(event:FormEvent<HTMLFormElement>){event.preventDefault();setError('');try{if(!selected)throw new Error('Não há ativos disponíveis para transferir.');onSave({date,ticker:selected.ticker,name:selected.name,quantity:numberValue(quantity),fromBroker:selected.broker,toBroker:toBroker.trim(),fromAccountId:selected.accountId,toAccountId:toAccountId||undefined,notes});}catch(reason){setError(reason instanceof Error?reason.message:'Confira os dados da portabilidade.');}}
+  return <dialog open className="investment-dialog" aria-labelledby="investment-portability-title"><form onSubmit={submit}>
+    <div className="investment-dialog-head"><div><span className="eyebrow">TRANSFERÊNCIA DE CUSTÓDIA</span><h3 id="investment-portability-title">Portabilidade de ativos</h3></div><button type="button" className="capture" aria-label="Fechar" onClick={onClose}><X size={18}/></button></div>
+    <p className="investment-form-note">Registre a saída de uma corretora e a entrada na outra. A quantidade e o custo histórico são preservados; esta ação não movimenta dinheiro nem envia instruções às corretoras.</p>
+    {available.length?<>
+      <label>Ativo e corretora de origem<select aria-label="Ativo e corretora de origem" value={selected?.id||''} onChange={event=>{setAssetId(event.target.value);const item=available.find(position=>position.id===event.target.value);if(item)setQuantity(String(item.quantity).replace('.',','));}}>{available.map(item=><option key={item.id} value={item.id}>{item.ticker} · {item.broker} · {item.quantity.toLocaleString('pt-BR',{maximumFractionDigits:8})} un.</option>)}</select></label>
+      <div className="investment-form-grid"><label>Quantidade transferida<input aria-label="Quantidade transferida" required inputMode="decimal" value={quantity} onChange={event=>setQuantity(event.target.value.replace(/[^\d,.]/g,''))}/></label><label>Data da transferência<input aria-label="Data da transferência" required type="date" min={undefined} value={date} onChange={event=>setDate(event.target.value)}/></label></div>
+      <div className="investment-form-grid"><label>Corretora de destino<input aria-label="Corretora de destino" required maxLength={100} value={toBroker} onChange={event=>setToBroker(event.target.value)}/></label><label>Conta de destino (opcional)<select aria-label="Conta de destino" value={toAccountId} onChange={event=>setToAccountId(event.target.value)}><option value="">Sem vínculo de conta</option>{accounts.filter(account=>!account.archived).map(account=><option key={account.id} value={account.id}>{account.name} · {account.currency}</option>)}</select></label></div>
+      <label>Observação (opcional)<input maxLength={200} value={notes} onChange={event=>setNotes(event.target.value)} placeholder="Ex.: protocolo da Rico"/></label>
+    </>:<p className="finance-empty">Não há posições registradas para transferir.</p>}
+    {error&&<p className="investment-error" role="alert">{error}</p>}
+    <div className="modal-actions"><button type="button" className="capture" onClick={onClose}>Cancelar</button><button className="primary" type="submit" disabled={!available.length}>Registrar portabilidade</button></div>
+  </form></dialog>;
+}
+
 function ManualQuoteForm({position,onClose,onSave}:{position:InvestmentPosition;onClose:()=>void;onSave:(price:number,fxRate?:number)=>void}){
   const [price,setPrice]=useState('');
   const [fx,setFx]=useState(position.quote?.fxRateToBrl?.toLocaleString('pt-BR')||'');
@@ -120,6 +145,7 @@ function OperationRow({item,actions}:{item:InvestmentOperation;actions?:ReactNod
 export function InvestmentsScreen({ data,onChange }: Props) {
   const [editing,setEditing]=useState<InvestmentOperation|undefined>();
   const [formOpen,setFormOpen]=useState(false);
+  const [portabilityOpen,setPortabilityOpen]=useState(false);
   const [manualQuote,setManualQuote]=useState<InvestmentPosition>();
   const [filter,setFilter]=useState<'todas'|'compra'|'venda'|'dividendo'>('todas');
   const [startDate,setStartDate]=useState('');
@@ -193,7 +219,7 @@ export function InvestmentsScreen({ data,onChange }: Props) {
   function save(input:InvestmentOperationInput){onChange(saveInvestmentOperation(data,input));setEditing(undefined);setFormOpen(false);}
   function remove(item:InvestmentOperation){const cashNote=item.cashApplied===true?' O efeito no saldo da conta será revertido.':' Como esta operação foi registrada antes da conciliação, o saldo da conta não será alterado.';if(!window.confirm(`Excluir a operação de ${item.ticker} em ${item.date.split('-').reverse().join('/')}?${cashNote}`))return;try{onChange(deleteInvestmentOperation(data,item.id));}catch(error){window.alert(error instanceof Error?error.message:'Não foi possível excluir esta operação.');}}
   return <section className="investments-screen" aria-labelledby="investments-title">
-    <div className="investments-hero"><div><span className="eyebrow">PATRIMÔNIO · CARTEIRA DE INVESTIMENTOS</span><h2 id="investments-title">Sua carteira, em movimento</h2><p>Posições, operações e proventos reunidos num só lugar.</p></div><div className="investment-hero-action"><BriefcaseBusiness size={34}/><button className="investment-add" onClick={()=>{setEditing(undefined);setFormOpen(true);}}><Plus size={17}/>Registrar operação</button></div></div>
+    <div className="investments-hero"><div><span className="eyebrow">PATRIMÔNIO · CARTEIRA DE INVESTIMENTOS</span><h2 id="investments-title">Sua carteira, em movimento</h2><p>Posições, operações e proventos reunidos num só lugar.</p></div><div className="investment-hero-action"><BriefcaseBusiness size={34}/><button className="investment-add" onClick={()=>setPortabilityOpen(true)}>Portabilidade</button><button className="investment-add" onClick={()=>{setEditing(undefined);setFormOpen(true);}}><Plus size={17}/>Registrar operação</button></div></div>
     <div className="reports-cards investment-overview"><article><span><WalletCards size={15}/> Ativos na carteira</span><strong>{money(total)}</strong><small>estimativa em reais · saldo bancário à parte</small></article><article><span><TrendingUp size={15}/> Variação estimada</span><strong className={variation>=0?'':'budget-negative'}>{money(variation)}</strong><small>{variationPercent===undefined?'Percentual indisponível sem custo registrado':`${new Intl.NumberFormat('pt-BR',{style:'percent',signDisplay:'always',maximumFractionDigits:2}).format(variationPercent)} sobre o custo estimado de ${money(cost)}`}</small></article><article><span>Proventos em {thisYear}</span><strong>{money(dividendYear)}</strong><small>{money(dividendTotal)} recebidos no histórico</small></article><article><span><WalletCards size={15}/> Saldo nas contas usadas</span><strong>{investmentCash.some(account=>account.currency==='BRL')?money(cashBrl,'BRL'):'—'}</strong><small>Saldo integral das contas · BRL · {investmentCash.some(account=>account.currency==='USD')?money(cashUsd,'USD'):'—'} USD</small></article></div>
     {data.balanceDate&&<p className="investment-baseline">Posições do backup em {data.balanceDate.split('-').reverse().join('/')} · operações posteriores atualizam esta base.</p>}
     {accountTotals.size>0&&<section className="investment-accounts" aria-labelledby="investment-accounts-title">
@@ -239,6 +265,7 @@ export function InvestmentsScreen({ data,onChange }: Props) {
         <button className="capture entry-delete" aria-label={`Excluir operação ${item.ticker}`} onClick={()=>remove(item)}>Excluir</button>
       </>}/>)}</div>:<p className="finance-empty">{operations.length?'Nenhuma operação neste filtro.':'Suas compras, vendas e dividendos aparecem aqui depois de registrados.'}</p>}
     </section>
+    {!!data.investmentTransfers?.length&&<section className="panel investment-panel investment-operations-panel"><div className="finance-section-title"><div><h3>Portabilidades de ativos</h3><p>Transferências de custódia registradas, sem impacto no caixa.</p></div></div><div className="investment-operation-list">{[...data.investmentTransfers].sort((a,b)=>b.date.localeCompare(a.date)).map(item=><article key={item.id}><div className="investment-operation-mark dividendo" aria-hidden="true">⇄</div><div className="investment-operation-description"><b>{item.ticker} · {item.name}</b><span>{item.fromBroker} → {item.toBroker}{item.notes?` · ${item.notes}`:''}</span><small>{item.date.split('-').reverse().join('/')} · {item.quantity.toLocaleString('pt-BR',{maximumFractionDigits:8})} un. · custódia</small></div><strong aria-label="Sem movimentação financeira">—</strong></article>)}</div></section>}
     <dialog ref={historyDialog} className="investment-history-dialog" aria-labelledby="investment-asset-history-title">
       <header className="investment-dialog-head">
         <div>
@@ -263,6 +290,7 @@ export function InvestmentsScreen({ data,onChange }: Props) {
         :<p className="finance-empty">Nenhuma operação registrada para este ativo.</p>}
     </dialog>
     {formOpen&&<OperationForm key={editing?.id||'new'} data={data} operation={editing} onClose={()=>{setEditing(undefined);setFormOpen(false);}} onSave={save}/>}
+    {portabilityOpen&&<InvestmentPortabilityForm positions={brokerPositions} accounts={data.accounts} onClose={()=>setPortabilityOpen(false)} onSave={input=>{onChange(saveInvestmentTransfer(data,input));setPortabilityOpen(false);}}/>}
     {manualQuote&&<ManualQuoteForm key={`${manualQuote.ticker}-${manualQuote.quote?.fetchedAt||'new'}`} position={manualQuote} onClose={()=>setManualQuote(undefined)} onSave={(price,fx)=>{onChange(saveManualInvestmentQuote(data,manualQuote.ticker,price,fx));setManualQuote(undefined);}}/>}
     <p className="reports-note">Tickers B3 em reais são consultados ao abrir esta tela quando a última cotação tiver mais de 24 horas. Ativos em dólar mantêm o último valor registrado. O ganho ou a perda compara o valor estimado ao custo registrado; não representa a oscilação do dia. O TUUDO não envia ordens à corretora. Operações anteriores ao saldo-base do backup não são aceitas para evitar duplicidade.</p>
   </section>;

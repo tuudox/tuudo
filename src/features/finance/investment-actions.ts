@@ -1,4 +1,4 @@
-import type { FinanceData, Investment, InvestmentOperation, InvestmentQuote, InvestmentHistoryPoint } from './finance-data';
+import type { FinanceData, Investment, InvestmentOperation, InvestmentQuote, InvestmentHistoryPoint, InvestmentTransfer } from './finance-data';
 
 export type InvestmentOperationInput = Omit<InvestmentOperation, 'id'|'cashApplied'> & { id?:string; cashApplied?:boolean };
 const validDate=(value:string)=>/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(Date.parse(`${value}T12:00:00Z`))&&new Date(`${value}T12:00:00Z`).toISOString().slice(0,10)===value;
@@ -40,7 +40,28 @@ function replay(data:FinanceData,operations:InvestmentOperation[]):ReplayPositio
     const item=positions[index],fraction=op.quantity/item.quantity;
     positions[index]={...item,quantity:Math.max(0,item.quantity-op.quantity),currentValueBrl:Math.max(0,item.currentValueBrl-Math.round(item.currentValueBrl*fraction)),costValueBrl:Math.max(0,item.costValueBrl-Math.round(item.costValueBrl*fraction)),costValueNative:item.costValueNative===undefined?undefined:Math.max(0,item.costValueNative-Math.round(item.costValueNative*fraction)),active:item.quantity-op.quantity>1e-8};
   }
+  for(const move of [...(data.investmentTransfers||[])].sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id))){
+    const source=positions.find(item=>item.active&&item.ticker.toLocaleUpperCase('pt-BR')===move.ticker.toLocaleUpperCase('pt-BR')&&item.broker===move.fromBroker&&(move.fromAccountId?item.accountId===move.fromAccountId:true));
+    if(!source||source.quantity+1e-8<move.quantity)throw new Error(`Portabilidade de ${move.ticker} excede a posição disponível em ${move.fromBroker}.`);
+    const ratio=move.quantity/source.quantity;
+    const moved={...source,id:`transfer:${move.id}`,quantity:move.quantity,currentValueBrl:Math.round(source.currentValueBrl*ratio),costValueBrl:Math.round(source.costValueBrl*ratio),costValueNative:source.costValueNative===undefined?undefined:Math.round(source.costValueNative*ratio),broker:move.toBroker,accountId:move.toAccountId,active:true};
+    source.quantity=Math.max(0,source.quantity-move.quantity);source.currentValueBrl=Math.max(0,source.currentValueBrl-moved.currentValueBrl);source.costValueBrl=Math.max(0,source.costValueBrl-moved.costValueBrl);if(source.costValueNative!==undefined&&moved.costValueNative!==undefined)source.costValueNative=Math.max(0,source.costValueNative-moved.costValueNative);source.active=source.quantity>1e-8;
+    const target=positions.find(item=>item.active&&sameAsset({broker:item.broker,accountId:item.accountId,ticker:item.ticker},{broker:moved.broker,accountId:moved.accountId,ticker:moved.ticker}));
+    if(target){target.quantity+=moved.quantity;target.currentValueBrl+=moved.currentValueBrl;target.costValueBrl+=moved.costValueBrl;if(target.costValueNative!==undefined&&moved.costValueNative!==undefined)target.costValueNative+=moved.costValueNative;}
+    else positions.push(moved);
+  }
   return positions;
+}
+
+export function saveInvestmentTransfer(data:FinanceData,input:Omit<InvestmentTransfer,'id'>):FinanceData{
+  const transfer:InvestmentTransfer={...input,id:crypto.randomUUID(),ticker:input.ticker.trim().toLocaleUpperCase('pt-BR'),fromBroker:input.fromBroker.trim(),toBroker:input.toBroker.trim(),notes:input.notes?.trim()||undefined};
+  if(!validDate(transfer.date))throw new Error('Informe uma data válida.');
+  if(data.balanceDate&&transfer.date<data.balanceDate)throw new Error('Use uma data a partir do saldo-base do backup.');
+  if(!transfer.ticker||!transfer.fromBroker||!transfer.toBroker||transfer.fromBroker===transfer.toBroker)throw new Error('Confira o ativo e as corretoras de origem e destino.');
+  if(!Number.isFinite(transfer.quantity)||transfer.quantity<=0||Number(transfer.quantity.toFixed(8))!==transfer.quantity)throw new Error('Informe uma quantidade válida com até oito casas decimais.');
+  const next=[...(data.investmentTransfers||[]),transfer];
+  const updated={...data,investmentTransfers:next,edited:true};replay(updated,data.investmentOperations||[]);
+  return captureInvestmentHistory(updated);
 }
 
 export type InvestmentPosition=Investment&{quote?:InvestmentQuote;costValueNative?:number};
