@@ -96,8 +96,8 @@ function InvestmentPortabilityForm({positions,accounts,onClose,onSave}:{position
   const [assetId,setAssetId]=useState(available[0]?.id||'');
   const selected=available.find(item=>item.id===assetId)||available[0];
   const [quantity,setQuantity]=useState(selected?String(selected.quantity).replace('.',','):'');
-  const [toBroker,setToBroker]=useState('Nubank');
-  const [toAccountId,setToAccountId]=useState('');
+  const [toBroker,setToBroker]=useState('Nu Invest');
+  const [toAccountId,setToAccountId]=useState(()=>accounts.find(account=>!account.archived&&/nu\s*invest/i.test(account.name))?.id||'');
   const [date,setDate]=useState(today());
   const [notes,setNotes]=useState('');
   const [error,setError]=useState('');
