@@ -34,6 +34,7 @@ const PodcastScreen = lazy(() => import("./features/podcast/PodcastScreen").then
 import { AuthProvider } from "./features/auth/AuthContext";
 import { useAuth } from "./features/auth/auth-state";
 import { useTasks } from "./features/tasks/useTasks";
+import { readTrainingLocal } from "./features/workouts/training-cache";
 import { supabase } from "./lib/supabase";
 
 function lazyWithRecovery<T extends ComponentType<any>>(load: () => Promise<{ default: T }>, moduleName: string) {
@@ -115,6 +116,22 @@ function AppContent() {
   const calendar = useGoogleCalendar(auth.session?.user.id, agendaDate);
   const preferences = useUiPreferences();
   const currentPath = location.pathname;
+  const [offlineStatus,setOfflineStatus]=useState(()=>({online:navigator.onLine,pending:0}));
+  useEffect(()=>{
+    const refresh=()=>{
+      let pending=0;
+      const userId=auth.session?.user.id;
+      if(userId){
+        if(readTrainingLocal(userId)?.dirty)pending++;
+        try{if(localStorage.getItem(`tuudo.finance.pending.v1.${userId}`))pending++;}catch{/* Private browsing may disable local storage. */}
+      }
+      setOfflineStatus({online:navigator.onLine,pending});
+    };
+    refresh();
+    window.addEventListener('online',refresh);window.addEventListener('offline',refresh);window.addEventListener('storage',refresh);
+    const timer=window.setInterval(refresh,5000);
+    return()=>{window.removeEventListener('online',refresh);window.removeEventListener('offline',refresh);window.removeEventListener('storage',refresh);window.clearInterval(timer);};
+  },[auth.session?.user.id]);
   useLayoutEffect(() => {
     window.scrollTo(0, 0);
   }, [location.pathname]);
@@ -153,7 +170,7 @@ function AppContent() {
     "/telegram": "Configure como o TUUDO conversa com você.",
     "/notificacoes": "Escolha quais lembretes chegam até você.",
   } as Record<string, string>)[currentPath] || "Seu espaço para organizar o que importa.";
-  const { tasks, loading, busy, error, status, add, toggle, retry } = useTasks(
+  const { tasks, loading, busy, error, status, add, toggle, edit, remove, retry } = useTasks(
     auth.session?.user.id,
   );
   const [capture, setCapture] = useState(false);
@@ -291,6 +308,7 @@ function AppContent() {
             <span className="header-symbol">✳</span> Sua vida, por inteiro.
           </span>
           <div className="header-actions">
+            {(!offlineStatus.online||offlineStatus.pending>0)&&<span className="offline-header-badge" role="status">{offlineStatus.online?`${offlineStatus.pending} alterações pendentes`:`Offline · ${offlineStatus.pending} pendentes`}</span>}
             <button type="button" className="capture global-search-trigger" aria-label="Buscar" onClick={() => setSearchOpen(true)}><Search size={17}/><span>Buscar</span><kbd>Ctrl K</kbd></button>
             <button type="button" className="icon-button theme-toggle" aria-label="Alternar tema" aria-pressed={preferences.theme === 'dark'} title={preferences.theme === 'dark' ? 'Usar modo claro' : 'Ativar modo escuro'} onClick={() => updateUiPreferences({ theme: preferences.theme === 'dark' ? 'light' : 'dark' })}>{preferences.theme === 'dark' ? <Sun size={19}/> : <Moon size={19}/>}</button>
             <button
@@ -400,7 +418,7 @@ function AppContent() {
             <Route
               path="/agenda"
               element={<Suspense fallback={<p role="status" className="task-feedback">Abrindo Agenda…</p>}>
-                <AgendaScreen key={auth.session?.user.id||'demo'} calendar={calendar} demo={!auth.session} userId={auth.session?.user.id} tasks={tasks} tasksLoading={loading} tasksBusy={busy} tasksError={error} onRetryTasks={retry} onToggleTask={toggle} onAddTask={add} onEnter={()=>auth.setDemo(false)} onDateChange={date=>navigate(`/agenda?date=${date}`,{replace:true})}/>
+                <AgendaScreen key={auth.session?.user.id||'demo'} calendar={calendar} demo={!auth.session} userId={auth.session?.user.id} tasks={tasks} tasksLoading={loading} tasksBusy={busy} tasksError={error} onRetryTasks={retry} onToggleTask={toggle} onAddTask={add} onEditTask={edit} onDeleteTask={remove} onEnter={()=>auth.setDemo(false)} onDateChange={date=>navigate(`/agenda?date=${date}`,{replace:true})}/>
               </Suspense>}
             />
             <Route path="/escalas" element={<Suspense fallback={<p role="status" className="task-feedback">Abrindo suas escalas…</p>}><ShiftScheduleScreen key={auth.session?.user.id||'demo'} userId={auth.session?.user.id} demo={!auth.session}/></Suspense>}/>

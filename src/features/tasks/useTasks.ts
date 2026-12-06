@@ -130,6 +130,30 @@ export function useTasks(userId: string | undefined) {
       return tasks.map((t) => (t.id === task.id ? data : t));
     });
   }
+  async function edit(task: Task, title: string) {
+    const clean = title.trim();
+    if (!clean || [...clean].length > 160) return false;
+    return change(async () => {
+      if (!userId) return tasks.map(item => item.id === task.id ? { ...item, title: clean } : item);
+      if (!supabase) throw new Error("Not configured");
+      const { data, error } = await supabase.from("tasks").update({ title: clean })
+        .eq("id", task.id).eq("user_id", userId).eq("version", task.version ?? 0)
+        .abortSignal(AbortSignal.timeout(8000)).select("id,title,done,version").single();
+      if (error) throw error;
+      return tasks.map(item => item.id === task.id ? data : item);
+    });
+  }
+  async function remove(task: Task) {
+    return change(async () => {
+      if (!userId) return tasks.filter(item => item.id !== task.id);
+      if (!supabase) throw new Error("Not configured");
+      const { error } = await supabase.from("tasks").delete().eq("id", task.id)
+        .eq("user_id", userId).eq("version", task.version ?? 0)
+        .abortSignal(AbortSignal.timeout(8000)).select("id").single();
+      if (error) throw error;
+      return tasks.filter(item => item.id !== task.id);
+    });
+  }
   return {
     tasks,
     loading,
@@ -138,6 +162,8 @@ export function useTasks(userId: string | undefined) {
     status,
     add,
     toggle,
+    edit,
+    remove,
     retry: () => {
       if(!supabase){setError("A conexão com sua conta não está disponível.");setLoading(false);return;}
       setError("");
