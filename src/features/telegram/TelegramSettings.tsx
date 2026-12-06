@@ -25,6 +25,7 @@ export function TelegramSettings() {
   const auth = useAuth();
   const userId = auth.session?.user.id;
   const [connected, setConnected] = useState(false);
+  const [checking, setChecking] = useState(true);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -69,14 +70,19 @@ export function TelegramSettings() {
   useEffect(() => {
     if (!userId || !supabase) return;
     let active = true;
-    const check = () => void supabase!.from('telegram_connections').select('user_id').eq('user_id', userId).maybeSingle().then(({ data, error: loadError }) => {
+    const check = async () => {
+      setChecking(true);
+      const { data, error: loadError } = await supabase!.from('telegram_connections').select('user_id').eq('user_id', userId).maybeSingle();
       if (!active) return;
       if (loadError) setError('Não foi possível verificar a conexão com o Telegram.');
-      else setConnected(Boolean(data));
-    });
-    check();
-    const timer = window.setInterval(check, 5000);
-    return () => { active = false; window.clearInterval(timer); };
+      else { setConnected(Boolean(data)); setError(''); }
+      setChecking(false);
+    };
+    const checkWhenVisible = () => { if (document.visibilityState === 'visible') void check(); };
+    void check();
+    window.addEventListener('focus', checkWhenVisible);
+    document.addEventListener('visibilitychange', checkWhenVisible);
+    return () => { active = false; window.removeEventListener('focus', checkWhenVisible); document.removeEventListener('visibilitychange', checkWhenVisible); };
   }, [userId]);
 
   useEffect(() => {
@@ -221,12 +227,13 @@ export function TelegramSettings() {
     <div className="telegram-hero"><span className="telegram-icon"><Bot size={24}/></span><div><span className="eyebrow">ACESSO PELO TELEGRAM</span><h2 id="telegram-title">Seu TUUDO no Telegram</h2><p>Consulte sua agenda e informações financeiras, registre despesas e marque compromissos pelo chat.</p></div></div>
     {!auth.session ? <article className="telegram-panel"><h3>Entre na sua conta</h3><p>O Telegram precisa ser vinculado ao seu espaço pessoal para proteger seus dados.</p><button className="primary" onClick={() => auth.setDemo(false)}>Entrar na conta</button></article> : <>
       <article className="telegram-panel" aria-live="polite">
-        <div className="telegram-status"><span className={connected ? 'telegram-status-dot is-connected' : 'telegram-status-dot'}/><div><b>{connected ? 'Conta conectada' : 'Conta ainda não conectada'}</b><small>{connected ? 'Este chat privado pode consultar e registrar informações no TUUDO.' : 'A conexão usa um código temporário e exclusivo da sua conta.'}</small></div></div>
-        {connected ? <button type="button" className="telegram-secondary" disabled={busy} onClick={() => void disconnect()}><Unlink size={17}/>Desconectar Telegram</button> : <>
+        <div className="telegram-status"><span className={connected ? 'telegram-status-dot is-connected' : 'telegram-status-dot'}/><div><b>{checking ? 'Verificando conexão…' : connected ? 'Conta conectada' : 'Conta ainda não conectada'}</b><small>{checking ? 'Consultando o vínculo do Telegram com segurança.' : connected ? 'Este chat privado pode consultar e registrar informações no TUUDO.' : 'A conexão usa um código temporário e exclusivo da sua conta.'}</small></div></div>
+        {!checking && (connected ? <button type="button" className="telegram-secondary" disabled={busy} onClick={() => void disconnect()}><Unlink size={17}/>Desconectar Telegram</button> : <>
           <button type="button" className="primary" disabled={busy} onClick={() => void generateCode()}><Link2 size={18}/>{busy ? 'Gerando código…' : code ? 'Gerar outro código' : 'Gerar código de conexão'}</button>
           {code && <div className="telegram-code" aria-live="polite"><div><small>Envie este comando ao bot em uma conversa privada</small><code>/start {code}</code><small>O código expira em 10 minutos e só pode ser usado uma vez.</small></div><button type="button" className="icon-button" onClick={() => void copyCommand()} aria-label="Copiar comando">{copied ? <Check size={18}/> : <Copy size={18}/>}</button></div>}
-          <ol className="telegram-steps"><li>Crie um bot no Telegram conversando com <b>@BotFather</b>.</li><li>Configure o token do bot nos segredos do Supabase e publique a função Telegram do TUUDO.</li><li>Abra a conversa privada com seu bot, envie <code>/start</code> e depois vincule com o código acima.</li></ol>
-        </>}
+          <ol className="telegram-steps"><li>Crie um bot no Telegram conversando com <b>@BotFather</b>.</li><li>Abra a conversa privada com seu bot, envie <code>/start</code> e depois vincule com o código acima.</li></ol>
+          <details className="telegram-advanced"><summary>Configuração do bot (avançado)</summary><p>Para administradores: configure o token do bot nos segredos do Supabase e publique a função Telegram do TUUDO.</p></details>
+        </>)}
       </article>
       {connected && <>
         <article className="telegram-panel telegram-schedule-panel">

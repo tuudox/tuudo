@@ -18,7 +18,6 @@ export type OffshoreCourse = {
   issueDate: string;
   expiryDate: string;
   alertDays: number;
-  emailNotifications: boolean;
   documentUrl: string;
   notes: string;
 };
@@ -94,7 +93,6 @@ export function normalizeOffshoreTracking(value: unknown): OffshoreTracking {
       id: id(row.id), name, code: text(row.code ?? row.numero), issuer: text(row.issuer ?? row.entidade),
       issueDate, expiryDate,
       alertDays: Number.isFinite(alertDays) ? Math.min(365, Math.max(0, Math.round(alertDays))) : 90,
-      emailNotifications: row.emailNotifications === true || row.notif_email === true,
       documentUrl: text(row.documentUrl ?? row.arquivo_url), notes: text(row.notes ?? row.observacoes),
     }];
   }) : [];
