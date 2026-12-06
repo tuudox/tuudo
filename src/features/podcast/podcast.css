@@ -3,6 +3,9 @@
 .podcast-intro > div { min-width: 0; }
 .podcast-mark { display: grid; width: 48px; height: 48px; flex: 0 0 48px; place-items: center; border-radius: 14px; color: var(--mineral, #174e69); background: color-mix(in srgb, var(--mineral, #174e69) 10%, transparent); }
 .podcast-intro h2 { margin: 5px 0 7px; font: 600 clamp(1.35rem, 3vw, 1.8rem)/1.2 Sora, sans-serif; }
+.podcast-title-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 14px; }
+.podcast-title-row h2 { flex: 1 1 auto; }
+.podcast-page-link { flex: 0 0 auto; gap: 7px; min-height: 38px; padding-inline: 13px; white-space: nowrap; }
 .podcast-intro p, .podcast-description, .podcast-empty p { color: var(--muted, #647781); line-height: 1.55; }
 .podcast-episodes { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
 .podcast-episode article, .podcast-empty { padding: clamp(18px, 4vw, 28px); border: 1px solid var(--line, #dce6ea); border-radius: 18px; background: var(--surface, #fff); }

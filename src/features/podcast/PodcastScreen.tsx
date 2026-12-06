@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Headphones, Radio, RefreshCw } from "lucide-react";
+import { ExternalLink, Headphones, Radio, RefreshCw } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import "./podcast.css";
 
@@ -53,7 +53,7 @@ export function PodcastScreen() {
   }, [revision]);
 
   return <section className="podcast-screen" aria-labelledby="podcast-title">
-    <header className="podcast-intro"><span className="podcast-mark"><Radio size={23}/></span><div><span className="eyebrow">PODCAST · MERCADOS E ECONOMIA</span><h2 id="podcast-title">Investimentos em Foco</h2><p>Uma leitura clara dos movimentos que importam para suas decisões.</p></div></header>
+    <header className="podcast-intro"><span className="podcast-mark"><Radio size={23}/></span><div><span className="eyebrow">PODCAST · MERCADOS E ECONOMIA</span><div className="podcast-title-row"><h2 id="podcast-title">Investimentos em Foco</h2><a className="capture podcast-page-link" href="https://muse.ai/s/investimentos-em-foco-podcast-qo72xcxf1axx0c/6rY2IyiVMz2tB9oxgFc5JzN9tsdhFLzXXtrCd0cgvlA" target="_blank" rel="noopener noreferrer">Ouvir na página<ExternalLink size={15}/></a></div><p>Uma leitura clara dos movimentos que importam para suas decisões.</p></div></header>
     {loading && <p className="podcast-feedback" role="status">Buscando episódios…</p>}
     {error && <div className="podcast-empty" role="alert"><p>{error}</p><button className="capture" type="button" onClick={() => { setError(""); setLoading(true); setRevision(value => value + 1); }}><RefreshCw size={16}/> Tentar novamente</button></div>}
     {!loading && !error && episodes.length === 0 && <div className="podcast-empty"><Headphones size={25}/><h3>Os episódios chegam em breve.</h3><p>Quando o próximo programa for publicado, ele aparecerá aqui automaticamente.</p></div>}
