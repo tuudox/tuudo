@@ -8,3 +8,5 @@
 @media(max-width:600px){.offshore-plan-form{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 40px}.offshore-plan-title{grid-column:1/-1}.offshore-plan-empty{align-items:flex-start;flex-direction:column}.offshore-plan-empty .capture{width:100%}}
 
 .offshore-icon-actions button,.offshore-overtime-list article>button{width:44px;height:44px;min-width:44px;min-height:44px}
+
+.offshore-add{flex-basis:44px;width:44px;height:44px;min-height:44px}.offshore-close{width:44px;height:44px;min-height:44px}
