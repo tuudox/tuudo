@@ -14,6 +14,9 @@
 .podcast-points { display: grid; gap: 8px; margin: 16px 0 20px; padding-left: 20px; color: var(--ink, #142f3d); line-height: 1.5; }
 .podcast-points li::marker { color: var(--mineral, #174e69); }
 .podcast-player { display: block; width: 100%; margin-top: 18px; }
+.podcast-transcript { margin-top: 16px; border-top: 1px solid var(--line, #dce6ea); }
+.podcast-transcript summary { padding: 14px 0; color: var(--mineral, #174e69); font-weight: 650; cursor: pointer; }
+.podcast-transcript-text { max-height: min(60vh, 32rem); overflow-y: auto; overscroll-behavior: contain; padding: 0 12px 14px 0; color: var(--ink, #142f3d); line-height: 1.65; white-space: pre-line; }
 .podcast-feedback { padding: 20px; color: var(--muted, #647781); }
 .podcast-empty { display: grid; justify-items: start; gap: 10px; color: var(--mineral, #174e69); }
 .podcast-empty h3 { color: var(--ink, #142f3d); font: 600 1.1rem Sora, sans-serif; }

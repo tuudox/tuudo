@@ -4,9 +4,9 @@ export type Database = {
   public: {
     Tables: {
       podcast_episodes: {
-        Row: { id: string; episode_number: number; title: string; slug: string; description: string | null; audio_url: string; duration_seconds: number | null; duration_label: string | null; published_at: string; key_points: Json; created_at: string };
-        Insert: { id?: string; episode_number: number; title: string; slug: string; description?: string | null; audio_url: string; duration_seconds?: number | null; duration_label?: string | null; published_at?: string; key_points?: Json };
-        Update: { episode_number?: number; title?: string; slug?: string; description?: string | null; audio_url?: string; duration_seconds?: number | null; duration_label?: string | null; published_at?: string; key_points?: Json };
+        Row: { id: string; episode_number: number; title: string; slug: string; description: string | null; audio_url: string; duration_seconds: number | null; duration_label: string | null; published_at: string; key_points: Json; transcript: string | null; created_at: string };
+        Insert: { id?: string; episode_number: number; title: string; slug: string; description?: string | null; audio_url: string; duration_seconds?: number | null; duration_label?: string | null; published_at?: string; key_points?: Json; transcript?: string | null };
+        Update: { episode_number?: number; title?: string; slug?: string; description?: string | null; audio_url?: string; duration_seconds?: number | null; duration_label?: string | null; published_at?: string; key_points?: Json; transcript?: string | null };
         Relationships: [];
       };
       tasks: {

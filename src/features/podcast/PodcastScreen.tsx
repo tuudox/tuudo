@@ -14,6 +14,7 @@ type Episode = {
   duration_label: string | null;
   published_at: string;
   key_points: string[] | null;
+  transcript: string | null;
 };
 
 function dateLabel(value: string) {
@@ -38,7 +39,7 @@ export function PodcastScreen() {
     }
     void (async () => {
       try {
-        const { data, error: queryError } = await supabase.from("podcast_episodes").select("id,episode_number,title,slug,description,audio_url,duration_seconds,duration_label,published_at,key_points").order("published_at", { ascending: false });
+        const { data, error: queryError } = await supabase.from("podcast_episodes").select("id,episode_number,title,slug,description,audio_url,duration_seconds,duration_label,published_at,key_points,transcript").order("published_at", { ascending: false });
         if (!active) return;
         if (queryError) setError("Não foi possível carregar os episódios. Tente novamente.");
         else setEpisodes((data ?? []) as Episode[]);
@@ -61,6 +62,7 @@ export function PodcastScreen() {
       <h3>{episode.title}</h3>{episode.description && <p className="podcast-description">{episode.description}</p>}
       {episode.key_points && episode.key_points.length > 0 && <ul className="podcast-points">{episode.key_points.map((point, index) => <li key={`${episode.id}-${index}`}>{point}</li>)}</ul>}
       <audio className="podcast-player" controls preload="none" src={episode.audio_url} aria-label={`Reproduzir episódio ${episode.episode_number}: ${episode.title}`}>Seu navegador não oferece suporte à reprodução de áudio.</audio>
+      {episode.transcript?.trim() && <details className="podcast-transcript"><summary>Ler o episódio</summary><div className="podcast-transcript-text">{episode.transcript}</div></details>}
     </article></li>)}</ol>}
   </section>;
 }
