@@ -22,6 +22,7 @@ import { createCardioOnlyPlan } from './workout-plan';
 import {exerciseQuantityLabel} from './workout-units';
 import { muscleRecoverySnapshot, nextRecoveryReadyWorkout, workoutPlanReview, type MuscleRecoveryStatus } from './workout-recovery';
 import { useWorkoutClock } from './use-workout-clock';
+import { weekDateKeys } from '../../lib/week';
 import type { WorkoutSession } from './workout-session';
 import './workouts.css';
 import './workout-mockup.css';
@@ -38,17 +39,13 @@ const localDateKey = (date: Date | string | number) => {
 };
 const weekdayNames = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 function WeeklyActivityStrip({ now, activityDates }: { now: number; activityDates: Set<string> }) {
-  const firstDay = new Date(now);
-  firstDay.setHours(0, 0, 0, 0);
-  firstDay.setDate(firstDay.getDate() - 6);
-  return <ol className="wm-week-activity" aria-label="Atividade nos últimos sete dias">{weekdayNames.map((_, index) => {
-    const date = new Date(firstDay);
-    date.setDate(firstDay.getDate() + index);
-    const key = localDateKey(date);
-    const name = weekdayNames[date.getDay()];
+  const today = localDateKey(now);
+  return <ol className="wm-week-activity" aria-label="Atividade nesta semana">{weekDateKeys(today).map((key, index) => {
+    const name = weekdayNames[(index + 1) % 7];
     const isActive = activityDates.has(key);
-    const isToday = key === localDateKey(now);
-    return <li key={key} className={isToday ? 'today' : ''} aria-label={`${name}, dia ${date.getDate()}${isActive ? ', atividade registrada' : ''}${isToday ? ', hoje' : ''}`}><span>{name}</span><span className={`wm-week-activity-day${isActive ? ' active' : ''}${isToday ? ' today' : ''}`}>{isActive ? <Check size={15} strokeWidth={3}/> : date.getDate()}</span></li>;
+    const isToday = key === today;
+    const dayNumber = Number(key.slice(-2));
+    return <li key={key} className={isToday ? 'today' : ''} aria-label={`${name}, dia ${dayNumber}${isActive ? ', atividade registrada' : ''}${isToday ? ', hoje' : ''}`}><span>{name}</span><span className={`wm-week-activity-day${isActive ? ' active' : ''}${isToday ? ' today' : ''}`}>{isActive ? <Check size={15} strokeWidth={3}/> : dayNumber}</span></li>;
   })}</ol>;
 }
 const calendarActivityLabels = { strength: 'Força', cardio: 'Cardio', both: 'Força e cardio' };
