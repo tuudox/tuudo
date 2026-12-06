@@ -1677,6 +1677,8 @@ html[data-contrast="high"] .system-diagnostics li,.more-preferences,.preference-
   .header-home .header-capture { order:1; }
   .header-home .theme-toggle,.header-home .value-visibility-toggle { display:none; }
   .header-home .account-exit { order:2; }
+  .header-actions { flex-wrap:wrap; justify-content:flex-end; max-width:100%; min-width:0; }
+  .offline-header-badge { max-width:100px; overflow:hidden; text-overflow:ellipsis; }
   .more-preferences { grid-template-columns:1fr; padding:19px; gap:15px; }
   .account-profile-editor { grid-template-columns:1fr; padding:19px; gap:15px; }
   .account-profile-controls { flex-wrap:wrap; }
