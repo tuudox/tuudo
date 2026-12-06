@@ -7,13 +7,13 @@ import './shift-schedule.css';
 
 const dateString=(date:Date)=>`${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
 const atNoon=(value:string)=>new Date(`${value}T12:00:00`);
-const today=dateString(new Date());
 const monthLabel=(date:Date)=>new Intl.DateTimeFormat('pt-BR',{month:'long',year:'numeric'}).format(date);
 const prettyDate=(value:string)=>new Intl.DateTimeFormat('pt-BR',{weekday:'long',day:'numeric',month:'long'}).format(atNoon(value));
 const weekdays=['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'];
 type Props={userId?:string;demo:boolean};
 
 export function ShiftScheduleScreen({userId,demo}:Props){
+  const today=dateString(new Date());
   const navigate=useNavigate(),planner=useShiftPlanner(userId),[month,setMonth]=useState(()=>new Date(new Date().getFullYear(),new Date().getMonth(),1,12)),[selected,setSelected]=useState(today),[profileFilter,setProfileFilter]=useState('all'),[dialog,setDialog]=useState<'event'|'rule'|'profile'|'type'|null>(null),[dialogError,setDialogError]=useState('');
   const [profileId,setProfileId]=useState('mine'),[typeId,setTypeId]=useState(''),[eventDate,setEventDate]=useState(today),[eventNotes,setEventNotes]=useState('');
   const [ruleName,setRuleName]=useState('Escala 2x2'),[ruleStart,setRuleStart]=useState(today),[ruleEnd,setRuleEnd]=useState(''),[phases,setPhases]=useState<ShiftPhase[]>([{typeId:'',days:2},{typeId:'',days:2}]);
@@ -23,6 +23,8 @@ export function ShiftScheduleScreen({userId,demo}:Props){
   const firstMonthDay=monthDays[0],lastMonthDay=monthDays[monthDays.length-1];
   const generated=useMemo(()=>generateShifts(planner.data,firstMonthDay,lastMonthDay),[planner.data,firstMonthDay,lastMonthDay]);
   const filtered=profileFilter==='all'?generated:generated.filter(item=>item.profileId===profileFilter);
+  const monthPrefix=`${year}-${String(monthIndex+1).padStart(2,'0')}`;
+  const offDayCount=new Set(filtered.filter(item=>item.showOnCalendar===false&&item.date.startsWith(`${monthPrefix}-`)).map(item=>item.date)).size;
   const onSelected=filtered.filter(item=>item.date===selected);
   const profiles=planner.data.profiles;
   const currentProfile=profiles.find(item=>item.id===profileId)||profiles[0];
@@ -61,7 +63,7 @@ export function ShiftScheduleScreen({userId,demo}:Props){
     const overrides=planner.data.overrides.filter(override=>!(override.ruleId===item.ruleId&&override.date===item.date));
     await planner.save({...planner.data,overrides:[...overrides,{id:newShiftId(),ruleId:item.ruleId,date:item.date,typeId:null,notes:'',cancelled:true}]});
   }
-  async function saveOverride(e:FormEvent){e.preventDefault();if(!editGenerated?.ruleId)return;const overrides=planner.data.overrides.filter(item=>!(item.ruleId===editGenerated.ruleId&&item.date===editGenerated.date));const next={...planner.data,overrides:[...overrides,{id:newShiftId(),ruleId:editGenerated.ruleId,date:editGenerated.date,typeId:overrideType||null,notes:'',cancelled:!overrideType}]};if(await planner.save(next))setEditGenerated(null);else setDialogError(planner.error);}
+  async function saveOverride(e:FormEvent){e.preventDefault();if(!editGenerated?.ruleId)return;const overrides=planner.data.overrides.filter(item=>!(item.ruleId===editGenerated.ruleId&&item.date===editGenerated.date));const next={...planner.data,overrides:[...overrides,{id:newShiftId(),ruleId:editGenerated.ruleId,date:editGenerated.date,typeId:overrideType||null,notes:editGenerated.notes,cancelled:!overrideType}]};if(await planner.save(next))setEditGenerated(null);else setDialogError(planner.error);}
   function changeMonth(delta:number){const date=new Date(year,monthIndex+delta,1,12);setMonth(date);const chosen=new Date(selected+'T12:00:00');chosen.setFullYear(date.getFullYear(),date.getMonth(),Math.min(chosen.getDate(),new Date(date.getFullYear(),date.getMonth()+1,0).getDate()));setSelected(dateString(chosen));}
   function monthRules(){return planner.data.rules.filter(rule=>profileFilter==='all'||rule.profileId===profileFilter);}
   function exportCalendar(){const end=new Date(`${today}T12:00:00`);end.setDate(end.getDate()+365);const endDate=dateString(end),exported=generateShifts(planner.data,today,endDate,profileFilter==='all'?undefined:profileFilter);if(!exported.length){setExportFeedback('Não há eventos cadastrados para exportar neste período.');return;}const profileName=profileFilter==='all'?'Todas as escalas':profiles.find(item=>item.id===profileFilter)?.name||'Escalas';const content=exportShiftsIcs(planner.data,exported,`TUUDO · ${profileName}`,exportReminder);const blob=new Blob([content],{type:'text/calendar;charset=utf-8'}),url=URL.createObjectURL(blob),anchor=document.createElement('a');anchor.href=url;anchor.download=`tuudo-escalas-${today}.ics`;anchor.click();window.setTimeout(()=>URL.revokeObjectURL(url),1000);setExportFeedback(`${exported.length} eventos exportados até ${new Intl.DateTimeFormat('pt-BR',{dateStyle:'medium'}).format(atNoon(endDate))}.`);}
@@ -73,6 +75,7 @@ export function ShiftScheduleScreen({userId,demo}:Props){
     {planner.error&&<div className="shift-error" role="alert">{planner.error}<button type="button" className="capture" onClick={()=>void planner.refresh()}>{planner.error.includes('outro aparelho')?'Recarregar':'Tentar novamente'}</button></div>}
     <section className="shift-calendar panel" aria-label="Calendário de escalas">
       <div className="shift-month-nav"><button className="capture" aria-label="Mês anterior" onClick={()=>changeMonth(-1)}><ChevronLeft size={20}/></button><h2>{monthLabel(month)}</h2><button className="capture" aria-label="Próximo mês" onClick={()=>changeMonth(1)}><ChevronRight size={20}/></button><button className="capture shift-today" onClick={()=>{setMonth(new Date(new Date().getFullYear(),new Date().getMonth(),1,12));setSelected(today);}}>Hoje</button></div>
+      {offDayCount>0&&<p className="shift-off-days">{offDayCount} {offDayCount===1?'dia de folga':'dias de folga'} neste mês{profileFilter==='all'?' nas escalas exibidas':''}. Os detalhes aparecem ao selecionar o dia.</p>}
       <div className="shift-profiles" role="group" aria-label="Filtrar escalas"><button className={profileFilter==='all'?'active':''} onClick={()=>setProfileFilter('all')}>Todas</button>{profiles.map(profile=><button key={profile.id} className={profileFilter===profile.id?'active':''} onClick={()=>setProfileFilter(profile.id)}><i style={{background:profile.color}}/>{profile.name}</button>)}</div>
       <div className="shift-weekdays">{weekdays.map(day=><span key={day}>{day}</span>)}</div>
       <div className="shift-month-grid">{monthDays.map(day=>{const events=eventItems(day).filter(item=>item.showOnCalendar!==false);return <button type="button" key={day} className={`shift-date ${day.slice(0,7)!==`${year}-${String(monthIndex+1).padStart(2,'0')}`?'outside':''} ${day===selected?'selected':''} ${day===today?'today':''}`} onClick={()=>setSelected(day)} aria-pressed={day===selected} aria-label={`${prettyDate(day)}${events.length?`: ${events.map(item=>item.calendarLabel?.trim()||typeName(item)).join(', ')}`:''}`}><strong>{dayLabel(day)}</strong><span className="shift-date-events">{events.slice(0,2).map(item=>{const type=planner.data.types.find(x=>x.id===item.typeId);return <span className="shift-date-chip" key={item.id} style={{'--shift-color':type?.color||'#67BDEB'} as CSSProperties} title={`${item.calendarLabel?.trim()||typeName(item)} · ${typeName(item)}`}>{item.calendarLabel?.trim()||typeName(item)}</span>;})}{events.length>2&&<small>+{events.length-2}</small>}</span></button>;})}</div>

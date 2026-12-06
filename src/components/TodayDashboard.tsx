@@ -17,6 +17,7 @@ import { dailyExpenses, type DailyExpense } from '../features/finance/reports-da
 import { buildDueAlerts } from '../features/finance/due-alerts';
 import { validateFinanceSnapshot } from '../features/data/backup';
 import { supabase } from '../lib/supabase';
+import {readDemoWater,todayDemoWaterTotal,writeDemoWater} from '../features/water/demo-water';
 import { areValuesHidden } from '../preferences/ui-preferences';
 import { readTodaySections, saveTodaySections, todaySections, type TodaySectionId, type TodaySections } from '../preferences/today-dashboard';
 import type { Task } from '../features/tasks/useTasks';
@@ -90,8 +91,8 @@ export function TodayDashboard({ tasks, loading, error, taskList, calendar, demo
     saveTodaySections(next);
   }
   useEffect(() => {
-    if (!userId) return;
     let active = true;
+    if (!userId) { const demoWater=readDemoWater();queueMicrotask(()=>{if(active)setWater({target:demoWater.preferences.target_ml,total:todayDemoWaterTotal(demoWater.intakes),loading:false});});return()=>{active=false;}; }
     if (!supabase) { queueMicrotask(() => { if (active) { setWater({ ...EMPTY_WATER, loading: false }); setWaterNotice('Não foi possível carregar seu progresso de água.'); } }); return () => { active = false; }; }
     const controller = new AbortController();
     const timeout = window.setTimeout(() => { controller.abort(); if (active) { setWater(current => ({ ...current, loading: false })); setWaterNotice('A conexão demorou para carregar a água. Abra os registros para tentar novamente.'); } }, 8000);
@@ -115,7 +116,8 @@ export function TodayDashboard({ tasks, loading, error, taskList, calendar, demo
   }, [setWater, userId]);
   async function addWater(amount: number) {
     const userId = auth.session?.user.id;
-    if (!userId || !supabase || savingWaterRef.current) return;
+    if (!userId) { const demoWater=readDemoWater();const intake={id:crypto.randomUUID(),amount_ml:amount,consumed_at:new Date().toISOString()};const next={...demoWater,intakes:[intake,...demoWater.intakes]};const saved=writeDemoWater(next);setWater({target:demoWater.preferences.target_ml,total:todayDemoWaterTotal(next.intakes),loading:false});setWaterNotice(saved?`${amount} ml registrados nesta demonstração.`:'A água foi registrada, mas o navegador não permitiu manter a demonstração salva.');return; }
+    if (!supabase || savingWaterRef.current) return;
     savingWaterRef.current = true;
     setSavingWater(true);
     setWaterNotice('');

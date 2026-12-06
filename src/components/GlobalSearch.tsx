@@ -11,6 +11,7 @@ import { nextRecoveryReadyWorkout } from '../features/workouts/workout-recovery'
 import { validateFinanceSnapshot } from '../features/data/backup';
 import type { FinanceData } from '../features/finance/finance-data';
 import { supabase } from '../lib/supabase';
+import {readDemoWater,todayDemoWaterTotal,writeDemoWater} from '../features/water/demo-water';
 
 type Result = { title: string; detail: string; path: string; group: string; action?: 'water250'|'water500'|'expense'|'workout'|'resume' };
 const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR');
@@ -119,7 +120,8 @@ export function GlobalSearch({ open, onClose, tasks, googleEvents = [] }: { open
       return;
     }
     const amount = result.action === 'water250' ? 250 : 500;
-    if (!userId || !supabase) { navigate('/agua'); onClose(); return; }
+    if (!userId) { const demo=readDemoWater();const next={...demo,intakes:[{id:crypto.randomUUID(),amount_ml:amount,consumed_at:new Date().toISOString()},...demo.intakes]};const saved=writeDemoWater(next);window.dispatchEvent(new CustomEvent('tuudo:water-registered',{detail:{amount,total:todayDemoWaterTotal(next.intakes),target:demo.preferences.target_ml}}));setFeedback(saved?`${amount} ml registrados na demonstração.`:'Entre na água para continuar; o navegador não permitiu guardar a demonstração.');onClose();return; }
+    if (!supabase) { setFeedback('A conexão com sua conta não está disponível.'); return; }
     if (savingWaterRef.current) return;
     savingWaterRef.current = true;
     setSavingWater(true);

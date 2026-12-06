@@ -148,7 +148,7 @@ function AppContent() {
     "/agua": "HÁBITO DIÁRIO",
     "/mais/agua": "PREFERÊNCIAS DO HÁBITO",
     "/mais": "SEU ESPAÇO",
-    "/metas": "OBJETIVOS PESSOAIS",
+    "/metas": "TREINOS · METAS",
     "/assistente": "PRÓXIMOS PASSOS",
     "/dados": "PRIVACIDADE E CONTROLE",
     "/telegram": "INTEGRAÇÕES",
@@ -164,7 +164,7 @@ function AppContent() {
     "/agua": "Acompanhe seu consumo e mantenha sua rotina de hidratação.",
     "/mais/agua": "Defina uma meta e horários que respeitem sua rotina.",
     "/mais": "Módulos, preferências e ferramentas da sua conta.",
-    "/metas": "Acompanhe seus objetivos e próximos passos.",
+    "/metas": "Acesse objetivos e indicadores dentro do módulo Treinos.",
     "/assistente": "Organize uma ação de cada vez.",
     "/dados": "Gerencie seus dados e mantenha uma cópia segura.",
     "/telegram": "Configure como o TUUDO conversa com você.",
@@ -397,7 +397,7 @@ function AppContent() {
               <section aria-labelledby="more-learning-title"><h2 id="more-learning-title">Aprender e acompanhar</h2>
               <NavLink to="/ingles"><Languages size={26}/><div><h2>Inglês</h2><p>Pratique inglês para sua vida e seu trabalho.</p></div><ArrowUpRight/></NavLink>
               <NavLink to="/podcast"><Headphones size={26}/><div><h2>Investimentos em Foco</h2><p>Ouça análises sobre mercados e economia.</p></div><ArrowUpRight/></NavLink>
-              <NavLink className="more-destination-secondary" to="/metas"><Target size={26}/><div><h2>Metas</h2><p>Acompanhe seus objetivos e próximos passos.</p></div><ArrowUpRight/></NavLink>
+              <NavLink className="more-destination-secondary" to="/metas"><Target size={26}/><div><h2>Metas de treino</h2><p>Subseção de Treinos para objetivos, cardio e medidas.</p></div><ArrowUpRight/></NavLink>
               <NavLink to="/mais/agua"><Droplets size={26}/><div><h2>Meta e lembretes de água</h2><p>Ajuste a meta diária e o intervalo dos avisos.</p></div><ArrowUpRight/></NavLink>
               </section><section aria-labelledby="more-offshore-title"><h2 id="more-offshore-title">Trabalho offshore</h2>
               <NavLink to="/escalas"><CalendarDays size={26}/><div><h2>Escalas pessoais</h2><p>Organize embarques, folgas e ciclos de trabalho privados.</p></div><ArrowUpRight/></NavLink>
@@ -432,8 +432,8 @@ function AppContent() {
               element={
                 <section className="panel module goals-empty">
                   <Target />
-                  <h2>Suas metas</h2>
-                  <p>Acompanhe suas metas de treino, cardio e medidas na área de treinos.</p><NavLink className="primary" to="/treinos?view=legacy#workout-targets-title">Ver metas de treino</NavLink>
+                  <span className="eyebrow">TREINOS · METAS</span><h2>Metas de treino</h2>
+                  <p>Esta subseção reúne seus objetivos mensuráveis, cardio e medidas, dentro do módulo Treinos.</p><NavLink className="primary" to="/treinos?view=legacy#workout-targets-title">Abrir metas em Treinos</NavLink>
                 </section>
               }
             />
