@@ -632,3 +632,5 @@
 
 @media(max-width:480px){.body-photo-compare-grid{grid-template-columns:minmax(0,1fr)}.body-photo-compare-grid figcaption{font-size:11px}}
 .wm-calendar-controls button{width:44px;height:44px;min-height:44px}
+
+.body-history-photos-link,.body-text-button,.cardio-history article button,.cardio-weekly-goal .capture{min-height:44px}.body-measure-delete,.body-photo-delete,.body-photo-viewer-arrow{width:44px;height:44px}.cardio-suggestion-list small,.cardio-recent-summary small,.body-photo-date-heading>div>span,.body-photo-compare-grid figcaption{font-size:11px}@media(max-width:600px){.cardio-suggestion-list small{font-size:11px}}
