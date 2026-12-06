@@ -934,3 +934,6 @@ html[data-theme="dark"] .statement-variance { border-color:#70474b; background:#
   .installments-detail li { grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:6px 12px; }
   .installments-detail .capture { grid-column:2; justify-self:end; }
 }
+.finance-podcast-link{display:flex;align-items:center;gap:10px;margin:0 14px 14px;padding:13px 15px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--mineral);font-weight:650;line-height:1.35}
+.finance-podcast-link span{flex:1;min-width:0}
+.finance-podcast-link:hover{background:var(--surface-soft)}
