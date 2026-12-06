@@ -40,11 +40,12 @@ const weekdayNames = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 function WeeklyActivityStrip({ now, activityDates }: { now: number; activityDates: Set<string> }) {
   const firstDay = new Date(now);
   firstDay.setHours(0, 0, 0, 0);
-  firstDay.setDate(firstDay.getDate() - firstDay.getDay());
-  return <ol className="wm-week-activity" aria-label="Atividade desta semana">{weekdayNames.map((name, index) => {
+  firstDay.setDate(firstDay.getDate() - 6);
+  return <ol className="wm-week-activity" aria-label="Atividade nos últimos sete dias">{weekdayNames.map((_, index) => {
     const date = new Date(firstDay);
     date.setDate(firstDay.getDate() + index);
     const key = localDateKey(date);
+    const name = weekdayNames[date.getDay()];
     const isActive = activityDates.has(key);
     const isToday = key === localDateKey(now);
     return <li key={key} className={isToday ? 'today' : ''} aria-label={`${name}, dia ${date.getDate()}${isActive ? ', atividade registrada' : ''}${isToday ? ', hoje' : ''}`}><span>{name}</span><span className={`wm-week-activity-day${isActive ? ' active' : ''}${isToday ? ' today' : ''}`}>{isActive ? <Check size={15} strokeWidth={3}/> : date.getDate()}</span></li>;
@@ -160,7 +161,9 @@ export function WorkoutMockup() {
   const loggedMinutes = completeRecent.reduce((sum, session) => sum + completedDuration(session), 0)+cardioRecent.reduce((sum,entry)=>sum+entry.minutes,0);
   const completedSets = completeRecent.reduce((sum, session) => sum + session.sets.filter(set => set.kind !== 'warmup').length, 0);
   const trainedGroups = [...new Set(completeRecent.flatMap(session => session.exercises.filter((_, index) => session.sets.some(set => set.exerciseIndex === index && set.kind !== 'warmup')).map(exercise => exercise.focus)))];
-  const name = auth.profileName.split(/\s+/)[0] || 'Seu treino';
+  const name = auth.profileName && auth.profileName !== 'Minha vida, em ordem'
+    ? auth.profileName.split(/\s+/)[0]
+    : '';
   const initial = name.slice(0, 1).toLocaleUpperCase('pt-BR');
   function selectTab(next:Tab){
     setSearchParams(current=>{const params=new URLSearchParams(current);params.delete('view');params.delete('ficha');if(next==='home')params.delete('tab');else params.set('tab',next);return params;},{replace:true});
@@ -239,12 +242,12 @@ export function WorkoutMockup() {
       {tab === 'home' && <div className="wm-page wm-stack wm-home-page">
         <section className="wm-evolution-hero wm-home-overview" aria-labelledby="wm-home-overview-title">
           <div className="wm-evolution-heading">
-            <div><span className="eyebrow">SEU RITMO, SEUS REGISTROS</span><h2 id="wm-home-overview-title">Olá, {name}</h2><p>Um panorama da sua atividade nos últimos 7 dias.</p></div>
+            <div><span className="eyebrow">SEU RITMO, SEUS REGISTROS</span><h2 id="wm-home-overview-title">Olá{name ? `, ${name}` : ''}</h2><p>Um panorama da sua atividade nos últimos 7 dias.</p></div>
             <span className="wm-evolution-mark" aria-hidden="true"><Activity size={21}/></span>
           </div>
           <div className="wm-evolution-stats" aria-label="Resumo dos últimos 7 dias">
             <article><span>Treinos de força</span><strong>{completeRecent.length}</strong><small>{completeRecent.length === 1 ? 'sessão concluída' : 'sessões concluídas'}</small></article>
-            <article><span>Tempo ativo</span><strong>{loggedMinutes ? formatDuration(loggedMinutes) : '—'}</strong><small>{cardioRecent.length ? `inclui ${cardioRecent.length} cardio(s)` : 'minutos de treino e cardio'}</small></article>
+            <article><span>Tempo ativo</span><strong>{loggedMinutes ? formatDuration(loggedMinutes) : '0 min'}</strong><small>{cardioRecent.length ? `inclui ${cardioRecent.length} cardio(s)` : 'minutos de treino e cardio'}</small></article>
             <article><span>Séries de trabalho</span><strong>{completedSets}</strong><small>sem séries de aquecimento</small></article>
           </div>
         </section>
@@ -277,7 +280,7 @@ export function WorkoutMockup() {
           </header>
           <div className="wm-evolution-stats" aria-label="Resumo dos últimos 7 dias">
             <article><span>Treinos de força</span><strong>{completeRecent.length}</strong><small>{completeRecent.length === 1 ? 'sessão concluída' : 'sessões concluídas'}</small></article>
-            <article><span>Tempo ativo</span><strong>{loggedMinutes ? formatDuration(loggedMinutes) : '—'}</strong><small>{cardioRecent.length ? `inclui ${cardioRecent.length} cardio(s)` : 'força e cardio registrados'}</small></article>
+            <article><span>Tempo ativo</span><strong>{loggedMinutes ? formatDuration(loggedMinutes) : '0 min'}</strong><small>{cardioRecent.length ? `inclui ${cardioRecent.length} cardio(s)` : 'força e cardio registrados'}</small></article>
             <article><span>Séries de trabalho</span><strong>{completedSets}</strong><small>sem séries de aquecimento</small></article>
           </div>
         </section>

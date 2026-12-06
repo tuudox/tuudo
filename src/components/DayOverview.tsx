@@ -22,12 +22,13 @@ export function DayOverview({ demo, calendar, shifts=[] }: { demo: boolean; cale
   const weekDates=Array.from({length:7},(_,index)=>{const day=new Date(weekStart);day.setUTCDate(weekStart.getUTCDate()+index);return day.toISOString().slice(0,10);});
   const weekShifts=shifts.filter(item=>weekDates.includes(item.date));
   const shiftLegend=Array.from(new Map(weekShifts.map(item=>[`${item.label}:${item.color}`,item])).values());
-  return <section className="day-overview" aria-label={demo ? 'Sua semana demonstrativa' : 'Sua semana'}>
+  const weekLabel = `${prettyWeekday(weekStart)} a ${prettyWeekday(new Date(`${weekDates[6]}T12:00:00Z`))}`;
+  return <section className="day-overview" aria-label={demo ? `Sua semana demonstrativa: ${weekLabel}` : `Sua semana: ${weekLabel}`}>
     <div className="week-overview panel">
       <div className="week-overview-heading"><h2>Sua semana</h2><NavLink to="/agenda">Abrir agenda <ArrowUpRight size={15}/></NavLink></div>
       <p className="week-overview-subtitle">{month} · semana</p>
       <div className="week-heading"><span>{month} <b>{date.getUTCFullYear()}</b></span><NavLink to="/agenda" aria-label="Abrir calendário"><CalendarDays size={19}/></NavLink></div>
-      <div className="week-days" aria-label={demo ? 'Semana demonstrativa de 12 a 18 de outubro' : 'Semana atual'}>{['S', 'T', 'Q', 'Q', 'S', 'S', 'D'].map((label, index) => {
+      <div className="week-days" aria-label={demo ? `Semana demonstrativa: ${weekLabel}` : `Semana atual: ${weekLabel}`}>{['S', 'T', 'Q', 'Q', 'S', 'S', 'D'].map((label, index) => {
         const weekDate = new Date(weekStart); weekDate.setUTCDate(weekDate.getUTCDate() + index);
         const current = index === weekday;
         const dateKey=weekDate.toISOString().slice(0,10),dayShifts=weekShifts.filter(item=>item.date===dateKey);

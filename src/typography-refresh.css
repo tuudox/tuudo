@@ -1,15 +1,11 @@
 /* Manrope and larger reading sizes for every area except the deliberately separate workout experience. */
 .workspace:not(:has(.workout-screen)) {
-  --font-ui: "Manrope", "Source Sans 3", sans-serif;
-  --font-display: "Manrope", "Source Sans 3", sans-serif;
   font-family: var(--font-ui);
   font-size: 16px;
   line-height: 1.5;
 }
 
-.workspace:not(:has(.workout-screen)) :not(svg):not(svg *) {
-  font-family: var(--font-ui) !important;
-}
+.workspace:not(:has(.workout-screen)) :not(svg):not(svg *) { font-family: var(--font-ui); }
 
 .workspace:not(:has(.workout-screen)) :is(h1, h2, h3) {
   font-weight: 600;
@@ -55,7 +51,7 @@
 
 @media (max-width: 760px) {
   .workspace:not(:has(.workout-screen)) > main {
-    padding-inline: 16px;
+    padding-inline: var(--space-4);
   }
 
   .workspace:not(:has(.workout-screen)) .heading {

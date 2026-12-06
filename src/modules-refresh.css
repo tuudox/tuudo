@@ -2,69 +2,69 @@
 .finance-screen,.budget-screen,.reports-screen,.investments-screen,.cards-screen,.account-management,.account-reconciliation,.workout-screen,.app-data-screen{gap:20px}
 .finance-navigation{display:flex;align-items:center;gap:18px;min-width:0;margin-bottom:4px}
 .finance-navigation .finance-views{flex:1;min-width:0;width:auto;max-width:100%;border:0;border-bottom:1px solid var(--line);background:none;border-radius:0;padding:0;gap:18px;flex-wrap:wrap}
-.finance-navigation .finance-views button{background:none;border-radius:0;padding:12px 0;min-height:45px;border-bottom:2px solid transparent;font-size:13px}
+.finance-navigation .finance-views button{background:none;border-radius:0;padding:var(--space-3) 0;min-height:45px;border-bottom:2px solid transparent;font-size:13px}
 .finance-navigation .finance-views button[aria-pressed="true"]{background:none;color:var(--mineral);border-bottom-color:var(--mineral);font-weight:600}
-.finance-launch{flex-shrink:0;display:flex;align-items:center;gap:8px;margin:0;min-height:43px}
-.finance-screen .finance-period{padding:4px 0 9px}
+.finance-launch{flex-shrink:0;display:flex;align-items:center;gap:var(--space-2);margin:0;min-height:43px}
+.finance-screen .finance-period{padding:var(--space-1) 0 9px}
 .finance-screen .finance-month h2{font-size:22px;font-weight:400}
 .finance-screen .finance-month button{width:44px;height:44px}
 .finance-screen .finance-summary{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:stretch}
-.finance-screen .finance-result,.finance-screen .finance-pending{min-width:0;border:1px solid var(--line);border-radius:16px;padding:24px}
-.finance-result>div span{display:grid;grid-template-columns:20px 1fr;align-content:start;gap:8px;min-width:0}
+.finance-screen .finance-result,.finance-screen .finance-pending{min-width:0;border:1px solid var(--line);border-radius:var(--radius-lg);padding:var(--space-6)}
+.finance-result>div span{display:grid;grid-template-columns:20px 1fr;align-content:start;gap:var(--space-2);min-width:0}
 .finance-result>div span b{grid-column:1/3;overflow-wrap:anywhere;font-size:21px}
 .finance-flow-bar{grid-column:1/3;display:block;height:5px;border-radius:5px;margin-top:5px;background:#91d4b6}
 .finance-flow-bar.expense{background:var(--signal)}
-.finance-screen .finance-projection{border-radius:16px;padding:24px;gap:18px 24px;background:var(--surface);border-color:var(--line)}
+.finance-screen .finance-projection{border-radius:var(--radius-lg);padding:var(--space-6);gap:18px var(--space-6);background:var(--surface);border-color:var(--line)}
 .finance-projection .finance-help{grid-column:1/-1;border-top:1px solid var(--line);padding-top:7px;font-size:12px;color:var(--muted)}
 .finance-help summary{min-height:32px;align-content:center;cursor:pointer;color:var(--mineral)}
-.finance-help>p{padding:8px 0 4px}
-.finance-screen .finance-result>strong{font-size:32px;font-weight:400}
+.finance-help>p{padding:var(--space-2) 0 var(--space-1)}
+.finance-screen .finance-result>strong{font-size:var(--space-8);font-weight:400}
 .finance-screen .finance-pending h3{font-size:19px;font-weight:400}
 .finance-screen .finance-section-title h2{font-size:18px;font-weight:400}
-.finance-screen .finance-account-grid{gap:16px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
-.finance-screen .finance-account-grid article{background:var(--surface);border-radius:16px;padding:22px;gap:12px;border-color:var(--line)}
+.finance-screen .finance-account-grid{gap:var(--space-4);grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+.finance-screen .finance-account-grid article{background:var(--surface);border-radius:var(--radius-lg);padding:22px;gap:var(--space-3);border-color:var(--line)}
 .finance-screen .finance-account-grid article>svg{width:23px;height:23px;color:var(--mineral)}
 .finance-screen .finance-account-grid strong{font-size:25px;font-weight:400;line-height:1.3}
 .finance-screen .finance-account-grid .account-card-link{font-size:12px;margin-top:4px}
-.finance-screen .finance-ledger{padding:24px}
+.finance-screen .finance-ledger{padding:var(--space-6)}
 .finance-screen .finance-movement,.finance-screen .entry-row{padding-block:18px}
 .finance-screen .finance-description h3{font-size:15px;font-weight:400}
 .finance-screen .finance-direction{border-radius:11px}
-.finance-screen .finance-accounts{padding-top:4px}
+.finance-screen .finance-accounts{padding-top:var(--space-1)}
 .cards-screen .cards-grid{gap:20px}
-.cards-screen .card-invoice{border-radius:16px;padding:24px}
-.cards-screen .cards-invoice-summary{border:1px solid var(--line);border-radius:16px;padding:24px}
+.cards-screen .card-invoice{border-radius:var(--radius-lg);padding:var(--space-6)}
+.cards-screen .cards-invoice-summary{border:1px solid var(--line);border-radius:var(--radius-lg);padding:var(--space-6)}
 .cards-invoice-summary h2{font-size:20px;font-weight:400}
 .cards-screen .card-invoice-heading>svg{width:29px;height:29px}
-.finance-screen :is(.budget-hero,.investments-hero,.reconciliation-hero),.workout-screen .workout-hero,.app-data-screen .app-data-hero{padding:26px;border-radius:16px;gap:24px}
+.finance-screen :is(.budget-hero,.investments-hero,.reconciliation-hero),.workout-screen .workout-hero,.app-data-screen .app-data-hero{padding:26px;border-radius:var(--radius-lg);gap:var(--space-6)}
 .finance-screen :is(.budget-hero,.investments-hero,.reconciliation-hero) h2,.workout-screen .workout-hero h2,.app-data-screen .app-data-hero h2{font-size:26px;line-height:1.3;font-weight:400;letter-spacing:-.035em}
 .finance-screen :is(.budget-hero,.investments-hero,.reconciliation-hero) p,.workout-screen .workout-hero p,.app-data-screen .app-data-hero p{font-size:14px;line-height:1.5;max-width:55ch}
-.finance-screen .reports-hero{padding:26px;border-radius:16px}
+.finance-screen .reports-hero{padding:26px;border-radius:var(--radius-lg)}
 .finance-screen .reports-hero h2{font-size:26px;line-height:1.3;font-weight:400}
 .finance-screen .reports-hero p{font-size:14px;line-height:1.5}
 .reports-screen .reports-hero .finance-month button{width:44px;height:44px;background:var(--surface);color:var(--mineral);border-color:var(--line)}
 .reports-screen .reports-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
-.reports-screen .reports-overview,.investment-overview,.budget-overview{gap:16px}
-.reports-screen .reports-overview article,.investment-overview article,.budget-overview>div{border-radius:16px;padding:20px}
-.reports-screen .reports-overview strong,.investment-overview strong,.budget-overview strong{font-family:Sora,sans-serif;font-size:24px;font-weight:400;line-height:1.3}
-.reports-screen .report-panel{border-radius:16px;padding:24px}
-.reports-screen .reports-projection{border-radius:16px;padding:24px}
-.investments-screen .investment-panel{padding:24px;border-radius:16px}
-.investments-screen .investment-list{gap:16px}
+.reports-screen .reports-overview,.investment-overview,.budget-overview{gap:var(--space-4)}
+.reports-screen .reports-overview article,.investment-overview article,.budget-overview>div{border-radius:var(--radius-lg);padding:20px}
+.reports-screen .reports-overview strong,.investment-overview strong,.budget-overview strong{font-family:var(--font-display);font-size:24px;font-weight:400;line-height:1.3}
+.reports-screen .report-panel{border-radius:var(--radius-lg);padding:var(--space-6)}
+.reports-screen .reports-projection{border-radius:var(--radius-lg);padding:var(--space-6)}
+.investments-screen .investment-panel{padding:var(--space-6);border-radius:var(--radius-lg)}
+.investments-screen .investment-list{gap:var(--space-4)}
 .investments-screen .investment-list article{padding:20px;border-radius:14px;background:var(--canvas)}
-.investments-screen .investment-main>strong{font-family:Sora,sans-serif;font-size:25px;font-weight:400}
+.investments-screen .investment-main>strong{font-family:var(--font-display);font-size:25px;font-weight:400}
 .investments-screen .investment-history-chart{color:var(--mineral)}
 .budget-screen .budget-hero::after{display:none}
 .budget-screen .budget-list{gap:20px}
-.budget-screen .budget-row{padding:22px;border-radius:16px}
-.budget-screen .budget-head{padding-block:4px}
+.budget-screen .budget-row{padding:22px;border-radius:var(--radius-lg)}
+.budget-screen .budget-head{padding-block:var(--space-1)}
 .workout-screen .workout-welcome{min-height:290px;gap:13px;padding:26px}
 .workout-screen .workout-welcome h3{font-size:23px;font-weight:400}
 .workout-screen .workout-welcome-icon{width:52px;height:52px;border-radius:15px}
 .workout-screen .workout-day-grid{gap:20px}
-.workout-screen .workout-day,.workout-screen .workout-plan-summary,.workout-screen .workout-wizard{border-radius:16px;padding:24px}
+.workout-screen .workout-day,.workout-screen .workout-plan-summary,.workout-screen .workout-wizard{border-radius:var(--radius-lg);padding:var(--space-6)}
 .more-hub .more-destinations{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
-.more-hub .more-destinations>a{padding:24px;min-height:125px;gap:18px}
+.more-hub .more-destinations>a{padding:var(--space-6);min-height:125px;gap:18px}
 .more-hub .more-destinations h2{font-size:18px;font-weight:400;line-height:1.4}
 .more-hub .more-destinations p{font-size:13px;line-height:1.5}
 .more-hub .more-destinations>a>svg:first-child{color:var(--mineral);flex-shrink:0}
@@ -78,15 +78,15 @@
 .goals-empty>svg{width:65px;height:65px;stroke-width:1.2;color:var(--mineral)}
 .goals-empty h2{font-size:25px;font-weight:400}
 .goals-empty>p{font-size:14px}
-.calendar-panel.module{max-width:none;padding:26px;border-radius:16px}
+.calendar-panel.module{max-width:none;padding:26px;border-radius:var(--radius-lg)}
 .calendar-panel.module .panel-heading h2{font-size:20px}
-.calendar-panel.module .calendar-connect{padding:24px;border-radius:14px}
+.calendar-panel.module .calendar-connect{padding:var(--space-8);border-radius:14px}
 .calendar-panel.module .event{padding:20px 0}
 .calendar-panel.module .event>i{width:3px;height:45px;border-radius:3px;background:var(--signal);margin-top:0}
 .calendar-panel.module .event h3{font-size:17px}
 .app-data-screen{max-width:none}
 .app-data-screen .app-data-grid{gap:20px}
-.app-data-screen .app-data-panel{padding:24px;border-radius:16px}
+.app-data-screen .app-data-panel{padding:var(--space-6);border-radius:var(--radius-lg)}
 html[data-theme="dark"] .finance-navigation .finance-views{background:none;border:0;border-bottom:1px solid var(--line)}
 html[data-theme="dark"] .finance-navigation .finance-views button[aria-pressed="true"]{background:none;color:#b9dfef;border-color:#94cbe1}
 html[data-theme="dark"] .finance-screen .finance-projection{background:#1c303b;border-color:#3a5362}
@@ -122,35 +122,35 @@ html[data-theme="dark"] .reports-insights h3{color:#f1f6f8}
 html[data-theme="dark"] .reports-insights ul{color:#c4d2d8}
 html[data-theme="dark"] .reports-insights li::marker{color:#8ac9bd}
 @media(max-width:1100px){
- .finance-navigation{align-items:flex-start}.finance-navigation .finance-views{gap:7px 16px}.finance-navigation .finance-views button{padding-block:9px;font-size:12px}
+ .finance-navigation{align-items:flex-start}.finance-navigation .finance-views{gap:7px var(--space-4)}.finance-navigation .finance-views button{padding-block:9px;font-size:12px}
  .reports-screen .reports-grid{grid-template-columns:1fr}
  .reports-screen .reports-overview,.investments-screen .investment-overview{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-width:760px){
- .more-hub .more-destinations{grid-template-columns:1fr;gap:16px}.more-hub .more-destinations>a{padding:20px;min-height:105px}
- .finance-screen,.budget-screen,.reports-screen,.investments-screen,.cards-screen,.account-management,.account-reconciliation,.workout-screen,.app-data-screen{gap:16px}
+ .more-hub .more-destinations{grid-template-columns:1fr;gap:var(--space-4)}.more-hub .more-destinations>a{padding:20px;min-height:105px}
+ .finance-screen,.budget-screen,.reports-screen,.investments-screen,.cards-screen,.account-management,.account-reconciliation,.workout-screen,.app-data-screen{gap:var(--space-4)}
  .finance-screen :is(.budget-hero,.investments-hero,.reconciliation-hero),.workout-screen .workout-hero,.app-data-screen .app-data-hero{padding:21px;gap:18px}
  .finance-screen :is(.budget-hero,.investments-hero,.reconciliation-hero) h2,.workout-screen .workout-hero h2,.app-data-screen .app-data-hero h2{font-size:23px}
- .finance-screen .finance-summary{grid-template-columns:1fr;gap:16px}
+ .finance-screen .finance-summary{grid-template-columns:1fr;gap:var(--space-4)}
  .finance-screen .finance-result,.finance-screen .finance-pending,.finance-screen .finance-projection{padding:20px}
  .finance-screen .finance-month h2{font-size:20px}
- .finance-screen .finance-account-grid{grid-template-columns:1fr;gap:16px}
+ .finance-screen .finance-account-grid{grid-template-columns:1fr;gap:var(--space-4)}
  .finance-screen .finance-account-grid article,.finance-screen .finance-ledger{padding:20px}
- .cards-screen .cards-grid{grid-template-columns:1fr;gap:16px}
+ .cards-screen .cards-grid{grid-template-columns:1fr;gap:var(--space-4)}
  .cards-screen .cards-invoice-summary,.cards-screen .card-invoice{padding:20px}
  .reports-screen .reports-hero{padding:21px}.reports-screen .reports-hero h2{font-size:23px}
  .reports-screen .report-panel,.reports-screen .reports-projection,.investments-screen .investment-panel{padding:20px}
- .reports-screen .reports-grid{gap:16px}
- .budget-screen .budget-list{grid-template-columns:1fr;gap:16px}
+ .reports-screen .reports-grid{gap:var(--space-4)}
+ .budget-screen .budget-list{grid-template-columns:1fr;gap:var(--space-4)}
  .budget-screen .budget-row{padding:20px}
  .workout-screen .workout-welcome{padding:22px;min-height:270px}
  .workout-screen .workout-day,.workout-screen .workout-plan-summary,.workout-screen .workout-wizard{padding:20px}
- .workout-screen .workout-day-grid{gap:16px}
- .workspace .assistant-module{padding:24px 20px;min-height:370px}
+ .workout-screen .workout-day-grid{gap:var(--space-4)}
+ .workspace .assistant-module{padding:var(--space-6) 20px;min-height:370px}
  .assistant-module h2{font-size:23px}.assistant-module>p{font-size:14px}
  .workspace .goals-empty{padding:30px 20px;min-height:300px}.goals-empty h2{font-size:23px}
  .calendar-panel.module{padding:20px}.calendar-panel.module .calendar-connect{padding:20px}
- .app-data-screen .app-data-grid{gap:16px}.app-data-screen .app-data-panel{padding:20px}
+ .app-data-screen .app-data-grid{gap:var(--space-4)}.app-data-screen .app-data-panel{padding:20px}
 }
 @media(max-width:600px){
  .finance-navigation{display:none}

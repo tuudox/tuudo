@@ -120,7 +120,7 @@ function AppContent() {
   }, [location.pathname]);
   const financePage = currentPath === "/financas";
   const financeView = new URLSearchParams(location.search).get("view");
-  const moreActive = ["/mais", "/metas", "/dados", "/embarques", "/notificacoes", "/ingles", "/podcast"].includes(currentPath) || (financePage && ["manage", "reconciliation"].includes(financeView || ""));
+  const moreActive = ["/mais", "/metas", "/dados", "/embarques", "/notificacoes", "/ingles", "/podcast", "/escalas", "/agua", "/telegram"].includes(currentPath) || currentPath.startsWith("/mais/") || (financePage && ["manage", "reconciliation"].includes(financeView || ""));
   const pageKicker = currentPath === "/" ? new Intl.DateTimeFormat("pt-BR", { dateStyle: "full", timeZone: "America/Sao_Paulo" }).format(new Date(calendar.now)) : ({
     "/financas": "VISÃO FINANCEIRA",
     "/agenda": "TEMPO E COMPROMISSOS",
@@ -303,12 +303,12 @@ function AppContent() {
             >{preferences.hideValues ? <EyeOff size={19}/> : <Eye size={19}/>}</button>
             <button
               className="capture header-capture"
-              aria-label="Captura rápida"
+              aria-label="Nova tarefa"
               onClick={() => setCapture(true)}
               disabled={loading || busy || Boolean(error)}
             >
               <Plus size={18} />
-              <span>Captura rápida</span>
+              <span>Nova tarefa</span>
             </button>
             {currentPath === "/" && <button type="button" className="header-expense-quick" aria-label="Fazer lançamento rápido" onClick={() => { navigate("/financas?view=quick"); window.dispatchEvent(new Event("tuudo:open-quick-entry")); }}><Plus size={17}/><span>Despesa</span></button>}
             <button
@@ -375,21 +375,23 @@ function AppContent() {
             />
             <Route path="/agua" element={<Suspense fallback={<p role="status" className="task-feedback">Abrindo registro de água…</p>}><WaterScreen mode="tracking"/></Suspense>}/>
             <Route path="/mais/agua" element={<Suspense fallback={<p role="status" className="task-feedback">Abrindo configurações…</p>}><WaterScreen mode="settings"/></Suspense>}/>
-            <Route path="/mais" element={<div className="more-hub"><Suspense fallback={<p role="status" className="task-feedback">Abrindo perfil…</p>}><AccountProfileEditor/></Suspense><section className="more-destinations" aria-label="Outros módulos">
+            <Route path="/mais" element={<div className="more-hub"><Suspense fallback={<p role="status" className="task-feedback">Abrindo perfil…</p>}><AccountProfileEditor/></Suspense><div className="more-destinations">
+              <section aria-labelledby="more-learning-title"><h2 id="more-learning-title">Aprender e acompanhar</h2>
               <NavLink to="/ingles"><Languages size={26}/><div><h2>Inglês</h2><p>Pratique inglês para sua vida e seu trabalho.</p></div><ArrowUpRight/></NavLink>
               <NavLink to="/podcast"><Headphones size={26}/><div><h2>Investimentos em Foco</h2><p>Ouça análises sobre mercados e economia.</p></div><ArrowUpRight/></NavLink>
               <NavLink className="more-destination-secondary" to="/metas"><Target size={26}/><div><h2>Metas</h2><p>Acompanhe seus objetivos e próximos passos.</p></div><ArrowUpRight/></NavLink>
               <NavLink to="/mais/agua"><Droplets size={26}/><div><h2>Meta e lembretes de água</h2><p>Ajuste a meta diária e o intervalo dos avisos.</p></div><ArrowUpRight/></NavLink>
-              <NavLink to="/agenda"><CalendarDays size={26}/><div><h2>Agenda e calendários</h2><p>Planeje compromissos, tarefas e atividades da semana.</p></div><ArrowUpRight/></NavLink>
+              </section><section aria-labelledby="more-offshore-title"><h2 id="more-offshore-title">Trabalho offshore</h2>
               <NavLink to="/escalas"><CalendarDays size={26}/><div><h2>Escalas pessoais</h2><p>Organize embarques, folgas e ciclos de trabalho privados.</p></div><ArrowUpRight/></NavLink>
               <NavLink to="/embarques"><Ship size={26}/><div><h2>Embarques e cursos</h2><p>Controle ciclos offshore, plataformas, cursos e vencimentos.</p></div><ArrowUpRight/></NavLink>
+              </section><section aria-labelledby="more-account-title"><h2 id="more-account-title">Conta e finanças</h2>
               <NavLink to="/telegram"><Sparkles size={26}/><div><h2>TUUDO no Telegram</h2><p>Consulte informações e registre compromissos pelo chat.</p></div><ArrowUpRight/></NavLink>
               <NavLink to="/notificacoes"><CalendarDays size={26}/><div><h2>Notificações</h2><p>Revise lembretes e permissões deste aparelho.</p></div><ArrowUpRight/></NavLink>
               <NavLink to="/financas?view=manage"><Wallet size={26}/><div><h2>Cadastros financeiros</h2><p>Gerencie as contas e os cartões do TUUDO.</p></div><ArrowUpRight/></NavLink>
               <NavLink to="/financas?view=reconciliation"><ClipboardCheck size={26}/><div><h2>Conciliação financeira</h2><p>Confira os saldos das contas com seus extratos.</p></div><ArrowUpRight/></NavLink>
               <NavLink to="/financas?view=review"><ClipboardCheck size={26}/><div><h2>Revisão do mês</h2><p>Confira categorias, pendências e lançamentos recentes.</p></div><ArrowUpRight/></NavLink>
               <NavLink to="/dados"><Wallet size={26}/><div><h2>Dados e backup</h2><p>Baixe ou restaure todos os dados do seu espaço.</p></div><ArrowUpRight/></NavLink>
-            </section><section className="more-preferences" aria-labelledby="preferences-title"><div><span className="eyebrow">DO SEU JEITO</span><h2 id="preferences-title">Preferências</h2><p>Ajuste aparência, leitura e privacidade dos seus valores.</p></div><div className="preference-actions"><button type="button" className="preference-action" aria-pressed={preferences.theme === "dark"} onClick={() => updateUiPreferences({ theme: preferences.theme === "dark" ? "light" : "dark" })}>{preferences.theme === "dark" ? <Sun size={21}/> : <Moon size={21}/>}<span><b>{preferences.theme === "dark" ? "Usar modo claro" : "Ativar modo escuro"}</b><small>Aparência atual: {preferences.theme === "dark" ? "escura" : "clara"}</small></span></button><button type="button" className="preference-action" aria-pressed={preferences.hideValues} onClick={() => updateUiPreferences({ hideValues: !preferences.hideValues })}>{preferences.hideValues ? <Eye size={21}/> : <EyeOff size={21}/>}<span><b>{preferences.hideValues ? "Mostrar valores" : "Ocultar valores"}</b><small>Privacidade para saldos e lançamentos</small></span></button><button type="button" className="preference-action" aria-pressed={preferences.largeText} onClick={() => updateUiPreferences({ largeText: !preferences.largeText })}><span aria-hidden="true" className="preference-letter">A+</span><span><b>{preferences.largeText ? "Usar texto padrão" : "Aumentar texto"}</b><small>Amplia textos definidos por escala</small></span></button><button type="button" className="preference-action" aria-pressed={preferences.highContrast} onClick={() => updateUiPreferences({ highContrast: !preferences.highContrast })}><span aria-hidden="true" className="preference-letter">◐</span><span><b>{preferences.highContrast ? "Contraste padrão" : "Aumentar contraste"}</b><small>Reforça textos, bordas e foco</small></span></button></div></section><AccentPicker preferences={preferences}/><Suspense fallback={<p role="status" className="task-feedback">Verificando o sistema…</p>}><SystemDiagnostics/></Suspense></div>}/>
+              </section></div><section className="more-preferences" aria-labelledby="preferences-title"><div><span className="eyebrow">DO SEU JEITO</span><h2 id="preferences-title">Preferências</h2><p>Ajuste aparência, leitura e privacidade dos seus valores.</p></div><div className="preference-actions"><button type="button" className="preference-action" aria-pressed={preferences.theme === "dark"} onClick={() => updateUiPreferences({ theme: preferences.theme === "dark" ? "light" : "dark" })}>{preferences.theme === "dark" ? <Sun size={21}/> : <Moon size={21}/>}<span><b>{preferences.theme === "dark" ? "Usar modo claro" : "Ativar modo escuro"}</b><small>Aparência atual: {preferences.theme === "dark" ? "escura" : "clara"}</small></span></button><button type="button" className="preference-action" aria-pressed={preferences.hideValues} onClick={() => updateUiPreferences({ hideValues: !preferences.hideValues })}>{preferences.hideValues ? <Eye size={21}/> : <EyeOff size={21}/>}<span><b>{preferences.hideValues ? "Mostrar valores" : "Ocultar valores"}</b><small>Privacidade para saldos e lançamentos</small></span></button><button type="button" className="preference-action" aria-pressed={preferences.largeText} onClick={() => updateUiPreferences({ largeText: !preferences.largeText })}><span aria-hidden="true" className="preference-letter">A+</span><span><b>{preferences.largeText ? "Usar texto padrão" : "Aumentar texto"}</b><small>Amplia textos definidos por escala</small></span></button><button type="button" className="preference-action" aria-pressed={preferences.highContrast} onClick={() => updateUiPreferences({ highContrast: !preferences.highContrast })}><span aria-hidden="true" className="preference-letter">◐</span><span><b>{preferences.highContrast ? "Contraste padrão" : "Aumentar contraste"}</b><small>Reforça textos, bordas e foco</small></span></button></div></section><AccentPicker preferences={preferences}/><Suspense fallback={<p role="status" className="task-feedback">Verificando o sistema…</p>}><SystemDiagnostics/></Suspense></div>}/>
             <Route path="/dados" element={<Suspense fallback={<p role="status" className="task-feedback">Abrindo dados…</p>}><AppDataScreen/></Suspense>}/>
             <Route path="/telegram" element={<Suspense fallback={<p role="status" className="task-feedback">Abrindo Telegram…</p>}><TelegramSettings/></Suspense>}/>
             <Route path="/ingles" element={<Suspense fallback={<p role="status" className="task-feedback">Abrindo Inglês…</p>}><EnglishScreen key={auth.session?.user.id||'demo'} userId={auth.session?.user.id}/></Suspense>}/>

@@ -1,6 +1,6 @@
 # TUUDO
 
-Aplicativo pessoal independente em React, TypeScript, Vite, Tailwind e Supabase. Identidade aprovada: azul mineral, navegação azul profunda, amarelo solar, Sora e Source Sans 3 locais.
+Aplicativo pessoal independente em React, TypeScript, Vite e Supabase. A interface usa CSS próprio e não utiliza Tailwind; a identidade visual combina tons azul-esverdeados, Manrope para interface e Sora para títulos.
 
 A direção visual aprovada em 19/10/2026 usa tema escuro em todos os módulos. A aparência antiga é migrada uma vez para o novo padrão, preservando a privacidade dos valores; escolhas de tema feitas depois continuam salvas. Hoje reúne progresso real das tarefas, semana, saldo cadastrado, agenda e treinos em uma grade alinhada. Veja [a integração visual](docs/VISUAL-APROVADO.md). O mock-up de referência permanece separado em `mockup/`.
 

@@ -152,8 +152,13 @@ export function offshoreYearStats(state: OffshoreTracking, year = Number(today()
   const cycles = state.cycles.filter(cycle => cycle.status === 'concluido' && cycle.embarkDate < yearEndExclusive && cycle.disembarkDate >= yearStart);
   const current = state.cycles.find(cycle => cycle.status === 'embarcado' && cycle.embarkDate <= reference && (!cycle.disembarkDate || cycle.disembarkDate >= reference));
   const extraHours = current ? state.overtime.filter(item => item.cycleId === current.id).reduce((sum, item) => sum + item.hours, 0) : 0;
-  const yearLength = new Date(Date.UTC(year, 1, 29)).getUTCMonth() === 1 ? 366 : 365;
-  return { daysOffshore, daysAtHome: Math.max(0, yearLength - daysOffshore), completedCycles: cycles.length, currentCycle: current, currentCycleDays: current ? cycleDays(current, reference) : 0, currentExtraHours: extraHours };
+  const calendarYearLength = new Date(Date.UTC(year, 1, 29)).getUTCMonth() === 1 ? 366 : 365;
+  const elapsedYearDays = year < Number(reference.slice(0, 4))
+    ? calendarYearLength
+    : year > Number(reference.slice(0, 4))
+      ? 0
+      : Math.min(calendarYearLength, Math.floor((Date.parse(`${reference}T12:00:00Z`) - Date.parse(`${yearStart}T12:00:00Z`)) / 86_400_000) + 1);
+  return { daysOffshore, daysAtHome: Math.max(0, elapsedYearDays - daysOffshore), completedCycles: cycles.length, currentCycle: current, currentCycleDays: current ? cycleDays(current, reference) : 0, currentExtraHours: extraHours };
 }
 
 export function hasOverlappingOffshoreCycle(cycles: OffshoreCycle[], candidate: Omit<OffshoreCycle, 'id'>, ignoreId?: string, reference = today()) {

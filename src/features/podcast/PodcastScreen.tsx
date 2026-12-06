@@ -24,7 +24,12 @@ function dateLabel(value: string) {
 }
 
 function durationLabel(episode: Episode) {
-  if (episode.duration_label?.trim()) return episode.duration_label;
+  if (episode.duration_label?.trim()) {
+    const label = episode.duration_label.trim();
+    const parts = label.match(/^(\d+)\s*(?:min|m)\s*(?:(\d+)\s*s)?$/i);
+    if (parts) return `${Number(parts[1])} min${parts[2] ? ` ${Number(parts[2])} s` : ""}`;
+    return label;
+  }
   if (!Number.isFinite(episode.duration_seconds) || !episode.duration_seconds || episode.duration_seconds < 0) return "";
   const seconds = Math.floor(episode.duration_seconds);
   return `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
@@ -72,7 +77,7 @@ export function PodcastScreen() {
       <div className="podcast-episode-heading"><span className="podcast-number">EP. {String(episode.episode_number).padStart(2, "0")}</span><span className="podcast-meta">{published}{published&&duration&&<span aria-hidden="true"> · </span>}{duration}</span></div>
       <h3>{episode.title}</h3>{episode.description && <p className="podcast-description">{episode.description}</p>}
       {points.length > 0 && <ul className="podcast-points">{points.map((point, index) => <li key={`${episode.id}-${index}`}>{point}</li>)}</ul>}
-      {episode.audio_url?.trim()&&<>{audioErrors[episode.id]&&<p className="podcast-audio-error" role="alert">Não foi possível reproduzir este áudio. <a href={episode.audio_url} download>Baixar o áudio</a></p>}<audio className="podcast-player" controls preload="none" src={episode.audio_url} aria-label={`Reproduzir episódio ${episode.episode_number}: ${episode.title}`} onPlay={event=>{if(activeAudio.current&&activeAudio.current!==event.currentTarget)activeAudio.current.pause();activeAudio.current=event.currentTarget;}} onError={()=>setAudioErrors(current=>({...current,[episode.id]:true}))}>Seu navegador não oferece suporte à reprodução de áudio.</audio></>}
+      {episode.audio_url?.trim()&&<>{audioErrors[episode.id]&&<p className="podcast-audio-error" role="alert">Não foi possível reproduzir este áudio. <a href={episode.audio_url} download>Baixar o áudio</a></p>}<audio className="podcast-player" controls preload="metadata" src={episode.audio_url} aria-label={`Reproduzir episódio ${episode.episode_number}: ${episode.title}`} onPlay={event=>{if(activeAudio.current&&activeAudio.current!==event.currentTarget)activeAudio.current.pause();activeAudio.current=event.currentTarget;}} onError={()=>setAudioErrors(current=>({...current,[episode.id]:true}))}>Seu navegador não oferece suporte à reprodução de áudio.</audio></>}
       {episode.transcript?.trim() && <details className="podcast-transcript"><summary>Ler o episódio</summary><div className="podcast-transcript-text">{episode.transcript}</div></details>}
     </article></li>;})}</ol>}
   </section>;

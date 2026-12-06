@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CalendarDays, CreditCard, Droplets, Dumbbell, Plus, Search, Wallet, X } from 'lucide-react';
 import { useAuth } from '../features/auth/auth-state';
@@ -23,6 +23,7 @@ export function GlobalSearch({ open, onClose, tasks, googleEvents = [] }: { open
   const { plan, persist } = useTrainingPlan(userId);
   const [finance, setFinance] = useState<FinanceData | null>(null);
   const [query, setQuery] = useState('');
+  const [activeSelection, setActiveSelection] = useState({ query: '', index: 0 });
   const [feedback, setFeedback] = useState('');
   const [savingWater, setSavingWater] = useState(false);
   const savingWaterRef = useRef(false);
@@ -58,6 +59,17 @@ export function GlobalSearch({ open, onClose, tasks, googleEvents = [] }: { open
       { title: 'Treinos', detail: 'Fichas, exercícios e evolução', path: '/treinos', group: 'Navegação' },
       { title: 'Agenda', detail: 'Compromissos e calendário', path: '/agenda', group: 'Navegação' },
       { title: 'Revisão financeira', detail: 'Categorias e pendências', path: '/financas?view=review', group: 'Navegação' },
+      { title: 'Inglês', detail: 'Lições e revisão', path: '/ingles', group: 'Aprender e acompanhar' },
+      { title: 'Podcast Investimentos em Foco', detail: 'Episódios e transcrições', path: '/podcast', group: 'Aprender e acompanhar' },
+      { title: 'Metas de treino', detail: 'Objetivos e evolução', path: '/metas', group: 'Aprender e acompanhar' },
+      { title: 'Escalas', detail: 'Escala pessoal e folgas', path: '/escalas', group: 'Trabalho offshore' },
+      { title: 'Embarques', detail: 'Ciclos, cursos e horas extras', path: '/embarques', group: 'Trabalho offshore' },
+      { title: 'Água', detail: 'Registrar consumo de água', path: '/agua', group: 'Aprender e acompanhar' },
+      { title: 'Meta e lembretes de água', detail: 'Configuração do hábito', path: '/mais/agua', group: 'Aprender e acompanhar' },
+      { title: 'Dados e backup', detail: 'Exportar e restaurar seus dados', path: '/dados', group: 'Conta e finanças' },
+      { title: 'Telegram', detail: 'Conexão e comandos', path: '/telegram', group: 'Conta e finanças' },
+      { title: 'Notificações', detail: 'Permissões e lembretes', path: '/notificacoes', group: 'Conta e finanças' },
+      { title: 'Assistente', detail: 'Organizar ideias e próximos passos', path: '/assistente', group: 'Aprender e acompanhar' },
     );
     tasks.forEach(task => all.push({ title: task.title, detail: task.done ? 'Tarefa concluída' : 'Tarefa em aberto', path: '/#today-tasks', group: 'Tarefas' }));
     agenda.events.forEach(event => all.push({ title: event.title, detail: `Agenda · ${new Date(event.starts_at).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}`, path: `/agenda?date=${event.starts_at.slice(0, 10)}`, group: 'Agenda' }));
@@ -77,11 +89,23 @@ export function GlobalSearch({ open, onClose, tasks, googleEvents = [] }: { open
     finance?.movements.forEach(item => all.push({ title: item.title, detail: `${item.type === 'despesa' ? 'Despesa' : 'Receita'} · ${item.category} · ${item.date}`, path: `/financas?view=entries&q=${encodeURIComponent(item.title)}&month=${item.date.slice(0,7)}`, group: 'Finanças' }));
     finance?.cards.forEach(card => all.push({ title: card.name, detail: `Cartão · ${card.bank}`, path: `/financas?view=cards&card=${encodeURIComponent(card.id)}`, group: 'Cartões' }));
     const needle = normalize(query.trim());
-    if (!needle) return all.slice(0, 10);
+    if (!needle) {
+      const groups = new Map<string, Result[]>();
+      all.forEach(item => groups.set(item.group, [...(groups.get(item.group) || []), item]));
+      return [...groups.values()].flatMap(items => items.slice(0, 10));
+    }
     return all.filter(item => normalize(`${item.title} ${item.detail} ${item.group}`).includes(needle)).slice(0, 30);
   }, [agenda.events, finance, googleEvents, plan, query, tasks]);
 
+  const activeIndex = activeSelection.query === query ? activeSelection.index : 0;
+  const setActiveIndex = (index: number) => setActiveSelection({ query, index });
+
   if (!open) return null;
+  const handleSearchKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'ArrowDown' && results.length) { event.preventDefault(); setActiveIndex((activeIndex + 1) % results.length); }
+    else if (event.key === 'ArrowUp' && results.length) { event.preventDefault(); setActiveIndex((activeIndex - 1 + results.length) % results.length); }
+    else if (event.key === 'Enter' && results[activeIndex]) { event.preventDefault(); void selectResult(results[activeIndex]); }
+  };
   const iconFor = (group: string) => group === 'Ações rápidas' ? <Plus size={17}/> : group === 'Treinos' ? <Dumbbell size={17}/> : group === 'Agenda' ? <CalendarDays size={17}/> : group === 'Finanças' ? <Wallet size={17}/> : group === 'Cartões' ? <CreditCard size={17}/> : <Search size={17}/>;
   async function selectResult(result: Result) {
     if (!result.action) { navigate(result.path); onClose(); return; }
@@ -109,9 +133,9 @@ export function GlobalSearch({ open, onClose, tasks, googleEvents = [] }: { open
   return <div className="global-search-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
     <section className="global-search" role="dialog" aria-modal="true" aria-labelledby="global-search-title">
       <h2 id="global-search-title" className="visually-hidden">Buscar no TUUDO</h2>
-      <div className="global-search-input"><Search size={20}/><input autoFocus value={query} onChange={event => setQuery(event.target.value)} placeholder="Buscar tarefas, compromissos, contas, exercícios…" aria-label="Buscar em todo o TUUDO"/><kbd>Esc</kbd><button type="button" aria-label="Fechar busca" onClick={onClose}><X size={19}/></button></div>
+      <div className="global-search-input"><Search size={20}/><input autoFocus role="combobox" aria-autocomplete="list" aria-expanded="true" aria-controls="global-search-results" aria-activedescendant={results[activeIndex] ? `global-search-option-${activeIndex}` : undefined} onKeyDown={handleSearchKeyDown} value={query} onChange={event => setQuery(event.target.value)} placeholder="Buscar tarefas, compromissos, contas, exercícios…" aria-label="Buscar em todo o TUUDO"/><kbd>Esc</kbd><button type="button" aria-label="Fechar busca" onClick={onClose}><X size={19}/></button></div>
       {feedback && <p className="global-search-feedback" role="status">{feedback}</p>}
-      <div className="global-search-results" aria-live="polite">{results.length ? results.map((result, index) => <button type="button" key={`${result.group}-${result.title}-${index}`} disabled={savingWater && Boolean(result.action)} onClick={() => void selectResult(result)}><span>{result.group === 'Ações rápidas' && result.title.includes('água') ? <Droplets size={17}/> : iconFor(result.group)}</span><span><b>{result.title}</b><small>{result.detail}</small></span><em>{result.group}</em></button>) : <p>Nenhum resultado para "{query}".</p>}</div>
+      <div className="global-search-results" id="global-search-results" role="listbox" aria-label="Resultados da busca" aria-live="polite">{results.length ? results.map((result, index) => <button id={`global-search-option-${index}`} role="option" aria-selected={index === activeIndex} type="button" key={`${result.group}-${result.title}-${index}`} disabled={savingWater && Boolean(result.action)} onMouseEnter={() => setActiveIndex(index)} onClick={() => void selectResult(result)}><span>{result.group === 'Ações rápidas' && result.title.includes('água') ? <Droplets size={17}/> : iconFor(result.group)}</span><span><b>{result.title}</b><small>{result.detail}</small></span><em>{result.group}</em></button>) : <p>Nenhum resultado para "{query}".</p>}</div>
       <footer>Busca sem distinção entre maiúsculas e acentos <span>Ctrl K</span></footer>
     </section>
   </div>;

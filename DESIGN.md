@@ -1,34 +1,33 @@
 ---
 version: 1
 name: TUUDO
-description: Personal organization app with a mineral-blue interface and solar-yellow focus.
+description: Personal organization app with a muted blue-green interface and a soft brass focus accent.
 colors:
-  primary: "#174E69"
-  deep: "#103B50"
-  ink: "#142F3D"
-  muted: "#526776"
-  line: "#D9E3E8"
-  signal: "#F2CE63"
-  canvas: "#F6F9FA"
+  primary: "#3F7180"
+  deep: "#193238"
+  ink: "#203237"
+  muted: "#52666B"
+  line: "#DCE4E1"
+  signal: "#D4B965"
+  canvas: "#F6F8F6"
   surface: "#FFFFFF"
-  surfaceSoft: "#E7EFF3"
-  darkCanvas: "#102D38"
-  darkSurface: "#173844"
-  darkSurfaceSoft: "#1C414E"
-  darkInk: "#EDF4F5"
-  darkMuted: "#AFC2C9"
-  darkLine: "#38545E"
-  darkPrimary: "#79C3DC"
-omitted:
-  - section: spacing
-    reason: "Spacing remains component-authored; the existing UI has no shared spacing token set."
-  - section: rounded
-    reason: "Radius values remain component-authored; the existing UI has no shared radius token set."
+  surfaceSoft: "#EDF2EF"
+  darkCanvas: "#121E1F"
+  darkSurface: "#192728"
+  darkSurfaceSoft: "#223332"
+  darkInk: "#E8EFEB"
+  darkMuted: "#B0BFBA"
+  darkLine: "#334543"
+  darkPrimary: "#91BDC5"
+spacing:
+  values: [4, 8, 12, 16, 24, 32]
+rounded:
+  values: [8, 12, 16, 24, 999]
 typography:
   sans:
     fontFamily: "Manrope, sans-serif"
   display:
-    fontFamily: "Manrope, sans-serif"
+    fontFamily: "Sora, sans-serif"
   mono:
     fontFamily: "ui-monospace, monospace"
 components:
@@ -43,7 +42,7 @@ components:
 
 ### Creative North Star
 
-The personal notebook on a clear desk: deep mineral blue provides a steady frame, daylight surfaces keep financial figures easy to scan, and a small solar-yellow accent marks the active choice.
+The personal notebook on a clear desk: muted blue-green provides a steady frame, daylight surfaces keep financial figures easy to scan, and a soft brass accent marks the active choice.
 
 ### Product context and register
 
@@ -55,7 +54,7 @@ The personal notebook on a clear desk: deep mineral blue provides a steady frame
 - **Memorable signature:** Two U shapes with a small yellow dot; active navigation also uses solar yellow.
 - **Restraint:** Keep data screens calm and legible; let numbers and labels lead over decorative art.
 - **Anti-references:** Generic gradient-heavy dashboards and dense trading terminals; they obscure the personal organizer's cross-domain purpose.
-- **Token ownership/runtime mapping:** Runtime CSS in `src/App.css` and `src/index.css` is canonical (Model B). This file mirrors its light/dark values; `premium-ui.json` records UI ownership and `UX-CONTRACT.md` records interaction rules.
+- **Token ownership/runtime mapping:** Runtime tokens in `src/index.css` are canonical. This file mirrors its light/dark palette, spacing, radius, and type roles; `premium-ui.json` records UI ownership and `UX-CONTRACT.md` records interaction rules.
 
 ## Colors
 
@@ -63,7 +62,7 @@ Light mode uses daylight canvas and white or pale-blue surfaces, with mineral bl
 
 ## Typography
 
-Manrope carries headings, controls, and body copy across the app for a lighter, more consistent reading rhythm. The workout experience keeps its separate visual language and typography. Use tabular numerals for amounts where the component supports them. Keep titles compact and supporting copy readable on narrow screens.
+Manrope carries body copy and controls; Sora carries display headings. Both families are bundled locally with the weights used by the interface. The workout experience keeps its separate visual language. Use tabular numerals for amounts. Keep titles compact and supporting copy readable on narrow screens.
 
 ## Layout
 

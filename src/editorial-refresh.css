@@ -1,34 +1,4 @@
 /* Editorial direction: quiet mineral colors, clear type, and shared alignment. */
-:root {
-  --ink: #203237;
-  --deep: #193238;
-  --mineral: #3f7180;
-  --muted: #52666b;
-  --quiet: #667a7e;
-  --line: #dce4e1;
-  --canvas: #f6f8f6;
-  --surface: #ffffff;
-  --surface-soft: #edf2ef;
-  --app-accent: #5b9a84;
-  --signal: #d4b965;
-  --tuudo-violet: #648b9a;
-}
-
-html[data-theme="dark"] {
-  --ink: #e8efeb;
-  --deep: #111e20;
-  --mineral: #91bdc5;
-  --muted: #b0bfba;
-  --quiet: #91a49e;
-  --line: #334543;
-  --canvas: #121e1f;
-  --surface: #192728;
-  --surface-soft: #223332;
-  --app-accent: #8fc5ae;
-  --signal: #d8c17a;
-  --tuudo-violet: #8bb6c2;
-}
-
 .sidebar { background: var(--deep); }
 .sidebar nav a.active,
 html[data-theme="dark"] .sidebar nav a.active {
@@ -46,7 +16,7 @@ html[data-theme="dark"] .sidebar nav a.active {
 
 .workspace:not(:has(.workout-screen, .workout-mockup)) .heading h1 {
   color: var(--ink);
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: var(--font-display);
   font-size: clamp(32px, 3.2vw, 42px);
   font-weight: 400;
   line-height: 1.12;
@@ -84,9 +54,9 @@ html[data-theme="dark"] .sidebar nav a.active {
 .workspace:not(:has(.workout-screen, .workout-mockup)) :is(.finance-ledger,.finance-account-grid,.investment-panel) :is(.amount,.money,[data-numeric]) {
   text-align: right;
 }
-.workspace:not(:has(.workout-screen, .workout-mockup)) :is(input,select,textarea) { border-radius: 8px; }
+.workspace:not(:has(.workout-screen, .workout-mockup)) :is(input,select,textarea) { border-radius: var(--radius-sm); }
 .workspace:not(:has(.workout-screen, .workout-mockup)) :is(.primary,.capture,.quick-entry-fab) {
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   box-shadow: none;
 }
 .workspace:not(:has(.workout-screen, .workout-mockup)) :is(.today-water-link,.today-weekly-summary,.today-english-card,

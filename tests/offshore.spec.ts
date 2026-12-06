@@ -32,7 +32,7 @@ test('backup TUUDO preserva dados de embarques', () => {
       offshore_snapshot: { schema_version: 1, state: { cycles: [], courses: [], overtime: [] }, updated_at: '2026-10-20T12:00:00.000Z' },
     },
   };
-  expect(parseAppBackup(JSON.stringify(backup)).tables.offshore_snapshot?.state).toEqual({ cycles: [], courses: [], overtime: [] });
+  expect(parseAppBackup(JSON.stringify(backup)).tables.offshore_snapshot?.state).toEqual({ cycles: [], courses: [], overtime: [], planItems: [] });
 });
 
 test('descarta datas impossíveis, rejeita sobreposição e não duplica dias anuais',()=>{

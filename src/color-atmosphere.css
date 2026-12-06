@@ -99,22 +99,22 @@ html[data-theme="dark"] .today-spending-day.level-4 { background:#ff9289;color:#
 /* Three live mini charts turn the weekly summary into a fast visual scan. */
 .today-weekly-summary { background:radial-gradient(ellipse at 100% 0%,color-mix(in srgb,var(--tuudo-violet) 14%,transparent),transparent 44%),var(--surface); }
 .today-weekly-summary-grid article { min-height:190px;align-content:start;background:var(--canvas);border-color:color-mix(in srgb,var(--summary-color) 38%,var(--line)); }
-.today-weekly-summary-grid article>span { color:var(--summary-color);font-weight:750;letter-spacing:.025em; }
-.today-weekly-summary-grid article>strong { font:650 1.32rem Sora,sans-serif;color:var(--ink); }
+.today-weekly-summary-grid article>span { color:var(--summary-color);font-weight:700;letter-spacing:.025em; }
+.today-weekly-summary-grid article>strong { font:600 1.32rem var(--font-display);color:var(--ink); }
 .today-weekly-summary-grid .summary-expense { --summary-color:var(--tuudo-coral);background:linear-gradient(155deg,color-mix(in srgb,var(--tuudo-coral) 16%,var(--surface)),var(--surface) 72%); }
 .today-weekly-summary-grid .summary-workout { --summary-color:var(--tuudo-amber);background:linear-gradient(155deg,color-mix(in srgb,var(--tuudo-amber) 18%,var(--surface)),var(--surface) 72%); }
 .today-weekly-summary-grid .summary-water { --summary-color:var(--tuudo-aqua);background:linear-gradient(155deg,color-mix(in srgb,var(--tuudo-aqua) 17%,var(--surface)),var(--surface) 72%); }
-.today-summary-chart { display:flex;align-items:stretch;justify-content:space-between;gap:6px;height:76px;margin:5px 0 2px;padding:8px 8px 4px;border:1px solid color-mix(in srgb,var(--summary-color) 28%,var(--line));border-radius:12px;background:color-mix(in srgb,var(--summary-color) 7%,var(--canvas)); }
-.today-summary-bar-column { display:flex;flex:1;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;min-width:0; }
+.today-summary-chart { display:flex;align-items:stretch;justify-content:space-between;gap:6px;height:76px;margin:5px 0 2px;padding:var(--space-2) var(--space-2) var(--space-1);border:1px solid color-mix(in srgb,var(--summary-color) 28%,var(--line));border-radius:var(--radius-md);background:color-mix(in srgb,var(--summary-color) 7%,var(--canvas)); }
+.today-summary-bar-column { display:flex;flex:1;flex-direction:column;align-items:center;justify-content:flex-end;gap:var(--space-1);min-width:0; }
 .today-summary-bar-column i { display:block;width:min(17px,72%);min-height:3px;border-radius:5px 5px 2px 2px;background:linear-gradient(180deg,color-mix(in srgb,var(--summary-color) 65%,white),var(--summary-color));box-shadow:0 0 10px color-mix(in srgb,var(--summary-color) 28%,transparent); }
 .today-summary-bar-column small { color:var(--muted);font-size:.58rem;line-height:1; }
 .today-weekly-summary-grid article>small { font-size:.72rem; }
-@media(max-width:560px){.today-weekly-summary-grid{grid-template-columns:1fr;gap:9px}.today-weekly-summary-grid article{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;min-height:0;padding:12px}.today-weekly-summary-grid article>span{font-size:.78rem}.today-weekly-summary-grid article>strong{grid-column:2;grid-row:1;font-size:1.05rem}.today-summary-chart{grid-column:1/-1;gap:8px;height:65px;margin:7px 0 4px;padding:7px 9px 4px}.today-summary-bar-column small{font-size:.62rem}.today-weekly-summary-grid article>small{grid-column:1/-1;font-size:.72rem;line-height:1.35}}
+@media(max-width:560px){.today-weekly-summary-grid{grid-template-columns:1fr;gap:9px}.today-weekly-summary-grid article{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;min-height:0;padding:var(--space-3)}.today-weekly-summary-grid article>span{font-size:.78rem}.today-weekly-summary-grid article>strong{grid-column:2;grid-row:1;font-size:1.05rem}.today-summary-chart{grid-column:1/-1;gap:var(--space-2);height:65px;margin:7px 0 4px;padding:7px 9px var(--space-1)}.today-summary-bar-column small{font-size:.62rem}.today-weekly-summary-grid article>small{grid-column:1/-1;font-size:.72rem;line-height:1.35}}
 
 /* Stronger contextual color reaches the working data, not only navigation. */
 .water-goal-ring { display:grid;place-items:center;flex:0 0 78px;width:78px;height:78px;border-radius:50%;position:relative;filter:drop-shadow(0 5px 12px color-mix(in srgb,var(--tuudo-aqua) 24%,transparent)); }
 .water-goal-ring::before { content:"";position:absolute;inset:7px;border-radius:50%;background:var(--surface); }
-.water-goal-ring span { position:relative;z-index:1;color:var(--tuudo-aqua);font:650 1.1rem Sora,sans-serif;font-variant-numeric:tabular-nums; }
+.water-goal-ring span { position:relative;z-index:1;color:var(--tuudo-aqua);font:600 1.1rem var(--font-display);font-variant-numeric:tabular-nums; }
 .water-progress-head { min-height:84px; }
 .water-history-bar span { box-shadow:0 0 14px color-mix(in srgb,var(--tuudo-aqua) 38%,transparent); }
 .projection-chart-income { fill:#55d6a8; }
@@ -152,7 +152,7 @@ html[data-theme] .water-screen .water-goal-ring { box-shadow:0 0 0 5px color-mix
 .today-weekly-summary-grid .today-summary-bar-column i { width:min(18px,66%);border-radius:4px 4px 1px 1px;background:var(--summary-color);box-shadow:none; }
 .today-workout-week { display:grid;grid-template-columns:repeat(7,minmax(0,1fr));align-items:start;gap:5px;margin:10px 0 8px; }
 .today-workout-week>span { display:grid;justify-items:center;gap:5px;color:var(--muted); }
-.today-workout-week i { display:grid;width:25px;height:25px;place-items:center;border:1px solid color-mix(in srgb,var(--tuudo-amber) 28%,var(--line));border-radius:50%;background:color-mix(in srgb,var(--tuudo-amber) 7%,var(--canvas));color:var(--tuudo-amber);font-size:.7rem;font-style:normal;font-weight:750;font-variant-numeric:tabular-nums; }
+.today-workout-week i { display:grid;width:25px;height:25px;place-items:center;border:1px solid color-mix(in srgb,var(--tuudo-amber) 28%,var(--line));border-radius:50%;background:color-mix(in srgb,var(--tuudo-amber) 7%,var(--canvas));color:var(--tuudo-amber);font-size:.7rem;font-style:normal;font-weight:700;font-variant-numeric:tabular-nums; }
 .today-workout-week i.is-trained { border-color:color-mix(in srgb,var(--tuudo-amber) 65%,var(--line));background:color-mix(in srgb,var(--tuudo-amber) 23%,var(--canvas)); }
 .today-workout-week small { font-size:.62rem;line-height:1; }
-@media(max-width:560px){.today-weekly-summary-grid .today-summary-chart{height:64px;margin:5px 0 2px;padding-inline:5px}.today-weekly-summary-grid .today-summary-chart::before{bottom:16px}.today-weekly-summary-grid .today-summary-bar-column i{width:min(21px,60%)}}
+@media(max-width:560px){.today-weekly-summary-grid .today-summary-chart{height:64px;margin:5px 0 2px;padding-inline:5px}.today-weekly-summary-grid .today-summary-chart::before{bottom:var(--space-4)}.today-weekly-summary-grid .today-summary-bar-column i{width:min(21px,60%)}}
