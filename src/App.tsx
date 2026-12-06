@@ -10,6 +10,7 @@ import {
   Eye,
   EyeOff,
   House,
+  Headphones,
   Languages,
   MoreHorizontal,
   Moon,
@@ -29,6 +30,7 @@ import { TodayDashboard } from "./components/TodayDashboard";
 const AgendaScreen = lazy(() => import("./features/calendar/AgendaScreen").then(m => ({ default: m.AgendaScreen })));
 const ShiftScheduleScreen = lazy(() => import("./features/calendar/ShiftScheduleScreen").then(m => ({ default: m.ShiftScheduleScreen })));
 const OffshoreScreen = lazy(() => import("./features/offshore/OffshoreScreen").then(m => ({ default: m.OffshoreScreen })));
+const PodcastScreen = lazy(() => import("./features/podcast/PodcastScreen").then(m => ({ default: m.PodcastScreen })));
 import { AuthProvider } from "./features/auth/AuthContext";
 import { useAuth } from "./features/auth/auth-state";
 import { useTasks } from "./features/tasks/useTasks";
@@ -118,13 +120,14 @@ function AppContent() {
   }, [location.pathname]);
   const financePage = currentPath === "/financas";
   const financeView = new URLSearchParams(location.search).get("view");
-  const moreActive = ["/mais", "/metas", "/dados", "/embarques", "/notificacoes", "/ingles"].includes(currentPath) || (financePage && ["manage", "reconciliation"].includes(financeView || ""));
+  const moreActive = ["/mais", "/metas", "/dados", "/embarques", "/notificacoes", "/ingles", "/podcast"].includes(currentPath) || (financePage && ["manage", "reconciliation"].includes(financeView || ""));
   const pageKicker = currentPath === "/" ? new Intl.DateTimeFormat("pt-BR", { dateStyle: "full", timeZone: "America/Sao_Paulo" }).format(new Date(calendar.now)) : ({
     "/financas": "VISÃO FINANCEIRA",
     "/agenda": "TEMPO E COMPROMISSOS",
     "/escalas": "ROTINA E CICLOS",
     "/embarques": "TRABALHO OFFSHORE",
     "/ingles": "APRENDIZADO CONTÍNUO",
+    "/podcast": "MERCADOS E ECONOMIA",
     "/agua": "HÁBITO DIÁRIO",
     "/mais/agua": "PREFERÊNCIAS DO HÁBITO",
     "/mais": "SEU ESPAÇO",
@@ -140,6 +143,7 @@ function AppContent() {
     "/escalas": "Seus ciclos de trabalho e compromissos em uma visão só.",
     "/embarques": "Acompanhe seus ciclos, plataformas e certificações.",
     "/ingles": "Vocabulário para o dia a dia e preparação gradual para proficiência.",
+    "/podcast": "Análises de mercado em áudio, com os pontos que merecem sua atenção.",
     "/agua": "Acompanhe seu consumo e mantenha sua rotina de hidratação.",
     "/mais/agua": "Defina uma meta e horários que respeitem sua rotina.",
     "/mais": "Módulos, preferências e ferramentas da sua conta.",
@@ -343,6 +347,7 @@ function AppContent() {
                   <Route path="/mais" element="Organizar e configurar" />
                   <Route path="/dados" element="Dados e backup" />
                   <Route path="/ingles" element="Inglês" />
+                  <Route path="/podcast" element="Investimentos em Foco" />
                   <Route path="/agua" element="Registro de água" />
                   <Route path="/mais/agua" element="Meta e lembretes de água" />
                   <Route path="/escalas" element="Minha escala" />
@@ -372,6 +377,7 @@ function AppContent() {
             <Route path="/mais/agua" element={<Suspense fallback={<p role="status" className="task-feedback">Abrindo configurações…</p>}><WaterScreen mode="settings"/></Suspense>}/>
             <Route path="/mais" element={<div className="more-hub"><Suspense fallback={<p role="status" className="task-feedback">Abrindo perfil…</p>}><AccountProfileEditor/></Suspense><section className="more-destinations" aria-label="Outros módulos">
               <NavLink to="/ingles"><Languages size={26}/><div><h2>Inglês</h2><p>Pratique inglês para sua vida e seu trabalho.</p></div><ArrowUpRight/></NavLink>
+              <NavLink to="/podcast"><Headphones size={26}/><div><h2>Investimentos em Foco</h2><p>Ouça análises sobre mercados e economia.</p></div><ArrowUpRight/></NavLink>
               <NavLink className="more-destination-secondary" to="/metas"><Target size={26}/><div><h2>Metas</h2><p>Acompanhe seus objetivos e próximos passos.</p></div><ArrowUpRight/></NavLink>
               <NavLink to="/mais/agua"><Droplets size={26}/><div><h2>Meta e lembretes de água</h2><p>Ajuste a meta diária e o intervalo dos avisos.</p></div><ArrowUpRight/></NavLink>
               <NavLink to="/agenda"><CalendarDays size={26}/><div><h2>Agenda e calendários</h2><p>Planeje compromissos, tarefas e atividades da semana.</p></div><ArrowUpRight/></NavLink>
@@ -387,6 +393,7 @@ function AppContent() {
             <Route path="/dados" element={<Suspense fallback={<p role="status" className="task-feedback">Abrindo dados…</p>}><AppDataScreen/></Suspense>}/>
             <Route path="/telegram" element={<Suspense fallback={<p role="status" className="task-feedback">Abrindo Telegram…</p>}><TelegramSettings/></Suspense>}/>
             <Route path="/ingles" element={<Suspense fallback={<p role="status" className="task-feedback">Abrindo Inglês…</p>}><EnglishScreen key={auth.session?.user.id||'demo'} userId={auth.session?.user.id}/></Suspense>}/>
+            <Route path="/podcast" element={<Suspense fallback={<p role="status" className="task-feedback">Abrindo podcast…</p>}><PodcastScreen/></Suspense>}/>
             <Route path="/notificacoes" element={<Suspense fallback={<p role="status" className="task-feedback">Abrindo notificações…</p>}><NotificationsCenter tasks={tasks}/></Suspense>}/>
             <Route
               path="/agenda"
