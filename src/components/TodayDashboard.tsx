@@ -61,9 +61,9 @@ export function TodayDashboard({ tasks, loading, error, taskList, calendar, demo
     });
   },[calendar.date,shiftData]);
   const [waterRecord, setWaterRecord] = useState<{ userId?: string; value: WaterSummary }>({ userId, value: EMPTY_WATER_LOADING });
-  const water = userId
-    ? waterRecord.userId === userId ? waterRecord.value : EMPTY_WATER_LOADING
-    : EMPTY_WATER;
+  const water = waterRecord.userId === userId
+    ? waterRecord.value
+    : userId ? EMPTY_WATER_LOADING : EMPTY_WATER;
   const setWater = useCallback((update: WaterSummary | ((current: WaterSummary) => WaterSummary)) => setWaterRecord(current => ({ userId, value: typeof update === 'function' ? update(current.userId === userId ? current.value : EMPTY_WATER) : update })), [userId]);
   const [savingWater, setSavingWater] = useState(false);
   const savingWaterRef = useRef(false);
