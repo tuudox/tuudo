@@ -26,6 +26,8 @@ export function NotificationsCenter({ tasks = [] }: { tasks?: Task[] }) {
   const [telegram, setTelegram] = useState<boolean | null>(null);
   const [hasCalendarReminders, setHasCalendarReminders] = useState<boolean | null>(null);
   const [push, setPush] = useState<boolean | null>(null);
+  const [pushWorking, setPushWorking] = useState(false);
+  const [pushMessage, setPushMessage] = useState('');
   const [workoutReminder, setWorkoutReminder] = useState<boolean | null>(null);
   const [morningSummary, setMorningSummary] = useState<{ enabled: boolean; hour: number; minute: number } | null>(null);
   const [financeData, setFinanceData] = useState<{ userId: string; finance: FinanceData | null; budgets: Array<{ category: string; limit_cents: number }>; water: { enabled: boolean; target: number; total: number } | null } | null>(null);
@@ -37,6 +39,31 @@ export function NotificationsCenter({ tasks = [] }: { tasks?: Task[] }) {
   const finance = currentFinanceData?.finance ?? null;
   const budgets = currentFinanceData?.budgets ?? noBudgets;
   const water = currentFinanceData?.water ?? null;
+
+  async function enablePush() {
+    if (!userId || !supabase || pushWorking) return;
+    setPushWorking(true);
+    setPushMessage('');
+    try {
+      if (!window.isSecureContext || !('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) throw new Error('Este navegador não oferece notificações push.');
+      const [permission, keyResult, registration] = await Promise.all([
+        Notification.permission === 'default' ? Notification.requestPermission() : Promise.resolve(Notification.permission),
+        supabase.functions.invoke('push-subscriptions', { body: { action: 'public-key' } }),
+        navigator.serviceWorker.ready,
+      ]);
+      if (permission !== 'granted') throw new Error(permission === 'denied' ? 'Permissão bloqueada. Libere as notificações nas configurações do navegador.' : 'A permissão para notificações não foi concedida.');
+      if (keyResult.error || typeof keyResult.data?.publicKey !== 'string') throw new Error('O serviço de notificações não está disponível agora. Tente novamente.');
+      const key = keyResult.data.publicKey.replace(/-/g, '+').replace(/_/g, '/');
+      const applicationServerKey = Uint8Array.from(atob(key.padEnd(Math.ceil(key.length / 4) * 4, '=')), character => character.charCodeAt(0));
+      const subscription = await registration.pushManager.getSubscription() || await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey });
+      const saved = await supabase.functions.invoke('push-subscriptions', { body: { action: 'subscribe', subscription: subscription.toJSON() } });
+      if (saved.error) { await subscription.unsubscribe(); throw saved.error; }
+      setPush(true);
+      setPushMessage('Notificações ativadas neste aparelho.');
+    } catch (cause) {
+      setPushMessage(cause instanceof Error ? cause.message : 'Não foi possível configurar as notificações.');
+    } finally { setPushWorking(false); }
+  }
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 60_000);
@@ -117,7 +144,7 @@ export function NotificationsCenter({ tasks = [] }: { tasks?: Task[] }) {
     <header className="notifications-center-heading"><span className="eyebrow">LEMBRETES E AVISOS</span><h2 id="notifications-center-title">Central de notificações</h2><p>Veja o que está configurado e abra a área certa para ajustar cada lembrete.</p></header>
     <section className="notification-pending" aria-labelledby="notification-pending-title"><div className="notification-pending-heading"><div><h3 id="notification-pending-title">Pendências e próximos passos</h3><p>{pendingAlerts.length ? `${itemCountLabel(pendingAlerts.length)} para acompanhar` : 'Nenhuma pendência encontrada agora.'}</p></div></div>{pendingAlerts.length > 0 && <ul>{pendingAlerts.map((item,index)=><li key={`${item.kind}-${item.title}-${index}`}><span>{pendingIcon(item.kind)}</span><div><b>{item.title}</b><small>{item.detail}</small></div><NavLink to={item.to} aria-label={`Abrir ${item.title}`}><ChevronRight size={17}/></NavLink></li>)}</ul>}</section>
     <div className="notification-status-grid">
-      <article><span><Bell size={20}/></span><div><b>Neste aparelho</b><small>{permission === 'granted' ? state(push, 'Push ativado', 'Permissão concedida; push não ativado') : permission === 'denied' ? 'Permissão bloqueada nas configurações do navegador' : permission === 'unsupported' ? 'Push indisponível neste navegador' : 'Permissão ainda não concedida'}</small></div>{userId&&permission!=='unsupported'&&permission!=='denied'&&!push?<Link to="/mais/agua">Ativar</Link>:<em className={push ? 'is-ok' : 'is-neutral'}>{push ? <CheckCircle2 size={17}/> : <CircleAlert size={17}/>}</em>}</article>
+      <article><span><Bell size={20}/></span><div><b>Neste aparelho</b><small>{permission === 'granted' ? state(push, 'Push ativado', 'Permissão concedida; push não ativado') : permission === 'denied' ? 'Permissão bloqueada nas configurações do navegador' : permission === 'unsupported' ? 'Push indisponível neste navegador' : 'Permissão ainda não concedida'}</small>{pushMessage&&<small role={push?"status":"alert"}>{pushMessage}</small>}</div>{userId&&permission!=='unsupported'&&permission!=='denied'&&!push?<button type="button" disabled={pushWorking} onClick={()=>void enablePush()}>{pushWorking?'Ativando…':'Ativar'}</button>:<em className={push ? 'is-ok' : 'is-neutral'}>{push ? <CheckCircle2 size={17}/> : <CircleAlert size={17}/>}</em>}</article>
       <article><span><CalendarDays size={20}/></span><div><b>Agenda do TUUDO</b><small>{state(hasCalendarReminders, 'Há compromissos futuros com lembrete', 'Nenhum lembrete futuro configurado')}</small></div><em className={hasCalendarReminders ? 'is-ok' : 'is-neutral'}>{hasCalendarReminders ? <CheckCircle2 size={17}/> : <CircleAlert size={17}/>}</em></article>
       <article><span><Wallet size={20}/></span><div><b>Contas e faturas</b><small>Configure antecedência e ativação de push em Finanças.</small></div><Link to="/financas">Ajustar <ChevronRight size={16}/></Link></article>
       <article><span><Dumbbell size={20}/></span><div><b>Treinos</b><small>{!userId ? 'Entre na conta para consultar os lembretes.' : state(workoutReminder, 'Lembretes de treino ativados', 'Lembretes de treino desativados')}</small></div><Link to="/treinos?tab=profile">Ajustar <ChevronRight size={16}/></Link></article>
