@@ -20,6 +20,20 @@ function midnight(date:string){
   }
   return new Date(instant).toISOString();
 }
+export function calendarDateTime(date:string,time:string){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time))throw new Error('Escolha uma data e um horário válidos.');
+  const [year,month,day]=date.split('-').map(Number),[hour,minute]=time.split(':').map(Number);
+  const wall=Date.UTC(year,month-1,day,hour,minute);let instant=wall;
+  for(let i=0;i<3;i++){
+    const parts=new Intl.DateTimeFormat('en-CA',{timeZone:CALENDAR_ZONE,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(new Date(instant));
+    const n=(type:string)=>Number(parts.find(p=>p.type===type)!.value);
+    instant=wall-(Date.UTC(n('year'),n('month')-1,n('day'),n('hour'),n('minute'),n('second'))-instant);
+  }
+  const check=new Intl.DateTimeFormat('en-CA',{timeZone:CALENDAR_ZONE,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(instant));
+  const value=(type:string)=>check.find(p=>p.type===type)!.value;
+  if(`${value('year')}-${value('month')}-${value('day')}T${value('hour')}:${value('minute')}`!==`${date}T${time}`)throw new Error('Esse horário não existe no fuso de Brasília.');
+  return new Date(instant).toISOString();
+}
 export function dayRange(date:string){
   if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date+'T12:00:00Z'))||new Date(date+'T12:00:00Z').toISOString().slice(0,10)!==date)throw new Error('Escolha uma data válida.');
   const next=new Date(date+'T12:00:00Z');next.setUTCDate(next.getUTCDate()+1);

@@ -398,7 +398,7 @@ function AppContent() {
             <Route
               path="/agenda"
               element={<Suspense fallback={<p role="status" className="task-feedback">Abrindo Agenda…</p>}>
-                <AgendaScreen key={auth.session?.user.id||'demo'} calendar={calendar} demo={!auth.session} userId={auth.session?.user.id} tasks={tasks} tasksLoading={loading} tasksBusy={busy} onToggleTask={toggle} onAddTask={add} onEnter={()=>auth.setDemo(false)} onDateChange={date=>navigate(`/agenda?date=${date}`,{replace:true})}/>
+                <AgendaScreen key={auth.session?.user.id||'demo'} calendar={calendar} demo={!auth.session} userId={auth.session?.user.id} tasks={tasks} tasksLoading={loading} tasksBusy={busy} tasksError={error} onRetryTasks={retry} onToggleTask={toggle} onAddTask={add} onEnter={()=>auth.setDemo(false)} onDateChange={date=>navigate(`/agenda?date=${date}`,{replace:true})}/>
               </Suspense>}
             />
             <Route path="/escalas" element={<Suspense fallback={<p role="status" className="task-feedback">Abrindo suas escalas…</p>}><ShiftScheduleScreen key={auth.session?.user.id||'demo'} userId={auth.session?.user.id} demo={!auth.session}/></Suspense>}/>

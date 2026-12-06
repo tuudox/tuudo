@@ -90,9 +90,9 @@ export type Database = {
         Relationships: [];
       };
       offshore_tracking: {
-        Row: { user_id: string; schema_version: number; state: Json; created_at: string; updated_at: string };
-        Insert: { user_id: string; schema_version?: number; state?: Json; created_at?: string; updated_at?: string };
-        Update: { schema_version?: number; state?: Json; updated_at?: string };
+        Row: { user_id: string; schema_version: number; version: number; state: Json; created_at: string; updated_at: string };
+        Insert: { user_id: string; schema_version?: number; version?: number; state?: Json; created_at?: string; updated_at?: string };
+        Update: { schema_version?: number; version?: number; state?: Json; updated_at?: string };
         Relationships: [];
       };
       finance_notification_preferences: {

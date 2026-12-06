@@ -97,8 +97,11 @@ export function TodayDashboard({ tasks, loading, error, taskList, calendar, demo
     saveTodaySections(next);
   }
   useEffect(() => {
-    if (!userId || !supabase) return;
+    if (!userId) return;
     let active = true;
+    if (!supabase) { queueMicrotask(() => { if (active) { setWater({ ...EMPTY_WATER, loading: false }); setWaterNotice('Não foi possível carregar seu progresso de água.'); } }); return () => { active = false; }; }
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => { controller.abort(); if (active) { setWater(current => ({ ...current, loading: false })); setWaterNotice('A conexão demorou para carregar a água. Abra os registros para tentar novamente.'); } }, 8000);
     const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
     const startDate = new Date(`${date}T12:00:00Z`); startDate.setUTCDate(startDate.getUTCDate() - 13);
     const start = new Date(`${startDate.toISOString().slice(0, 10)}T00:00:00-03:00`).toISOString();
@@ -106,10 +109,12 @@ export function TodayDashboard({ tasks, loading, error, taskList, calendar, demo
     const endDate = nextDate.toISOString().slice(0, 10);
     const end = new Date(`${endDate}T00:00:00-03:00`).toISOString();
     void Promise.all([
-      supabase.from('water_preferences').select('target_ml').eq('user_id', userId).maybeSingle(),
-      supabase.from('water_intakes').select('amount_ml,consumed_at').eq('user_id', userId).gte('consumed_at', start).lt('consumed_at', end),
+      supabase.from('water_preferences').select('target_ml').eq('user_id', userId).abortSignal(controller.signal).maybeSingle(),
+      supabase.from('water_intakes').select('amount_ml,consumed_at').eq('user_id', userId).gte('consumed_at', start).lt('consumed_at', end).abortSignal(controller.signal),
     ]).then(([preference, intakes]) => {
       if (active) {
+        window.clearTimeout(timeout);
+        if (preference.error || intakes.error) { setWater({ ...EMPTY_WATER, loading: false }); setWaterNotice('Não foi possível carregar seu progresso de água. Abra os registros para tentar novamente.'); return; }
         const dateKey = (value: string) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(value));
         const totals = new Map<string, number>();
         for (const item of intakes.data || []) { const key = dateKey(item.consumed_at); totals.set(key, (totals.get(key) || 0) + item.amount_ml); }
@@ -119,8 +124,8 @@ export function TodayDashboard({ tasks, loading, error, taskList, calendar, demo
         const daily=currentDates.map(key=>totals.get(key)||0),previousDaily=previousDates.map(key=>totals.get(key)||0);
         setWater({ target: preference.data?.target_ml || 2000, total: totals.get(date) || 0, loading: false, currentWeek: daily.reduce((sum,value)=>sum+value,0), previousWeek: previousDaily.reduce((sum,value)=>sum+value,0), currentWeekDays:daily.filter(value=>value>0).length, previousWeekDays:previousDaily.filter(value=>value>0).length, daily });
       }
-    }).catch(() => active && setWater(current => ({ ...current, loading: false })));
-    return () => { active = false; };
+    }).catch(() => { if (active) { setWater(current => ({ ...current, loading: false })); setWaterNotice('Não foi possível carregar seu progresso de água. Abra os registros para tentar novamente.'); } });
+    return () => { active = false; window.clearTimeout(timeout); controller.abort(); };
   }, [setWater, userId]);
   async function addWater(amount: number) {
     const userId = auth.session?.user.id;

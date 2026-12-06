@@ -6,20 +6,19 @@ import {focusLabel,weekdayLabel} from '../workouts/workout-plan';
 import {supabase} from '../../lib/supabase';
 import type {Task} from '../tasks/useTasks';
 import {CalendarPanel} from './CalendarPanel';
-import {calendarDate,eventDuration,eventTime,type CalendarEvent} from './google-calendar';
+import {calendarDate,calendarDateTime,eventDuration,eventTime,type CalendarEvent,CALENDAR_ZONE} from './google-calendar';
 import {useAgendaEvents,type AgendaEvent} from './useAgendaEvents';
 import type {GoogleCalendarState} from './useGoogleCalendar';
 import './agenda.css';
 
-const dateValue=(date:Date)=>`${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
-const dateObject=(value:string)=>new Date(`${value}T12:00:00`);
-const shift=(value:string,days:number)=>{const date=dateObject(value);date.setDate(date.getDate()+days);return dateValue(date);};
-const shortDay=(value:string)=>new Intl.DateTimeFormat('pt-BR',{weekday:'short'}).format(dateObject(value)).replace('.','');
-const longDate=(value:string)=>new Intl.DateTimeFormat('pt-BR',{weekday:'long',day:'numeric',month:'long'}).format(dateObject(value));
-const timeOf=(value:string)=>new Intl.DateTimeFormat('pt-BR',{hour:'2-digit',minute:'2-digit'}).format(new Date(value));
-function startOfWeek(value:string){const d=dateObject(value);const offset=(d.getDay()+6)%7;d.setDate(d.getDate()-offset);return dateValue(d);}
-function localDateTime(value:string,time:string){return new Date(`${value}T${time}:00`).toISOString();}
-function inputTime(value:string){const d=new Date(value);return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;}
+const dateValue=(date:Date)=>`${date.getUTCFullYear()}-${String(date.getUTCMonth()+1).padStart(2,'0')}-${String(date.getUTCDate()).padStart(2,'0')}`;
+const dateObject=(value:string)=>new Date(`${value}T12:00:00Z`);
+const shift=(value:string,days:number)=>{const date=dateObject(value);date.setUTCDate(date.getUTCDate()+days);return dateValue(date);};
+const shortDay=(value:string)=>new Intl.DateTimeFormat('pt-BR',{weekday:'short',timeZone:'UTC'}).format(dateObject(value)).replace('.','');
+const longDate=(value:string)=>new Intl.DateTimeFormat('pt-BR',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'}).format(dateObject(value));
+const timeOf=(value:string)=>new Intl.DateTimeFormat('pt-BR',{hour:'2-digit',minute:'2-digit',timeZone:CALENDAR_ZONE}).format(new Date(value));
+function startOfWeek(value:string){const d=dateObject(value);const offset=(d.getUTCDay()+6)%7;d.setUTCDate(d.getUTCDate()-offset);return dateValue(d);}
+function inputTime(value:string){const parts=new Intl.DateTimeFormat('en-GB',{timeZone:CALENDAR_ZONE,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(value));return `${parts.find(p=>p.type==='hour')?.value||'00'}:${parts.find(p=>p.type==='minute')?.value||'00'}`;}
 async function enablePush(){
   if(!('Notification'in window)||!('serviceWorker'in navigator)||!('PushManager'in window)||!supabase)throw new Error('Para receber alertas, instale o TUUDO na Tela de Início e entre na sua conta.');
   const permission=Notification.permission==='default'?await Notification.requestPermission():Notification.permission;
@@ -37,7 +36,7 @@ async function enablePush(){
   if(saved.error)throw new Error('Não foi possível registrar este celular para notificações.');
 }
 
-export function AgendaScreen({calendar,demo,userId,tasks,tasksLoading,tasksBusy,onToggleTask,onAddTask,onEnter,onDateChange}:{calendar:GoogleCalendarState;demo:boolean;userId?:string;tasks:Task[];tasksLoading:boolean;tasksBusy:boolean;onToggleTask:(task:Task)=>Promise<unknown>;onAddTask:(title:string)=>Promise<boolean>;onEnter:()=>void;onDateChange:(date:string)=>void}){
+export function AgendaScreen({calendar,demo,userId,tasks,tasksLoading,tasksBusy,tasksError='',onRetryTasks=()=>{},onToggleTask,onAddTask,onEnter,onDateChange}:{calendar:GoogleCalendarState;demo:boolean;userId?:string;tasks:Task[];tasksLoading:boolean;tasksBusy:boolean;tasksError?:string;onRetryTasks?:()=>void;onToggleTask:(task:Task)=>Promise<unknown>;onAddTask:(title:string)=>Promise<boolean>;onEnter:()=>void;onDateChange:(date:string)=>void}){
   const navigate=useNavigate();
   const {plan}=useTrainingPlan(userId);
   const agenda=useAgendaEvents(userId);
@@ -47,15 +46,15 @@ export function AgendaScreen({calendar,demo,userId,tasks,tasksLoading,tasksBusy,
   const [formOpen,setFormOpen]=useState(false),[editing,setEditing]=useState<AgendaEvent|null>(null);
   const [taskTitle,setTaskTitle]=useState(''),[taskStatus,setTaskStatus]=useState('');
   const [title,setTitle]=useState(''),[notes,setNotes]=useState(''),[eventDate,setEventDate]=useState(selectedDate),[time,setTime]=useState('09:00'),[duration,setDuration]=useState(30),[reminder,setReminder]=useState<number|null>(demo?null:15),[saving,setSaving]=useState(false),[formError,setFormError]=useState('');
-  const currentDay=plan?.days.find(day=>day.weekday===dateObject(selectedDate).getDay()&&day.exercises.length>0);
+  const currentDay=plan?.days.find(day=>day.weekday===dateObject(selectedDate).getUTCDay()&&day.exercises.length>0);
   const cardio=(plan?.cardio||[]).filter(entry=>entry.date===selectedDate);
   const events=agenda.events.filter(event=>calendarDate(new Date(event.starts_at))===selectedDate).sort((a,b)=>Date.parse(a.starts_at)-Date.parse(b.starts_at));
   const openTasks=tasks.filter(task=>!task.done),completedTasks=tasks.filter(task=>task.done);
   const externalEvents=calendar.date===selectedDate?calendar.events:[];
   const commitments=[...events.map(event=>({source:'tuudo' as const,event})),...externalEvents.map(event=>({source:'google' as const,event}))].sort((a,b)=>Date.parse(a.source==='tuudo'?a.event.starts_at:(a.event as CalendarEvent).start)-Date.parse(b.source==='tuudo'?b.event.starts_at:(b.event as CalendarEvent).start));
   const isToday=selectedDate===calendar.todayDate;
-  const weekLabel=`${new Intl.DateTimeFormat('pt-BR',{day:'numeric',month:'short'}).format(dateObject(days[0]))} – ${new Intl.DateTimeFormat('pt-BR',{day:'numeric',month:'short'}).format(dateObject(days[6]))}`;
-  function hasActivity(day:string){const weekday=dateObject(day).getDay();return agenda.events.some(event=>calendarDate(new Date(event.starts_at))===day)||calendar.date===day&&calendar.events.length>0||(plan?.days.some(item=>item.weekday===weekday&&item.exercises.length>0)??false)||(plan?.cardio||[]).some(item=>item.date===day);}
+  const weekLabel=`${new Intl.DateTimeFormat('pt-BR',{day:'numeric',month:'short',timeZone:'UTC'}).format(dateObject(days[0]))} – ${new Intl.DateTimeFormat('pt-BR',{day:'numeric',month:'short',timeZone:'UTC'}).format(dateObject(days[6]))}`;
+  function hasActivity(day:string){const weekday=dateObject(day).getUTCDay();return agenda.events.some(event=>calendarDate(new Date(event.starts_at))===day)||calendar.date===day&&calendar.events.length>0||(plan?.days.some(item=>item.weekday===weekday&&item.exercises.length>0)??false)||(plan?.cardio||[]).some(item=>item.date===day);}
   function openCreate(){setEditing(null);setTitle('');setNotes('');setEventDate(selectedDate);setTime('09:00');setDuration(30);setReminder(demo?null:15);setFormError('');setFormOpen(true);}
   function openEdit(event:AgendaEvent){setEditing(event);setTitle(event.title);setNotes(event.notes);setEventDate(calendarDate(new Date(event.starts_at)));setTime(inputTime(event.starts_at));setDuration(event.duration_minutes);setReminder(event.reminder_minutes);setFormError('');setFormOpen(true);}
   async function submit(event:FormEvent<HTMLFormElement>){
@@ -63,7 +62,7 @@ export function AgendaScreen({calendar,demo,userId,tasks,tasksLoading,tasksBusy,
     try{
       if(reminder!==null&&userId)await enablePush();
       else if(reminder!==null&&demo)throw new Error('Entre na sua conta para configurar notificações no celular.');
-      const ok=await agenda.save({title,notes,starts_at:localDateTime(eventDate,time),duration_minutes:duration,reminder_minutes:reminder},editing?.id);
+      const ok=await agenda.save({title,notes,starts_at:calendarDateTime(eventDate,time),duration_minutes:duration,reminder_minutes:reminder},editing?.id);
       if(!ok)throw new Error(agenda.error||'Não foi possível salvar o compromisso.');
       setFormOpen(false);
     }catch(reason){setFormError(reason instanceof Error?reason.message:'Não foi possível salvar o compromisso.');}
@@ -75,11 +74,12 @@ export function AgendaScreen({calendar,demo,userId,tasks,tasksLoading,tasksBusy,
       <div className="agenda-title-row"><div><span className="eyebrow">SEU PLANEJAMENTO</span><h2 id="agenda-title">Agenda</h2><p>Compromissos, tarefas e movimento no mesmo lugar.</p></div><NavLink className="capture agenda-shifts-link" to="/escalas"><CalendarDays size={18}/> Minhas escalas</NavLink></div>
       <div className="agenda-week-nav"><button className="capture agenda-icon-button" aria-label="Semana anterior" onClick={()=>onDateChange(shift(selectedDate,-7))}><ChevronLeft size={20}/></button><strong>{weekLabel}</strong><button className="capture agenda-icon-button" aria-label="Próxima semana" onClick={()=>onDateChange(shift(selectedDate,7))}><ChevronRight size={20}/></button><button className="capture agenda-today-button" disabled={isToday} onClick={()=>onDateChange(calendar.todayDate)}>Hoje</button></div>
       <div className="agenda-week-strip" role="group" aria-label="Escolha um dia">
-        {days.map(day=><button type="button" key={day} className={`agenda-day ${day===selectedDate?'selected':''} ${day===calendar.todayDate?'is-today':''} ${hasActivity(day)?'has-activity':''}`} aria-pressed={day===selectedDate} onClick={()=>onDateChange(day)}><span>{shortDay(day)}</span><strong>{dateObject(day).getDate()}</strong><i aria-hidden="true"/></button>)}
+        {days.map(day=><button type="button" key={day} className={`agenda-day ${day===selectedDate?'selected':''} ${day===calendar.todayDate?'is-today':''} ${hasActivity(day)?'has-activity':''}`} aria-pressed={day===selectedDate} onClick={()=>onDateChange(day)}><span>{shortDay(day)}</span><strong>{dateObject(day).getUTCDate()}</strong><i aria-hidden="true"/></button>)}
       </div>
     </section>
+    {!demo&&calendar.configured&&!calendar.connected&&!calendar.silentConnecting&&<div className="calendar-connect-notice" role="status"><span>Google Agenda desconectado. Seus eventos do Google não aparecem aqui.</span><button type="button" className="capture" disabled={!calendar.sdkReady||calendar.connecting} onClick={calendar.connect}>{calendar.connecting?'Aguardando Google…':'Conectar Google Agenda'}</button></div>}
 
-    <section className="agenda-day-panel panel" aria-labelledby="agenda-selected-day"><div className="agenda-day-heading"><div><span className="eyebrow">{isToday?'HOJE':weekdayLabel(dateObject(selectedDate).getDay()).toLocaleUpperCase('pt-BR')}</span><h3 id="agenda-selected-day">{longDate(selectedDate)}</h3></div><button className="primary" onClick={openCreate}><Plus size={17}/>Novo compromisso</button></div>
+    <section className="agenda-day-panel panel" aria-labelledby="agenda-selected-day"><div className="agenda-day-heading"><div><span className="eyebrow">{isToday?'HOJE':weekdayLabel(dateObject(selectedDate).getUTCDay()).toLocaleUpperCase('pt-BR')}</span><h3 id="agenda-selected-day">{longDate(selectedDate)}</h3></div><button className="primary" onClick={openCreate}><Plus size={17}/>Novo compromisso</button></div>
       {agenda.loading?<p role="status" className="calendar-empty">Carregando sua agenda…</p>:null}
       {agenda.error&&<p role="alert" className="form-error">{agenda.error}<button type="button" className="capture" onClick={agenda.retry}>Tentar novamente</button></p>}
       <div className="agenda-timeline">
@@ -91,7 +91,7 @@ export function AgendaScreen({calendar,demo,userId,tasks,tasksLoading,tasksBusy,
       <div className="agenda-activity-shortcuts"><button type="button" className="capture" onClick={()=>navigate('/treinos?tab=cardio')}>Registrar cardio</button><button type="button" className="capture" onClick={()=>navigate('/treinos?create=quick')}>Treino avulso</button></div>
     </section>
 
-    <section className="agenda-tasks panel"><div className="panel-heading"><h3>Tarefas em aberto</h3><span className="section-count">{openTasks.length}</span></div>{tasksLoading?<p role="status">Carregando tarefas…</p>:openTasks.length?<div className="agenda-task-list">{openTasks.map(task=><label key={task.id}><input type="checkbox" checked={false} disabled={tasksBusy} onChange={()=>void onToggleTask(task)}/><span>{task.title}</span></label>)}</div>:<p>Você está em dia com suas tarefas.</p>}{completedTasks.length>0&&<details className="task-history"><summary>Histórico de concluídas <span>{completedTasks.length}</span></summary><div className="agenda-task-list">{completedTasks.map(task=><label key={task.id}><input type="checkbox" checked disabled={tasksBusy} onChange={()=>void onToggleTask(task)}/><span>{task.title}</span></label>)}</div><p>Desmarque uma tarefa para reabri-la.</p></details>}<form className="agenda-add-task" onSubmit={event=>void addTask(event)}><label className="sr-only" htmlFor="agenda-task-title">Nova tarefa</label><input id="agenda-task-title" maxLength={160} required value={taskTitle} onChange={event=>setTaskTitle(event.target.value)} placeholder="Adicionar uma tarefa"/><button type="submit" className="capture" disabled={tasksBusy}><Plus size={17}/>Adicionar</button></form>{taskStatus&&<p role="status" className="agenda-task-status">{taskStatus}</p>}</section>
+    <section className="agenda-tasks panel"><div className="panel-heading"><h3>Tarefas em aberto</h3><span className="section-count">{openTasks.length}</span></div>{tasksLoading?<p role="status">Carregando tarefas…</p>:tasksError?<p role="alert" className="form-error">{tasksError} <button type="button" className="capture" onClick={onRetryTasks}>Tentar novamente</button></p>:openTasks.length?<div className="agenda-task-list">{openTasks.map(task=><label key={task.id}><input type="checkbox" checked={false} disabled={tasksBusy||Boolean(tasksError)} onChange={()=>void onToggleTask(task)}/><span>{task.title}</span></label>)}</div>:<p>Você está em dia com suas tarefas.</p>}{completedTasks.length>0&&<details className="task-history"><summary>Histórico de concluídas <span>{completedTasks.length}</span></summary><div className="agenda-task-list">{completedTasks.map(task=><label key={task.id}><input type="checkbox" checked disabled={tasksBusy||Boolean(tasksError)} onChange={()=>void onToggleTask(task)}/><span>{task.title}</span></label>)}</div><p>Desmarque uma tarefa para reabri-la.</p></details>}<form className="agenda-add-task" onSubmit={event=>void addTask(event)}><label className="sr-only" htmlFor="agenda-task-title">Nova tarefa</label><input id="agenda-task-title" maxLength={160} required value={taskTitle} onChange={event=>setTaskTitle(event.target.value)} placeholder="Adicionar uma tarefa"/><button type="submit" className="capture" disabled={tasksBusy||tasksLoading||Boolean(tasksError)}><Plus size={17}/>Adicionar</button></form>{taskStatus&&<p role="status" className="agenda-task-status">{taskStatus}</p>}</section>
 
     <CalendarPanel calendar={calendar} demo={demo} full showEvents={false} onEnter={onEnter}/>
 

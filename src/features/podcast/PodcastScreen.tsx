@@ -18,7 +18,10 @@ type Episode = {
 };
 
 function dateLabel(value: string) {
-  return new Intl.DateTimeFormat("pt-BR", { dateStyle: "long", timeZone: "America/Sao_Paulo" }).format(new Date(value));
+  const timestamp = Date.parse(value);
+  if (!Number.isFinite(timestamp)) return "";
+  try { return new Intl.DateTimeFormat("pt-BR", { dateStyle: "long", timeZone: "America/Sao_Paulo" }).format(new Date(timestamp)); }
+  catch { return ""; }
 }
 
 export function PodcastScreen() {

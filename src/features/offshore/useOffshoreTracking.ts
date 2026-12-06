@@ -14,6 +14,8 @@ export function useOffshoreTracking(userId?: string) {
   const [error, setError] = useState('');
   const [statusForUser, setStatusForUser] = useState<string | null>(userId || null);
   const loadedFor = useRef<string | null>(userId || null);
+  const version = useRef(0);
+  const exists = useRef(false);
   const update = useCallback((next: OffshoreTracking) => {
     const normalized = normalizeOffshoreTracking(next);
     setState(normalized);
@@ -32,10 +34,12 @@ export function useOffshoreTracking(userId?: string) {
     if (!client) return;
     let active = true;
     loadedFor.current = null;
-    void Promise.resolve(client.from('offshore_tracking').select('state').eq('user_id', userId).maybeSingle()).then(({ data, error: loadError }) => {
+    void Promise.resolve(client.from('offshore_tracking').select('state,version').eq('user_id', userId).maybeSingle()).then(({ data, error: loadError }) => {
       if (!active) return;
       if (loadError) { setStatus('error'); setError('Não foi possível carregar seus embarques. Tente novamente.'); setStatusForUser(userId); return; }
       setState(normalizeOffshoreTracking(data?.state));
+      version.current = data?.version ?? 0;
+      exists.current = Boolean(data);
       loadedFor.current = userId;
       setStatus('saved');
       setStatusForUser(userId);
@@ -48,11 +52,16 @@ export function useOffshoreTracking(userId?: string) {
     if (!userId || !client || loadedFor.current !== userId) return;
     const timer = window.setTimeout(() => {
       setStatus('saving'); setError('');
-      void Promise.resolve(client.from('offshore_tracking').upsert({ user_id: userId, schema_version: 1, state: state as unknown as import('../../lib/database.types').Json }, { onConflict: 'user_id' }))
-        .then(({ error: saveError }) => {
+      const write = exists.current
+        ? client.from('offshore_tracking').update({ schema_version: 1, state: state as unknown as import('../../lib/database.types').Json }).eq('user_id', userId).eq('version', version.current).select('version').maybeSingle()
+        : client.from('offshore_tracking').insert({ user_id: userId, schema_version: 1, state: state as unknown as import('../../lib/database.types').Json }).select('version').single();
+      void Promise.resolve(write)
+        .then(({ data, error: saveError }) => {
           if (loadedFor.current !== userId) return;
-          if (saveError) { setStatus('error'); setError('Não foi possível salvar seus embarques. Tente novamente.'); }
-          else setStatus('saved');
+          if (saveError?.code === '23505') { loadedFor.current = null; setStatus('error'); setError('Seus embarques foram alterados em outro aparelho. Recarregue para comparar com a versão salva.'); }
+          else if (saveError) { setStatus('error'); setError('Não foi possível salvar seus embarques. Tente novamente.'); }
+          else if (!data) { loadedFor.current = null; setStatus('error'); setError('Seus embarques foram alterados em outro aparelho. Recarregue para comparar com a versão salva.'); }
+          else { exists.current = true; version.current = data.version; setStatus('saved'); }
         }).catch(() => { if (loadedFor.current === userId) { setStatus('error'); setError('Não foi possível salvar seus embarques. Tente novamente.'); } });
     }, 500);
     return () => window.clearTimeout(timer);
@@ -64,9 +73,9 @@ export function useOffshoreTracking(userId?: string) {
     if (!client) { setStatus('error'); setError('A conexão com sua conta não está disponível.'); return; }
     loadedFor.current = null;
     setStatus('loading'); setError('');
-    void Promise.resolve(client.from('offshore_tracking').select('state').eq('user_id', userId).maybeSingle()).then(({ data, error: loadError }) => {
+    void Promise.resolve(client.from('offshore_tracking').select('state,version').eq('user_id', userId).maybeSingle()).then(({ data, error: loadError }) => {
       if (loadError) { setStatus('error'); setError('Não foi possível carregar seus embarques. Tente novamente.'); setStatusForUser(userId); return; }
-      setState(normalizeOffshoreTracking(data?.state)); loadedFor.current = userId; setStatus('saved'); setStatusForUser(userId);
+      setState(normalizeOffshoreTracking(data?.state)); version.current = data?.version ?? 0; exists.current = Boolean(data); loadedFor.current = userId; setStatus('saved'); setStatusForUser(userId);
     }).catch(() => { setStatus('error'); setError('Não foi possível carregar seus embarques. Tente novamente.'); setStatusForUser(userId); });
   }, [userId]);
 
