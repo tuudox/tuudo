@@ -1,3 +1,5 @@
+import process from 'node:process';
+
 type Request = { method?: string; headers: Record<string, string | string[] | undefined>; body?: unknown; socket?: { remoteAddress?: string } };
 type Response = { status: (code: number) => Response; json: (body: unknown) => void; setHeader: (name: string, value: string) => void; end: () => void };
 type Candidate = { name: string; focus: string; equipment: string };

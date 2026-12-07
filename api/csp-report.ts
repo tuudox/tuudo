@@ -1,4 +1,4 @@
-import { MAX_REPORT_BYTES, sanitizeCspReports } from '../src/lib/csp-report';
+import { MAX_REPORT_BYTES, sanitizeCspReports } from '../src/lib/csp-report.js';
 
 interface ReportRequest {
   method?: string;
