@@ -727,7 +727,7 @@ footer {
   justify-content: center;
   gap: var(--space-3);
   background: var(--accent, var(--mineral));
-  color: white;
+  color: var(--primary-ink, white);
   border-radius: var(--radius-md);
   min-height: 48px;
   padding: var(--space-3) var(--space-6);
@@ -737,7 +737,8 @@ footer {
     transform 0.18s;
 }
 .primary:hover {
-  background: var(--deep);
+  background: var(--primary-hover, var(--deep));
+  color: var(--primary-hover-ink, #fff);
   transform: translateY(-1px);
 }
 .session {
