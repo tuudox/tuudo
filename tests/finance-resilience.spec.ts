@@ -130,3 +130,22 @@ test('paginates the finance ledger in shared 20 row increments',async({page})=>{
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   }
 });
+
+test('paginates summary movements and card purchases in shared 20 row increments',async({page})=>{
+  await mockAccount(page);
+  const state={...demoFinance,
+    movements:Array.from({length:25},(_,index)=>({id:`summary-${index}`,title:`Resumo ${index+1}`,date:'2026-12-02',cents:1000,category:'Outros',type:'despesa' as const,status:'pago' as const,accountId:demoFinance.accounts[0].id})),
+    charges:Array.from({length:25},(_,index)=>({id:`charge-${index}`,cardId:'card-a',title:`Compra ${index+1}`,date:'2026-12-02',month:'2026-12',category:'Outros',installment:1,installments:1,cents:1000,status:'aberta' as const})),
+  };
+  await page.route('**/rest/v1/finance_snapshots*',route=>route.request().method()==='GET'?route.fulfill({json:{state,updated_at:'2026-11-20T10:00:00.000Z'}}):route.fulfill({json:[]}));
+  await page.goto('/financas?view=summary&month=2026-12');
+  const movements=page.locator('section[aria-labelledby="account-ledger-title"] .finance-movement');
+  await expect(movements).toHaveCount(20);
+  await page.getByRole('button',{name:'Carregar mais movimentações (5)'}).click();
+  await expect(movements).toHaveCount(25);
+  await page.goto('/financas?view=cards&month=2026-12');
+  const purchases=page.locator('.finance-ledger .finance-movement');
+  await expect(purchases).toHaveCount(20);
+  await page.getByRole('button',{name:'Carregar mais compras (5)'}).click();
+  await expect(purchases).toHaveCount(25);
+});
