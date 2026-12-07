@@ -4,6 +4,7 @@ import { money, type FinanceData } from './finance-data';
 import { budgetSpendingByCategory } from './reports-data';
 import { supabase } from '../../lib/supabase';
 import { FinanceMonthPicker } from './FinanceMonthPicker';
+import { flushFinancePendingWrites, pendingFinanceWrites, queueFinanceUpsert } from './finance-pending-writes';
 
 type BudgetScreenProps = { data: FinanceData; month: string; currency: string; userId?: string; onMonthChange?: (delta:number)=>void; onMonthSelect?: (month:string)=>void };
 type BudgetMap = Record<string, number>;
@@ -34,6 +35,10 @@ export function BudgetScreen({ data, month, currency, userId, onMonthChange, onM
         if (!active) return;
         if (error) { setSyncErrorState({key:budgetKey,message:'Não foi possível carregar seus limites.'}); return; }
         const next = Object.fromEntries((rows ?? []).map(row => [row.category, Number(row.limit_cents)]));
+        for (const queued of pendingFinanceWrites(userId, 'category_budgets')) {
+          const payload = queued.payload;
+          if (payload.month === `${month}-01` && payload.currency === currency && typeof payload.category === 'string' && typeof payload.limit_cents === 'number') next[payload.category] = payload.limit_cents;
+        }
         setSyncErrorState({key:budgetKey,message:''});
         setBudgetState(current => ({ ...current, [budgetKey]: next }));
         setLoadedBudgetKeys(current=>new Set(current).add(budgetKey));
@@ -43,24 +48,36 @@ export function BudgetScreen({ data, month, currency, userId, onMonthChange, onM
   }, [budgetKey, currency, month, userId]);
 
   useEffect(() => {
+    if (!userId) return;
+    const retry = () => { void flushFinancePendingWrites(userId).then(ok => { if (ok) setSyncErrorState(current => current.key === budgetKey ? { key: budgetKey, message: '' } : current); }); };
+    window.addEventListener('online', retry);
+    retry();
+    return () => window.removeEventListener('online', retry);
+  }, [budgetKey, userId]);
+
+  useEffect(() => {
     let active = true;
     if (!userId || !supabase) return () => { active = false; };
-    void supabase.from('finance_notification_preferences').select('days_ahead,excluded_account_ids,excluded_card_ids,budget_alerts_enabled,budget_alert_threshold').eq('user_id', userId).maybeSingle().then(({ data }) => {
-      if (!active || !data) return;
-      setNotificationBase({ days_ahead: data.days_ahead, excluded_account_ids: data.excluded_account_ids, excluded_card_ids: data.excluded_card_ids });
-      setBudgetAlertsEnabled(data.budget_alerts_enabled);
-      setBudgetAlertThreshold(data.budget_alert_threshold);
-    });
+    const applyPreferences = (row?: { days_ahead: number; excluded_account_ids: string[]; excluded_card_ids: string[]; budget_alerts_enabled: boolean; budget_alert_threshold: number } | null) => {
+      if (!active) return;
+      const pending = pendingFinanceWrites(userId, 'finance_notification_preferences').at(-1)?.payload;
+      setNotificationBase({ days_ahead: Number(pending?.days_ahead ?? row?.days_ahead ?? 14), excluded_account_ids: (pending?.excluded_account_ids ?? row?.excluded_account_ids ?? []) as string[], excluded_card_ids: (pending?.excluded_card_ids ?? row?.excluded_card_ids ?? []) as string[] });
+      setBudgetAlertsEnabled(Boolean(pending?.budget_alerts_enabled ?? row?.budget_alerts_enabled ?? false));
+      setBudgetAlertThreshold(Number(pending?.budget_alert_threshold ?? row?.budget_alert_threshold ?? 80));
+    };
+    void Promise.resolve(supabase.from('finance_notification_preferences').select('days_ahead,excluded_account_ids,excluded_card_ids,budget_alerts_enabled,budget_alert_threshold').eq('user_id', userId).maybeSingle()).then(({ data }) => {
+      applyPreferences(data);
+    }).catch(() => applyPreferences(null));
     return () => { active = false; };
   }, [userId]);
 
   async function saveBudgetAlertPreferences(enabled: boolean, threshold = budgetAlertThreshold) {
     if (!userId || !supabase) return;
     setBudgetAlertSaving(true);
-    const { error } = await supabase.from('finance_notification_preferences').upsert({ user_id: userId, ...notificationBase, budget_alerts_enabled: enabled, budget_alert_threshold: threshold }, { onConflict: 'user_id' });
+    const saved = await queueFinanceUpsert(userId, { table: 'finance_notification_preferences', onConflict: 'user_id', payload: { user_id: userId, ...notificationBase, budget_alerts_enabled: enabled, budget_alert_threshold: threshold } });
     setBudgetAlertSaving(false);
-    if (error) { setSyncErrorState({ key: budgetKey, message: 'Não foi possível salvar os alertas de orçamento.' }); return; }
-    setSyncErrorState({ key: budgetKey, message: '' });
+    if (!saved) setSyncErrorState({ key: budgetKey, message: 'Alteração guardada neste aparelho; será sincronizada quando a conexão voltar.' });
+    else setSyncErrorState({ key: budgetKey, message: '' });
     setBudgetAlertsEnabled(enabled); setBudgetAlertThreshold(threshold);
   }
 
@@ -84,9 +101,8 @@ export function BudgetScreen({ data, month, currency, userId, onMonthChange, onM
     if (userId && supabase) {
       setSyncErrorState({key:budgetKey,message:''});
       setSyncing(true);
-      void Promise.resolve(supabase.from('category_budgets').upsert({ user_id: userId, month: `${month}-01`, currency, category, limit_cents: cents }, { onConflict: 'user_id,month,currency,category' }))
-        .then(({ error }) => { if (error) setSyncErrorState({key:budgetKey,message:'Não foi possível salvar o limite na sua conta.'}); })
-        .catch(() => setSyncErrorState({key:budgetKey,message:'Não foi possível salvar o limite na sua conta.'}))
+      void queueFinanceUpsert(userId, { table: 'category_budgets', onConflict: 'user_id,month,currency,category', payload: { user_id: userId, month: `${month}-01`, currency, category, limit_cents: cents } })
+        .then(saved => setSyncErrorState({key:budgetKey,message:saved?'':'Alteração guardada neste aparelho; será sincronizada quando a conexão voltar.'}))
         .finally(() => setSyncing(false));
     }
     setEditing(null);
@@ -98,9 +114,8 @@ export function BudgetScreen({ data, month, currency, userId, onMonthChange, onM
     if (userId && supabase) {
       setSyncErrorState({key:budgetKey,message:''});
       setSyncing(true);
-      void Promise.resolve(supabase.from('category_budgets').upsert({ user_id: userId, month: `${month}-01`, currency, category: name, limit_cents: 0 }, { onConflict: 'user_id,month,currency,category' }))
-        .then(({ error }) => { if (error) setSyncErrorState({key:budgetKey,message:'Não foi possível salvar a categoria na sua conta.'}); })
-        .catch(() => setSyncErrorState({key:budgetKey,message:'Não foi possível salvar a categoria na sua conta.'}))
+      void queueFinanceUpsert(userId, { table: 'category_budgets', onConflict: 'user_id,month,currency,category', payload: { user_id: userId, month: `${month}-01`, currency, category: name, limit_cents: 0 } })
+        .then(saved => setSyncErrorState({key:budgetKey,message:saved?'':'Alteração guardada neste aparelho; será sincronizada quando a conexão voltar.'}))
         .finally(() => setSyncing(false));
     }
     setNewCategory('');

@@ -85,3 +85,34 @@ test('finance detects a concurrent account update and requires an explicit versi
   await expect(page.getByRole('heading',{name:'Registro do outro aparelho'})).toBeVisible();
   await expect(page.getByRole('heading',{name:'Rascunho deste aparelho'})).toHaveCount(0);
 });
+
+test('queues category budgets and budget preferences offline and synchronizes them on reconnect',async({page,context})=>{
+  await mockAccount(page);
+  await page.route('**/rest/v1/finance_snapshots*',route=>route.request().method()==='GET'?route.fulfill({json:{state:demoFinance,updated_at:'2026-11-20T10:00:00.000Z'}}):route.fulfill({json:[]}));
+  let budgetWrites=0,preferenceWrites=0;
+  await page.route('**/rest/v1/category_budgets*',route=>{
+    if(route.request().method()==='GET')return route.fulfill({json:[]});
+    budgetWrites++;
+    return route.fulfill({json:[route.request().postDataJSON()]});
+  });
+  await page.route('**/rest/v1/finance_notification_preferences*',route=>route.request().method()==='GET'
+    ?route.fulfill({json:{user_id:userId,days_ahead:14,excluded_account_ids:[],excluded_card_ids:[],budget_alerts_enabled:false,budget_alert_threshold:80}})
+    : (preferenceWrites++,route.fulfill({json:[route.request().postDataJSON()]})));
+  await page.goto('/financas?view=budget');
+  await expect(page.getByRole('heading',{name:'Limites por categoria'})).toBeVisible();
+  await expect(page.getByText('Carregando seus limites…')).toHaveCount(0);
+  await context.setOffline(true);
+  await page.getByLabel('Nova categoria').fill('Offline teste');
+  await page.getByRole('button',{name:'Adicionar categoria'}).click();
+  await page.getByRole('button',{name:'Editar limite de Offline teste'}).click();
+  await page.getByRole('textbox',{name:'Limite de Offline teste'}).fill('125,00');
+  await page.getByRole('button',{name:'Salvar limite de Offline teste'}).click();
+  await page.getByRole('checkbox').check();
+  const pending=await page.evaluate(id=>JSON.parse(localStorage.getItem(`tuudo.finance.pending-writes.v1.${id}`)||'[]'),userId);
+  expect(pending.map((write:{table:string})=>write.table).sort()).toEqual(['category_budgets','finance_notification_preferences']);
+  expect(pending.find((write:{table:string})=>write.table==='category_budgets').payload.limit_cents).toBe(12500);
+  await context.setOffline(false);
+  await expect.poll(()=>budgetWrites).toBeGreaterThan(0);
+  await expect.poll(()=>preferenceWrites).toBeGreaterThan(0);
+  await expect.poll(()=>page.evaluate(id=>localStorage.getItem(`tuudo.finance.pending-writes.v1.${id}`),userId)).toBeNull();
+});
