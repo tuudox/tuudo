@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { ArrowDownLeft, ArrowLeft, ArrowRight, ArrowUpRight, BarChart3, CalendarDays, Lightbulb, TrendingDown, TrendingUp, WalletCards } from 'lucide-react';
 import { money, type FinanceData } from './finance-data';
 import { analyzeMonth, dailyExpenses, monthLabel, shiftReportMonth } from './reports-data';
-import { areValuesHidden } from '../../preferences/ui-preferences';
+import { useUiPreferences } from '../../preferences/ui-preferences';
 import { FinanceMonthPicker } from './FinanceMonthPicker';
 import { MoneyValue } from './MoneyValue';
 
@@ -10,6 +10,7 @@ type Props = { data: FinanceData; month: string; currency: string; userId?: stri
 
 export function ReportsScreen({ data, month: initialMonth, currency: initialCurrency }: Props) {
   const [month, setMonth] = useState(initialMonth);
+  const { hideValues } = useUiPreferences();
   const [selectedDate, setSelectedDate] = useState('');
   const currencies = [...new Set(data.accounts.map(account => account.currency))];
   const [currency, setCurrency] = useState(currencies.includes(initialCurrency) ? initialCurrency : currencies[0] || 'BRL');
@@ -53,7 +54,8 @@ export function ReportsScreen({ data, month: initialMonth, currency: initialCurr
   }
   if (current.income > 0) {
     const savingsRate = Math.round(net / current.income * 100);
-    insights.push(net >= 0 ? `O resultado parcial está positivo em ${money(net, currency)} (${savingsRate}% das entradas analisadas).` : `As saídas superam as entradas em ${money(Math.abs(net), currency)} neste período.`);
+    const resultLabel = hideValues ? 'Valor oculto' : money(Math.abs(net), currency);
+    insights.push(net >= 0 ? `O resultado parcial está positivo em ${resultLabel} (${savingsRate}% das entradas analisadas).` : `As saídas superam as entradas em ${resultLabel} neste período.`);
   }
   if (!insights.length) insights.push('Registre alguns meses de movimentações para o TUUDO identificar tendências e mudanças nos seus hábitos.');
 
@@ -68,8 +70,8 @@ export function ReportsScreen({ data, month: initialMonth, currency: initialCurr
     </header>
 
     <div className="reports-cards reports-overview">
-      <article><span><ArrowDownLeft size={16}/> Entradas registradas</span><strong><MoneyValue cents={current.income} currency={currency} /></strong><small>Inclui lançamentos pendentes · <MoneyValue cents={current.accountIncome} currency={currency} /> em contas{current.dividends ? ` · ${money(current.dividends)} em proventos` : ''}</small></article>
-      <article><span><ArrowUpRight size={16}/> Saídas registradas</span><strong><MoneyValue cents={current.expenses} currency={currency} /></strong><small>Inclui despesas pendentes · <MoneyValue cents={current.accountExpenses} currency={currency} /> em contas{currency === 'BRL' ? ` · ${money(current.cardExpenses)} em compras no cartão` : ''}</small></article>
+      <article><span><ArrowDownLeft size={16}/> Entradas registradas</span><strong><MoneyValue cents={current.income} currency={currency} /></strong><small>Inclui lançamentos pendentes · <MoneyValue cents={current.accountIncome} currency={currency} /> em contas{current.dividends ? <> · <MoneyValue cents={current.dividends} /> em proventos</> : ''}</small></article>
+      <article><span><ArrowUpRight size={16}/> Saídas registradas</span><strong><MoneyValue cents={current.expenses} currency={currency} /></strong><small>Inclui despesas pendentes · <MoneyValue cents={current.accountExpenses} currency={currency} /> em contas{currency === 'BRL' ? <> · <MoneyValue cents={current.cardExpenses} /> em compras no cartão</> : ''}</small></article>
       <article className={net < 0 ? 'reports-negative' : 'reports-positive'}><span>{net < 0 ? <TrendingDown size={16}/> : <TrendingUp size={16}/>} Resultado registrado</span><strong><MoneyValue cents={net} currency={currency} /></strong><small>Inclui valores pendentes; consulte o impacto pendente e a projeção de caixa</small></article>
       <article><span><WalletCards size={16}/> Impacto pendente</span><strong><MoneyValue cents={current.pendingNet} currency={currency} /></strong><small><MoneyValue cents={current.pendingExpenses - current.pendingCardExpenses} currency={currency} /> a pagar em contas · <MoneyValue cents={current.pendingCardExpenses} currency={currency} /> em faturas · <MoneyValue cents={current.pendingIncome} currency={currency} /> a receber</small></article>
     </div>
@@ -86,8 +88,8 @@ export function ReportsScreen({ data, month: initialMonth, currency: initialCurr
           const cents = spending?.cents ?? 0;
           const level = cents <= 0 || maxDailySpending <= 0 ? 0 : Math.max(1, Math.ceil(cents / maxDailySpending * 4));
           const compact = new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 1 }).format(Math.abs(cents) / 100);
-          const label = `${day} de ${monthLabel(month)}: ${money(cents, currency)} em gastos${spending?.entries.length ? `, ${spending.entries.length} lançamento(s)` : ', sem lançamentos'}`;
-          return <button type="button" key={date} className={`expense-heatmap-day level-${level}${selectedHeatmapDate === date ? ' is-selected' : ''}`} aria-label={label} aria-pressed={selectedHeatmapDate === date} title={label} onClick={() => setSelectedDate(date)}><span>{day}</span>{cents !== 0 && <b>{areValuesHidden() ? '•••' : `${cents < 0 ? '−' : ''}${compact}`}</b>}</button>;
+          const label = `${day} de ${monthLabel(month)}: ${hideValues ? 'Valor oculto' : money(cents, currency)} em gastos${spending?.entries.length ? `, ${spending.entries.length} lançamento(s)` : ', sem lançamentos'}`;
+          return <button type="button" key={date} className={`expense-heatmap-day level-${level}${selectedHeatmapDate === date ? ' is-selected' : ''}`} aria-label={label} aria-pressed={selectedHeatmapDate === date} title={label} onClick={() => setSelectedDate(date)}><span>{day}</span>{cents !== 0 && <b>{hideValues ? '•••' : `${cents < 0 ? '−' : ''}${compact}`}</b>}</button>;
         })}
       </div>
       <div className="expense-heatmap-footer"><div className="expense-heatmap-legend" aria-label="Intensidade dos gastos"><span>Menos</span>{[0, 1, 2, 3, 4].map(level => <i key={level} className={`level-${level}`} aria-hidden="true"/>)}<span>Mais</span></div><p>Inclui despesas pagas e pendentes em contas e compras no cartão pela data da compra. Pagamentos de faturas não são contados novamente.</p></div>
@@ -98,8 +100,8 @@ export function ReportsScreen({ data, month: initialMonth, currency: initialCurr
       <section className="panel report-panel report-trend-panel" aria-labelledby="report-trend-title">
         <div className="finance-section-title"><div><h3 id="report-trend-title">Entradas e saídas</h3><p>Comparação dos últimos seis meses · {currency}</p></div><span><i className="report-legend-income"/> Entradas <i className="report-legend-expense"/> Saídas</span></div>
         <div className="report-trend-chart" role="img" aria-label={`Gráfico de entradas e saídas nos últimos seis meses em ${currency}`}>
-          {trend.map(item => <div className="report-trend-month" key={item.month} aria-label={`${monthLabel(item.month, { month: 'short', year: 'numeric' })}: entradas ${money(item.income, currency)}, saídas ${money(item.expenses, currency)}`}>
-            <div className="report-trend-bars"><i className="income" style={{ height: `${item.income ? Math.max(3, item.income / maxTrend * 100) : 0}%` }} title={`Entradas: ${money(item.income, currency)}`}/><i className="expense" style={{ height: `${item.expenses ? Math.max(3, item.expenses / maxTrend * 100) : 0}%` }} title={`Saídas: ${money(item.expenses, currency)}`}/></div>
+          {trend.map(item => <div className="report-trend-month" key={item.month} aria-label={`${monthLabel(item.month, { month: 'short', year: 'numeric' })}: entradas ${hideValues ? 'Valor oculto' : money(item.income, currency)}, saídas ${hideValues ? 'Valor oculto' : money(item.expenses, currency)}`}>
+            <div className="report-trend-bars"><i className="income" style={{ height: `${item.income ? Math.max(3, item.income / maxTrend * 100) : 0}%` }} title={`Entradas: ${hideValues ? 'Valor oculto' : money(item.income, currency)}`}/><i className="expense" style={{ height: `${item.expenses ? Math.max(3, item.expenses / maxTrend * 100) : 0}%` }} title={`Saídas: ${hideValues ? 'Valor oculto' : money(item.expenses, currency)}`}/></div>
             <span>{monthLabel(item.month, { month: 'short' }).replace('.', '')}</span>
           </div>)}
         </div>

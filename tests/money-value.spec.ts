@@ -21,4 +21,6 @@ test('masked financial amounts have an accessible name',async({page})=>{
   await expect(spokenLabel).toHaveText('Valor oculto');
   await expect(spokenLabel).toBeAttached();
   await expect(page.getByText('••••••').first()).toBeVisible();
+  await expect(page.locator('.expense-heatmap-day').first()).toHaveAttribute('aria-label', /Valor oculto/);
+  await expect(page.locator('.report-trend-month').first()).toHaveAttribute('aria-label', /Valor oculto/);
 });
