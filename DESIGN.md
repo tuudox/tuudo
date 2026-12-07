@@ -55,6 +55,7 @@ The personal notebook on a clear desk: muted blue-green provides a steady frame,
 - **Restraint:** Keep data screens calm and legible; let numbers and labels lead over decorative art.
 - **Anti-references:** Generic gradient-heavy dashboards and dense trading terminals; they obscure the personal organizer's cross-domain purpose.
 - **Token ownership/runtime mapping:** Runtime tokens in `src/index.css` are canonical. This file mirrors its light/dark palette, spacing, radius, and type roles; `premium-ui.json` records UI ownership and `UX-CONTRACT.md` records interaction rules.
+- **CSS implementation:** hand-written component CSS and the shared tokens are the canonical styling system. Tailwind is not installed or used; utility-class migration was not chosen because all current interface styles are authored in CSS. Do not add Tailwind without a deliberate migration plan.
 
 ## Colors
 
