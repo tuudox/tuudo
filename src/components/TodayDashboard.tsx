@@ -221,7 +221,7 @@ export function TodayDashboard({ tasks, loading, error, taskList, calendar, demo
                 const level = amount === 0 || maxDailySpend === 0 ? 0 : Math.max(1, Math.ceil(amount / maxDailySpend * 4));
                 const dayNumber = Number(day.date.slice(8));
                 const weekDay = weekdayShort[new Date(`${day.date}T12:00:00Z`).getUTCDay()];
-                const label = `${weekDay}, ${dayNumber}: ${money(day.cents)} em despesas${day.entries.length ? `, ${day.entries.length} lançamento(s)` : ', sem lançamentos'}`;
+                const label = `${weekDay}, ${dayNumber}: ${money(day.cents)} em despesas${day.entries.length ? `, ${day.entries.length} ${day.entries.length===1?'lançamento':'lançamentos'}` : ', sem lançamentos'}`;
                 return <button type="button" key={day.date} className={`today-spending-day level-${level}${selectedExpenseDate === day.date ? ' is-selected' : ''}`} aria-label={label} aria-pressed={selectedExpenseDate === day.date} title={label} onClick={() => setSelectedExpenseDate(day.date)}><span>{weekDay}</span><b>{dayNumber}</b><small>{day.cents ? `${day.cents < 0 ? '−' : ''}${abbreviateMoney(day.cents)}` : '—'}</small></button>;
               })}
             </div>
@@ -235,7 +235,7 @@ export function TodayDashboard({ tasks, loading, error, taskList, calendar, demo
       </section>}
       {visibleSections.agenda && <CalendarPanel calendar={calendar} demo={demo} agendaEvents={agenda.events} agendaLoading={agenda.loading} onEnter={onEnter} />}
       {visibleSections.bills && <section className="panel today-upcoming-bills" aria-labelledby="today-upcoming-bills-title"><div className="panel-heading"><div><h2 id="today-upcoming-bills-title">Contas nos próximos 7 dias</h2><p>Vencimentos e faturas pendentes para você se organizar.</p></div><NavLink to="/financas">Abrir Finanças <ArrowUpRight size={16}/></NavLink></div>{financeBalanceLoading ? <p role="status">Consultando contas e faturas…</p> : upcomingBills.length ? <ul>{upcomingBills.map(item => <li key={item.id}><span><b>{item.title}</b><small>{item.detail} · {item.daysUntilDue < 0 ? `vencida há ${Math.abs(item.daysUntilDue)}d` : item.daysUntilDue === 0 ? 'vence hoje' : `vence em ${item.daysUntilDue}d`}</small></span><strong>{money(item.cents, item.currency)}</strong></li>)}</ul> : <p>{financeData ? 'Nenhuma conta ou fatura pendente nos próximos 7 dias.' : 'Cadastre suas contas em Finanças para ver os próximos vencimentos.'}</p>}</section>}
-      {visibleSections.review && financeReviewCount > 0 && <NavLink className="today-review-link" to="/financas?view=review"><span><Wallet size={19}/><span><b>Conferir {financeReviewCount} lançamento(s)</b><small>Há itens em “Outros” ou sem categoria.</small></span></span><ArrowUpRight size={18}/></NavLink>}
+      {visibleSections.review && financeReviewCount > 0 && <NavLink className="today-review-link" to="/financas?view=review"><span><Wallet size={19}/><span><b>Conferir {financeReviewCount} {financeReviewCount===1?'lançamento':'lançamentos'}</b><small>Há itens em “Outros” ou sem categoria.</small></span></span><ArrowUpRight size={18}/></NavLink>}
       {visibleSections.movement && <section className="panel today-movement" aria-labelledby="today-movement-title">
         <div className="panel-heading"><h2 id="today-movement-title">Seu movimento</h2><Dumbbell size={21} /></div>
         <div className="today-movement-content">

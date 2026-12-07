@@ -132,7 +132,7 @@ export function NotificationsCenter({ tasks = [] }: { tasks?: Task[] }) {
     agenda.events.filter(event => Date.parse(event.starts_at) >= now).slice(0, 2).forEach(event => result.push({ kind: 'agenda', title: event.title, detail: `Próximo compromisso · ${formatAgendaDate(event.starts_at)}`, to: `/agenda?date=${event.starts_at.slice(0,10)}` }));
     if (conflict || pendingSync) result.push({ kind: 'workout', title: conflict ? 'Conflito de sincronização do treino' : 'Ficha ainda não sincronizada', detail: conflict ? 'Escolha qual versão manter na área Treinos.' : 'Alterações guardadas neste aparelho aguardam envio à conta.', to: '/treinos' });
     const openTasks = tasks.filter(task => !task.done).length;
-    if (openTasks) result.push({ kind: 'task', title: `${openTasks} tarefa(s) em aberto`, detail: 'Revise seu foco para hoje.', to: '/#today-tasks' });
+    if (openTasks) result.push({ kind: 'task', title: `${openTasks} ${openTasks===1?'tarefa':'tarefas'} em aberto`, detail: 'Revise seu foco para hoje.', to: '/#today-tasks' });
     const recommendation = plan && nextRecoveryReadyWorkout(plan.days, plan.sessions || []);
     if (recommendation) result.push({ kind: 'workout', title: `Próxima ficha: ${recommendation.day.title}`, detail: 'Sugestão baseada na recuperação muscular e no histórico.', to: '/treinos' });
     return result;

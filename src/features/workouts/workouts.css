@@ -122,7 +122,7 @@
 .workout-body-map { width:100%; max-height:320px; overflow:hidden; }
 .workout-body-map [role=button] { cursor:pointer; }
 .workout-body-muscle { transition:fill .18s ease,fill-opacity .18s ease,filter .18s ease; }
-.workout-body-map [role=button]:focus-visible { filter:drop-shadow(0 0 3px var(--signal)); stroke:var(--signal); stroke-width:4; outline:none; }
+.workout-body-map [role=button]:focus-visible { filter:drop-shadow(0 0 3px var(--signal)); stroke:var(--signal); stroke-width:4; outline:2px solid var(--signal); outline-offset:2px; }
 .workout-achievements { list-style:none; padding:0; display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:var(--space-2); color:var(--ink); }
 .workout-achievements li { display:grid; grid-template-columns:32px minmax(0,1fr); grid-template-rows:auto auto 5px; align-content:start; gap:var(--space-1) var(--space-2); min-width:0; padding:var(--space-2); border:1px solid var(--line); border-radius:var(--radius-md); background:var(--surface); }
 .workout-achievements li.unlocked { border-color:color-mix(in srgb,var(--signal) 36%,var(--line)); }
@@ -552,7 +552,7 @@ summary:focus-visible { outline:2px solid var(--mineral); outline-offset:2px; }
 }
 .workout-screen>.workout-analysis { scroll-margin-top:24px; }
 .workout-jump a { border:1px solid var(--line); transition:background .16s ease,border-color .16s ease,color .16s ease; }
-.workout-jump a:hover,.workout-jump a:focus-visible { border-color:#ef8019; color:#c85f08; background:color-mix(in srgb,#ef8019 9%,var(--surface)); }
+.workout-jump a:hover,.workout-jump a:focus-visible { border-color:#ef8019; color:#9b4600; background:color-mix(in srgb,#ef8019 9%,var(--surface)); }
 .workout-screen>.workout-day-grid>.workout-day .workout-day-head>.primary { background:var(--accent); color:var(--primary-ink); border:0; font-weight:700; }
 
 /* Finish dialog follows the orange workout action and focus treatment. */

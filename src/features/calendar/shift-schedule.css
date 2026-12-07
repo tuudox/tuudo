@@ -18,6 +18,7 @@
 @media(max-width:370px){.shift-date{height:63px}.shift-date-events i{width:6px;height:6px}.shift-profiles button{font-size:12px;padding:var(--space-2) var(--space-2)}.shift-section-head{gap:var(--space-2)}.shift-day-actions .capture{font-size:11px!important;padding:var(--space-1)!important}}
 .shift-phase-editor{display:grid;gap:var(--space-2);padding:var(--space-3);border:1px solid var(--line);border-radius:var(--radius-md);background:color-mix(in srgb,var(--canvas) 72%,var(--panel))}.shift-phase-label{display:grid;gap:var(--space-1);color:var(--muted);font-size:12px;font-weight:600}.shift-phase-label input{min-height:42px;font-size:16px}.shift-phase-visibility{display:flex;align-items:center;gap:var(--space-2);color:var(--muted);font-size:13px}.shift-phase-visibility input{width:18px;height:18px;min-height:18px;padding:0;border:0;background:transparent;accent-color:var(--mineral)}
 @media(max-width:600px){
+  /* Offset the 16px horizontal padding on the workspace shell so the month grid retains seven usable columns. */
   .shift-schedule-screen>.panel{box-sizing:border-box;width:auto;margin-inline:-16px;border-radius:var(--radius-md)}
   .shift-month-nav{display:grid;grid-template-columns:44px minmax(0,1fr) 44px auto;gap:var(--space-1)}
   .shift-month-nav button{min-width:44px;min-height:44px}
@@ -33,6 +34,7 @@
   .shift-date-chip{padding:var(--space-1) var(--space-1);border-left-width:2px;border-radius:var(--radius-sm);background:color-mix(in srgb,var(--shift-color) 38%,var(--canvas));font-size:11px;line-height:1.1;white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;text-overflow:clip}
   .shift-date-events small{font-size:11px}
 }
+@media(max-width:600px){.shift-phase-row{grid-template-columns:25px minmax(0,1fr) 55px 26px 44px}.shift-phase-row .shift-delete{width:44px;height:44px}}
 @media(max-width:380px){
   .shift-schedule-screen>.panel{padding:var(--space-3)!important}
   .shift-month-nav{grid-template-columns:44px minmax(0,1fr) 44px auto;gap:var(--space-1)}
@@ -50,3 +52,5 @@
 .shift-empty .capture,.shift-actions button,.shift-modal-head button,.shift-phase-row .shift-delete,.shift-add-phase,.agenda-shifts-link,.shift-export-row button,.shift-rule-actions .capture{min-height:44px}
 .shift-modal-head button,.shift-phase-row .shift-delete{min-width:44px;width:44px;height:44px}
 @media(max-width:600px){.shift-phase-row{grid-template-columns:44px minmax(0,1fr) 55px 44px 44px;gap:var(--space-1)}}
+.shift-phase-row{grid-template-columns:27px minmax(0,1fr) 65px 30px 44px}.shift-phase-row .shift-delete{width:44px;height:44px}
+@media(max-width:600px){.shift-phase-row{grid-template-columns:25px minmax(0,1fr) 55px 26px 44px}}

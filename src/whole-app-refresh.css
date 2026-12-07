@@ -203,7 +203,7 @@ html[data-theme="dark"] .workspace :is(.finance-help,.finance-projection p,.engl
 .workspace:not(:has(.workout-screen)) .week-overview-heading h2 { font-size:18px; font-weight:600; letter-spacing:-.035em; }
 .workspace:not(:has(.workout-screen)) .week-overview-heading>a { display:flex; align-items:center; gap:var(--space-1); color:var(--mineral); font-size:12px; font-weight:600; }
 .workspace:not(:has(.workout-screen)) .week-overview-subtitle { margin-top:3px; color:var(--muted); font-size:12px; }
-.workspace:not(:has(.workout-screen)) .week-heading { margin-top:15px; font-size:14px; text-transform:none; }
+.workspace:not(:has(.workout-screen)) .week-heading { margin-top:20px; font-size:14px; text-transform:none; }
 .workspace:not(:has(.workout-screen)) .week-days { margin:10px 0 12px; }
 .workspace:not(:has(.workout-screen)) .week-days>div { gap:var(--space-2); padding:var(--space-2) 0; border-radius:var(--radius-md); }
 .workspace:not(:has(.workout-screen)) .week-days time { font:600 16px/1.2 Manrope,sans-serif; }
@@ -632,7 +632,7 @@ html[data-theme="dark"] .workspace :is(.finance-help,.finance-projection p,.engl
 .workspace:not(:has(.workout-screen)) .finance-screen .projection-chart-heading p { margin: 4px 0 0; color: var(--muted); font-size: 12px; line-height: 1.4; }
 .workspace:not(:has(.workout-screen)) .finance-screen .projection-chart-selected { display: grid; grid-template-columns: minmax(0,1fr); gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-soft); }
 .workspace:not(:has(.workout-screen)) .finance-screen .projection-chart-selected-heading { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
-.workspace:not(:has(.workout-screen)) .finance-screen .projection-chart-selected-month { color: var(--ink); font-size: 13px; font-weight: 700; text-transform: capitalize; }
+.workspace:not(:has(.workout-screen)) .finance-screen .projection-chart-selected-month { color: var(--ink); font-size: 13px; font-weight: 700; text-transform: none; }
 .workspace:not(:has(.workout-screen)) .finance-screen .projection-chart-forecast-tag { padding: var(--space-1) var(--space-2); border-radius: var(--radius-pill); color: var(--muted); background: var(--surface); font-size: 9px; font-weight: 700; letter-spacing: .06em; }
 .workspace:not(:has(.workout-screen)) .finance-screen .projection-chart-balance-summary { display: grid; gap: var(--space-1); }
 .workspace:not(:has(.workout-screen)) .finance-screen .projection-chart-balance-summary>span { color: var(--muted); font-size: 11px; }

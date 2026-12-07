@@ -5,6 +5,7 @@ import { buildDueAlerts } from './due-alerts';
 import './finance.css';
 
 type FlowItem = { id: string; title: string; detail: string; cents: number; kind: 'income' | 'expense' | 'card'; accountId?: string };
+const itemCountLabel=(count:number)=>`${count} ${count===1?'item':'itens'}`;
 const dateFromKey = (key: string) => new Date(`${key}T12:00:00Z`);
 
 export function CashFlowWindow({ data, today, currency, accountIds }: { data: FinanceData; today: string; currency: string; accountIds: Set<string> }) {
@@ -47,7 +48,7 @@ export function CashFlowWindow({ data, today, currency, accountIds }: { data: Fi
         const incoming = day.items.filter(item => item.kind === 'income').reduce((sum, item) => sum + item.cents, 0);
         const outgoing = day.items.filter(item => item.kind !== 'income').reduce((sum, item) => sum + item.cents, 0);
         const date = dateFromKey(day.date);
-        const label = `${weekdays[date.getUTCDay()]}, ${date.getUTCDate()} de ${date.toLocaleDateString('pt-BR', { month: 'long', timeZone: 'UTC' })}: ${day.items.length ? `${day.items.length} item(ns), ${money(incoming, currency)} a receber e ${money(outgoing, currency)} a pagar` : 'sem contas ou recebimentos previstos'}`;
+        const label = `${weekdays[date.getUTCDay()]}, ${date.getUTCDate()} de ${date.toLocaleDateString('pt-BR', { month: 'long', timeZone: 'UTC' })}: ${day.items.length ? `${itemCountLabel(day.items.length)}, ${money(incoming, currency)} a receber e ${money(outgoing, currency)} a pagar` : 'sem contas ou recebimentos previstos'}`;
         return <button type="button" aria-label={label} aria-pressed={selected === day.date} className={`cashflow-day${selected === day.date ? ' is-selected' : ''}${outgoing > incoming ? ' has-outflow' : incoming > outgoing ? ' has-inflow' : ''}`} key={day.date} onClick={() => setSelected(day.date)}><b>{date.getUTCDate()}</b>{day.items.length > 0 && <span><i className={incoming ? 'income' : ''}/><i className={outgoing ? 'outcome' : ''}/></span>}</button>;
       })}
     </div>

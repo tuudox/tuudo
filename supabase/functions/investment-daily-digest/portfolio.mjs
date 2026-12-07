@@ -1,17 +1,18 @@
 const tickerKey = value => String(value || '').trim().toUpperCase();
+const appTickerKey = value => String(value || '').trim().toLocaleUpperCase('pt-BR');
 const brokerKey = value => String(value || '').trim().toLocaleUpperCase('pt-BR').replace(/[^A-Z0-9]/g, '');
 const number = value => Number.isFinite(Number(value)) ? Number(value) : 0;
 const brl = (amount, rate) => Math.round(amount * rate);
 
 function samePosition(position, operation) {
-  if (tickerKey(position.ticker) !== tickerKey(operation.ticker)) return false;
+  if (appTickerKey(position.ticker) !== appTickerKey(operation.ticker)) return false;
   return position.accountId && operation.accountId
     ? position.accountId === operation.accountId
     : brokerKey(position.broker) === brokerKey(operation.broker);
 }
 
 function sameAsset(left, right) {
-  if (tickerKey(left.ticker) !== tickerKey(right.ticker)) return false;
+  if (appTickerKey(left.ticker) !== appTickerKey(right.ticker)) return false;
   return left.accountId && right.accountId
     ? left.accountId === right.accountId
     : brokerKey(left.broker) === brokerKey(right.broker);
@@ -30,7 +31,10 @@ export function replayInvestmentPositions(state = {}) {
     if (op.kind === 'dividendo') continue;
     const index = positions.findIndex(item => samePosition(item, op));
     const quantity = number(op.quantity);
-    if (!(quantity > 0)) continue;
+    if (!(quantity > 0)) {
+      issues.push(`Operação de ${tickerKey(op.ticker)} em ${String(op.date || 'data não informada')}: quantidade inválida; operação ignorada.`);
+      continue;
+    }
 
     if (op.kind === 'compra') {
       const rate = number(op.fxRateToBrl) || 1;
@@ -61,15 +65,16 @@ export function replayInvestmentPositions(state = {}) {
       }
       const fraction = quantity / held;
       positions[index] = { ...item, quantity: Math.max(0, held - quantity), currentValueBrl: Math.max(0, number(item.currentValueBrl) - Math.round(number(item.currentValueBrl) * fraction)), costValueBrl: Math.max(0, number(item.costValueBrl) - Math.round(number(item.costValueBrl) * fraction)), active: held - quantity > 1e-8 };
+      continue;
     }
+    issues.push(`Operação de ${tickerKey(op.ticker)} em ${String(op.date || 'data não informada')}: tipo desconhecido; operação ignorada.`);
   }
 
   for (const move of [...(Array.isArray(state.investmentTransfers) ? state.investmentTransfers : [])]
     .filter(item => item && typeof item === 'object')
     .sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.id).localeCompare(String(b.id)))) {
     if (balanceDate && String(move.date || '') < balanceDate) continue;
-    const source = positions.find(item => item.active && tickerKey(item.ticker) === tickerKey(move.ticker)
-      && item.broker === move.fromBroker && (move.fromAccountId ? item.accountId === move.fromAccountId : true));
+    const source = positions.find(item => item.active && sameAsset(item, { ticker: move.ticker, broker: move.fromBroker, accountId: move.fromAccountId }));
     const quantity = number(move.quantity);
     if (!source || !(quantity > 0) || number(source.quantity) + 1e-8 < quantity) {
       issues.push(`Transferência de ${tickerKey(move.ticker)} em ${String(move.date || 'data não informada')}: origem indisponível ou quantidade excedente; mantive as posições anteriores.`);
@@ -111,7 +116,7 @@ export function replayInvestmentPositions(state = {}) {
     byTicker.set(ticker, current);
   }
   return {
-    positions: [...byTicker.values()].filter(item => item.currency === 'USD' || /^[A-Z]{4}\d{1,2}$/.test(item.ticker)),
+    positions: [...byTicker.values()],
     issues,
   };
 }
@@ -137,19 +142,13 @@ function localQuoteDate(value) {
   return `${part('year')}-${part('month')}-${part('day')}`;
 }
 
-export function lastKnownInvestmentQuote(ticker, stateQuotes = [], historyRows = [], asOfDate) {
+export function lastKnownInvestmentQuote(ticker, stateQuotes = [], _historyRows = [], asOfDate) {
   const key = tickerKey(ticker);
   const candidates = [];
   for (const quote of stateQuotes) {
     if (tickerKey(quote?.ticker) !== key) continue;
     const date = localQuoteDate(quote.fetchedAt || quote.marketTime);
     if (date && date <= asOfDate && quoteUnitValueBrl(quote) !== null) candidates.push({ quote, date });
-  }
-  for (const row of historyRows) {
-    if (tickerKey(row?.ticker) !== key) continue;
-    const date = localQuoteDate(row.snapshot_date);
-    const quote = { ticker: key, price: Number(row.price), currency: row.currency, fxRateToBrl: Number(row.fx_rate_to_brl), marketTime: date, fetchedAt: date, source: 'history' };
-    if (date && date < asOfDate && quoteUnitValueBrl(quote) !== null) candidates.push({ quote, date });
   }
   candidates.sort((a, b) => b.date.localeCompare(a.date));
   return candidates[0]?.quote || null;

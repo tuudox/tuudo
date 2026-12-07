@@ -14,13 +14,13 @@ test('replays purchases and sales and groups holdings by ticker', () => {
   assert.equal(positions[0].quantity, 11);
 });
 
-test('filters non-quoted positions and computes per-position movement in BRL', () => {
+test('keeps all active BRL positions and computes per-position movement in BRL', () => {
   const positions = investmentPositionsFromState({ investments: [
     { id: 'br', ticker: 'VALE3', quantity: 2, currency: 'BRL', broker: 'Rico', active: true },
     { id: 'cash', ticker: 'USD', quantity: 3, currency: 'BRL', broker: 'Rico', active: true },
     { id: 'us', ticker: 'MELI', quantity: 1, currency: 'USD', broker: 'Nomad', active: true },
   ] });
-  assert.deepEqual(positions.map(item => item.ticker).sort(), ['MELI', 'VALE3']);
+  assert.deepEqual(positions.map(item => item.ticker).sort(), ['MELI', 'USD', 'VALE3']);
   assert.deepEqual(dailyPositionMovement({ quantity: 2 }, { price: 12, currency: 'BRL' }, { price: 10, currency: 'BRL' }), {
     valueCents: 2400, referenceCents: 2000, changeCents: 400, changePercent: 0.2,
   });
@@ -32,15 +32,28 @@ test('includes USD/BRL exchange movement in portfolio currency', () => {
   ).changeCents, 6000);
 });
 
-test('uses the most recent saved quote when the provider did not return a fresh quote', () => {
+test('uses the snapshot quote and does not value holdings from a separate history source', () => {
   const quote = lastKnownInvestmentQuote('MELI', [
     { ticker: 'MELI', price: 100, currency: 'USD', fxRateToBrl: 5.1, fetchedAt: '2026-10-17T18:00:00.000Z' },
   ], [
     { ticker: 'MELI', price: 98, currency: 'USD', fx_rate_to_brl: 5.2, snapshot_date: '2026-10-19' },
   ], '2026-10-21');
-  assert.equal(quote.price, 98);
-  assert.equal(quote.fxRateToBrl, 5.2);
-  assert.equal(quote.source, 'history');
+  assert.equal(quote.price, 100);
+  assert.equal(quote.fxRateToBrl, 5.1);
+  assert.equal(quote.source, undefined);
+});
+
+test('reports invalid operation kinds and quantities rather than silently skipping them', () => {
+  const { issues } = replayInvestmentPositions({
+    investments: [{ id: 'base', ticker: 'VALE3', quantity: 10, currency: 'BRL', broker: 'Rico', currentValueBrl: 10000, active: true }],
+    investmentOperations: [
+      { id: 'unknown', kind: 'transferencia', date: '2026-10-21', ticker: 'VALE3', quantity: 1, broker: 'Rico' },
+      { id: 'bad-quantity', kind: 'venda', date: '2026-10-22', ticker: 'VALE3', quantity: 0, broker: 'Rico' },
+    ],
+  });
+  assert.equal(issues.length, 2);
+  assert.match(issues[0], /tipo desconhecido/);
+  assert.match(issues[1], /quantidade inválida/);
 });
 
 test('does not use a saved quote from after the requested digest date', () => {

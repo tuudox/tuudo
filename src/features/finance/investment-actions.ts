@@ -23,26 +23,32 @@ function accountsAfterCashOperation(data:FinanceData,previous:InvestmentOperatio
 }
 
 type ReplayPosition=Investment&{costValueNative?:number};
-function replay(data:FinanceData,operations:InvestmentOperation[]):ReplayPosition[]{
+type ReplayResult={positions:ReplayPosition[];issues:string[]};
+function replay(data:FinanceData,operations:InvestmentOperation[]):ReplayResult{
   const positions:ReplayPosition[]=(data.investments||[]).map(item=>({...item}));
+  const issues:string[]=[];
   for(const op of [...operations].sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id))){
+    if(data.balanceDate&&op.date<data.balanceDate)continue;
     const found=positions.find(item=>sameAsset({broker:item.broker,accountId:item.accountId,ticker:item.ticker},op));
     const index=found?positions.indexOf(found):-1;
     if(op.kind==='dividendo')continue;
     if(op.kind==='compra'){
+      if(!Number.isFinite(op.quantity)||op.quantity<=0){issues.push(`Compra de ${op.ticker} em ${op.date||'data não informada'}: quantidade inválida; mantive as posições anteriores.`);continue;}
       const purchaseBrl=brl(op.amountCents,op.fxRateToBrl),costBrl=purchaseBrl+brl(op.feeCents,op.fxRateToBrl);
       if(index<0){positions.push({id:`operation:${op.id}`,ticker:op.ticker,name:op.name,type:op.assetType,quantity:op.quantity,currency:op.currency,broker:op.broker,accountId:op.accountId,currentValueBrl:purchaseBrl,costValueBrl:costBrl,costValueNative:op.amountCents+op.feeCents,active:true});continue;}
       const item=positions[index],marketPerUnit=item.quantity>0?item.currentValueBrl/item.quantity:op.amountCents*op.fxRateToBrl/op.quantity;
       positions[index]={...item,quantity:item.quantity+op.quantity,currentValueBrl:Math.round(item.currentValueBrl+marketPerUnit*op.quantity),costValueBrl:item.costValueBrl+costBrl,costValueNative:item.costValueNative===undefined?undefined:item.costValueNative+op.amountCents+op.feeCents,active:true,name:op.name||item.name,type:op.assetType||item.type};
       continue;
     }
-    if(index<0||positions[index].quantity+1e-8<op.quantity)throw new Error(`Venda de ${op.ticker} excede a posição disponível.`);
+    if(op.kind!=='venda'){issues.push(`Operação de ${op.ticker} em ${op.date||'data não informada'}: tipo desconhecido; mantive as posições anteriores.`);continue;}
+    if(!Number.isFinite(op.quantity)||op.quantity<=0||index<0||positions[index].quantity+1e-8<op.quantity){issues.push(`Venda de ${op.ticker} em ${op.date||'data não informada'}: quantidade excede a posição disponível; mantive as posições anteriores.`);continue;}
     const item=positions[index],fraction=op.quantity/item.quantity;
     positions[index]={...item,quantity:Math.max(0,item.quantity-op.quantity),currentValueBrl:Math.max(0,item.currentValueBrl-Math.round(item.currentValueBrl*fraction)),costValueBrl:Math.max(0,item.costValueBrl-Math.round(item.costValueBrl*fraction)),costValueNative:item.costValueNative===undefined?undefined:Math.max(0,item.costValueNative-Math.round(item.costValueNative*fraction)),active:item.quantity-op.quantity>1e-8};
   }
   for(const move of [...(data.investmentTransfers||[])].sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id))){
-    const source=positions.find(item=>item.active&&item.ticker.toLocaleUpperCase('pt-BR')===move.ticker.toLocaleUpperCase('pt-BR')&&item.broker===move.fromBroker&&(move.fromAccountId?item.accountId===move.fromAccountId:true));
-    if(!source||source.quantity+1e-8<move.quantity)throw new Error(`Portabilidade de ${move.ticker} excede a posição disponível em ${move.fromBroker}.`);
+    if(data.balanceDate&&move.date<data.balanceDate)continue;
+    const source=positions.find(item=>item.active&&sameAsset({broker:item.broker,accountId:item.accountId,ticker:item.ticker},{broker:move.fromBroker,accountId:move.fromAccountId,ticker:move.ticker}));
+    if(!source||!Number.isFinite(move.quantity)||move.quantity<=0||source.quantity+1e-8<move.quantity){issues.push(`Portabilidade de ${move.ticker} em ${move.date||'data não informada'}: origem indisponível ou quantidade excedente; mantive as posições anteriores.`);continue;}
     const ratio=move.quantity/source.quantity;
     const moved={...source,id:`transfer:${move.id}`,quantity:move.quantity,currentValueBrl:Math.round(source.currentValueBrl*ratio),costValueBrl:Math.round(source.costValueBrl*ratio),costValueNative:source.costValueNative===undefined?undefined:Math.round(source.costValueNative*ratio),broker:move.toBroker,accountId:move.toAccountId,active:true};
     source.quantity=Math.max(0,source.quantity-move.quantity);source.currentValueBrl=Math.max(0,source.currentValueBrl-moved.currentValueBrl);source.costValueBrl=Math.max(0,source.costValueBrl-moved.costValueBrl);if(source.costValueNative!==undefined&&moved.costValueNative!==undefined)source.costValueNative=Math.max(0,source.costValueNative-moved.costValueNative);source.active=source.quantity>1e-8;
@@ -50,8 +56,10 @@ function replay(data:FinanceData,operations:InvestmentOperation[]):ReplayPositio
     if(target){target.quantity+=moved.quantity;target.currentValueBrl+=moved.currentValueBrl;target.costValueBrl+=moved.costValueBrl;if(target.costValueNative!==undefined&&moved.costValueNative!==undefined)target.costValueNative+=moved.costValueNative;}
     else positions.push(moved);
   }
-  return positions;
+  return {positions,issues};
 }
+
+export function investmentReplayIssues(data:FinanceData):string[]{return replay(data,data.investmentOperations||[]).issues;}
 
 export function saveInvestmentTransfer(data:FinanceData,input:Omit<InvestmentTransfer,'id'>):FinanceData{
   const transfer:InvestmentTransfer={...input,id:crypto.randomUUID(),ticker:input.ticker.trim().toLocaleUpperCase('pt-BR'),fromBroker:input.fromBroker.trim(),toBroker:input.toBroker.trim(),notes:input.notes?.trim()||undefined};
@@ -60,14 +68,15 @@ export function saveInvestmentTransfer(data:FinanceData,input:Omit<InvestmentTra
   if(!transfer.ticker||!transfer.fromBroker||!transfer.toBroker||transfer.fromBroker===transfer.toBroker)throw new Error('Confira o ativo e as corretoras de origem e destino.');
   if(!Number.isFinite(transfer.quantity)||transfer.quantity<=0||Number(transfer.quantity.toFixed(8))!==transfer.quantity)throw new Error('Informe uma quantidade válida com até oito casas decimais.');
   const next=[...(data.investmentTransfers||[]),transfer];
-  const updated={...data,investmentTransfers:next,edited:true};replay(updated,data.investmentOperations||[]);
+  const before=replay(data,data.investmentOperations||[]),updated={...data,investmentTransfers:next,edited:true},after=replay(updated,data.investmentOperations||[]);
+  if(after.issues.length>before.issues.length)throw new Error(after.issues.at(-1)||'Não foi possível validar a portabilidade.');
   return captureInvestmentHistory(updated);
 }
 
 export type InvestmentPosition=Investment&{quote?:InvestmentQuote;costValueNative?:number};
 export function investmentPositions(data:FinanceData):InvestmentPosition[]{
   const quotes=new Map((data.investmentQuotes||[]).map(quote=>[quote.ticker.toLocaleUpperCase('pt-BR'),quote]));
-  return replay(data,data.investmentOperations||[]).filter(item=>item.active&&item.quantity>0).map(item=>{
+  return replay(data,data.investmentOperations||[]).positions.filter(item=>item.active&&item.quantity>0).map(item=>{
     const quote=quotes.get(item.ticker.toLocaleUpperCase('pt-BR'));
     if(!quote)return item;
     if(quote.currency==='BRL'&&(!item.currency||item.currency==='BRL'))return {...item,currentValueBrl:Math.round(item.quantity*quote.price*100),quote};
@@ -153,7 +162,8 @@ export function saveInvestmentOperation(data:FinanceData,input:InvestmentOperati
     if(account.currency!==operation.currency)throw new Error(`A moeda da conta ${account.name} (${account.currency}) precisa ser igual à moeda da operação (${operation.currency}).`);
   }
   const next=[...current.filter(item=>item.id!==operation.id),operation];
-  replay(data,next);
+  const before=replay(data,current),after=replay(data,next);
+  if(after.issues.length>before.issues.length)throw new Error(after.issues.at(-1)||'Não foi possível validar a operação.');
   return captureInvestmentHistory({...data,accounts:accountsAfterCashOperation(data,previous?.cashApplied?previous:undefined,operation),investmentOperations:next,edited:true});
 }
 

@@ -142,6 +142,17 @@ html:not([data-theme="dark"]) .cashflow-day-detail :is(.is-positive, li.is-incom
 html:not([data-theme="dark"]) .report-category-budget-meta b.over,
 html:not([data-theme="dark"]) .allocation-total.invalid { color: #a93232; }
 html:not([data-theme="dark"]) .offshore-screen :is(.offshore-hero.panel .eyebrow, .offshore-plan-template) { color: #a65107; }
+html:not([data-theme="dark"]) .offshore-validity.warning { color: #875400; }
+html:not([data-theme="dark"]) .quick-workout-builder .eyebrow { color: #a84e00; }
+html:not([data-theme="dark"]) .workout-jump a:hover,
+html:not([data-theme="dark"]) .workout-jump a:focus-visible { color: #9b4600; }
+html:not([data-theme="dark"]) .workout-mockup .wm-module-head h1 { color: #142f3d; }
+html:not([data-theme="dark"]) .today-water-actions button { color: #edf3f5; }
+html:not([data-theme="dark"]) .today-english-card h2 { color: #edf3f5; }
+html:not([data-theme="dark"]) .today-english-card p { color: #c2d1d8; }
+html:not([data-theme="dark"]) .today-english-card .eyebrow { color: #c7b5ff; }
+html:not([data-theme="dark"]) .global-search-trigger,
+html:not([data-theme="dark"]) .header-actions .account-exit { color: #142f3d; }
 html[data-theme="dark"] .primary { color:var(--deep); }
 html[data-theme="dark"] .investment-filters button[aria-pressed="true"] { color:var(--deep); }
 html[data-theme="dark"] input,

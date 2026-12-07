@@ -29,6 +29,7 @@ export function InstallmentsScreen({ data, currentMonth, onOpenInvoice }: {
 }) {
   const [card, setCard] = useState('');
   const [status, setStatus] = useState('open');
+  const [visibleCount, setVisibleCount] = useState(20);
   const [selectedMonth, setSelectedMonth] = useState<string | null>(null);
   const { purchases, months, outstanding } = summarizeInstallments(data, card);
   const cardNames = new Map(data.cards.map(item => [item.id, item.name]));
@@ -41,6 +42,7 @@ export function InstallmentsScreen({ data, currentMonth, onOpenInvoice }: {
   const previousOpen = [...months].filter(([month]) => month < currentMonth).reduce((sum, [, cents]) => sum + cents, 0);
   const visible = purchases.filter(purchase =>
     status === 'all' || (status === 'open' ? purchase.remaining > 0 : purchase.remaining === 0));
+  const shown = visible.slice(0, visibleCount);
 
   return <section className="installments-screen" aria-labelledby="installments-title">
     <div className="installments-heading">
@@ -78,7 +80,7 @@ export function InstallmentsScreen({ data, currentMonth, onOpenInvoice }: {
       </select></label>
     </div>
     <div className="installments-purchases">
-      {visible.map(({ key, first, installments, paid, remaining, total, outstanding: balance, next, lastMonth }) => {
+      {shown.map(({ key, first, installments, paid, remaining, total, outstanding: balance, next, lastMonth }) => {
         const cardName = cardNames.get(first.cardId) ?? 'Cartão indisponível';
         const completeGroup = new Set(installments.map(item => item.installment)).size === first.installments;
         return <details className="panel installments-purchase" key={key}>
@@ -100,6 +102,7 @@ export function InstallmentsScreen({ data, currentMonth, onOpenInvoice }: {
         </details>;
       })}
       {!visible.length && <p className="panel installments-empty">Nenhum parcelamento para os filtros selecionados.</p>}
+      {visible.length > shown.length && <button type="button" className="capture" onClick={() => setVisibleCount(count => count + 20)}>Carregar mais parcelamentos</button>}
     </div>
     <p className="installments-note">Parcelas de faturas quitadas contam como pagas. Pagamentos parciais e estornos podem ser conferidos na fatura.</p>
   </section>;

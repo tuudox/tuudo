@@ -89,7 +89,8 @@ export function ReportsScreen({ data, month: initialMonth, currency: initialCurr
           const cents = spending?.cents ?? 0;
           const level = cents <= 0 || maxDailySpending <= 0 ? 0 : Math.max(1, Math.ceil(cents / maxDailySpending * 4));
           const compact = new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 1 }).format(Math.abs(cents) / 100);
-          const label = `${day} de ${monthLabel(month)}: ${hideValues ? 'Valor oculto' : money(cents, currency)} em gastos${spending?.entries.length ? `, ${spending.entries.length} lançamento(s)` : ', sem lançamentos'}`;
+          const entryCount=spending?.entries.length||0;
+          const label = `${day} de ${monthLabel(month)}: ${hideValues ? 'Valor oculto' : money(cents, currency)} em gastos${entryCount ? `, ${entryCount} ${entryCount===1?'lançamento':'lançamentos'}` : ', sem lançamentos'}`;
           return <button type="button" key={date} className={`expense-heatmap-day level-${level}${selectedHeatmapDate === date ? ' is-selected' : ''}`} aria-label={label} aria-pressed={selectedHeatmapDate === date} title={label} onClick={() => setSelectedDate(date)}><span>{day}</span>{cents !== 0 && <b>{hideValues ? '•••' : `${cents < 0 ? '−' : ''}${compact}`}</b>}</button>;
         })}
       </div>
