@@ -576,6 +576,9 @@ html[data-theme="dark"] .expense-heatmap-day.level-4,html[data-theme="dark"] .ex
 .investment-podcast-link small { color:var(--muted); font-size:.73rem; }
 .investment-podcast-link:hover { background:var(--surface-soft); }
 .investment-podcast-link:focus-visible { outline:3px solid var(--mineral); outline-offset:2px; }
+.finance-sync-timestamp { margin:0 0 10px; color:var(--muted); font-size:.76rem; }
+.finance-sync-timestamp[data-stale="true"] { padding-left:10px; border-left:3px solid var(--signal); }
+.finance-sync-timestamp strong { color:var(--mineral); font-weight:700; }
 .investment-add,.investment-operations-panel .finance-section-title>button { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:42px; padding:9px 13px; border:1px solid rgba(255,255,255,.34); border-radius:var(--radius-md); color:var(--deep); background:#f2ce63; font-family:inherit; font-size:.88rem; font-weight:600; cursor:pointer; }
 .investment-overview article>span { display:flex; align-items:center; gap:7px; }
 .investment-overview { grid-template-columns:repeat(4,minmax(0,1fr)); }

@@ -67,6 +67,7 @@ test('mobile analysis header keeps its title and period controls inside the yell
   await page.route('**/rest/v1/finance_snapshots**', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ state: snapshot, schema_version: 1, updated_at: '2026-10-17T12:00:00.000Z' }) }));
   await page.route('**/rest/v1/category_budgets**', route => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
   await page.goto('/financas');
+  await expect(page.getByRole('status').filter({ hasText: 'Dados sincronizados em 17/10/2026' })).toContainText('dados desatualizados');
   await page.locator('.finance-mobile-menu summary').click();
   await page.locator('.finance-mobile-menu-list').getByRole('button', { name: 'Análises' }).click();
   const hero = page.locator('.reports-hero');

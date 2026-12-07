@@ -144,6 +144,7 @@ export function FinanceScreen() {
   const [loadedSnapshotFor, setLoadedSnapshotFor] = useState<string | null>(null);
   const savedSnapshot = useRef<FinanceData | null>(null);
   const snapshotUpdatedAt = useRef<string|null>(null);
+  const [snapshotUpdatedAtLabel,setSnapshotUpdatedAtLabel]=useState<string|null>(null);
   const [financeConflict,setFinanceConflict]=useState<{remote:FinanceData;updatedAt:string|null}|null>(null);
   const ledger = useRef<HTMLElement>(null);
   const mobileMenu = useRef<HTMLDetailsElement>(null);
@@ -163,6 +164,7 @@ export function FinanceScreen() {
     const timeout = window.setTimeout(() => controller.abort(), 8000);
     const pendingAtStart = readPendingFinance(currentUserId);
     savedSnapshot.current = null;
+    snapshotUpdatedAt.current=null;setSnapshotUpdatedAtLabel(null);
     setFinanceConflict(null);setFinanceErrorMessage('');
     setFinanceSync('loading');
     void Promise.resolve(client.from('finance_snapshots').select('state,updated_at').eq('user_id', currentUserId).abortSignal(controller.signal).maybeSingle())
@@ -178,6 +180,7 @@ export function FinanceScreen() {
         const loaded = pendingState ? pendingState.state : remote;
         savedSnapshot.current = remote;
         snapshotUpdatedAt.current=row?.updated_at??null;
+        setSnapshotUpdatedAtLabel(row?.updated_at??null);
         setData(loaded);
         setLoadedSnapshotFor(currentUserId);
         if(pendingState&&row?.state&&JSON.stringify(pendingState.state)!==JSON.stringify(remote)&&pendingState.baseUpdatedAt!==row.updated_at){
@@ -215,6 +218,7 @@ export function FinanceScreen() {
         throw new Error('A conta financeira mudou em outro aparelho. Suas alterações locais foram preservadas para comparação.');
       }
       snapshotUpdatedAt.current=write.data.updated_at;
+      setSnapshotUpdatedAtLabel(write.data.updated_at);
       try {
         if (readPendingFinance(currentUserId) === pendingSerialized) localStorage.removeItem(pendingFinanceKey(currentUserId));
       } catch { /* A later visit can retry a draft the browser retained. */ }
@@ -236,7 +240,7 @@ export function FinanceScreen() {
     const client=supabase,currentUserId=userId,conflict=financeConflict;if(!client||!currentUserId||!conflict)return;
     setFinanceErrorMessage('');
     if(choice==='account'){
-      savedSnapshot.current=conflict.remote;snapshotUpdatedAt.current=conflict.updatedAt;setData(conflict.remote);setFinanceConflict(null);
+      savedSnapshot.current=conflict.remote;snapshotUpdatedAt.current=conflict.updatedAt;setSnapshotUpdatedAtLabel(conflict.updatedAt);setData(conflict.remote);setFinanceConflict(null);
       try{localStorage.removeItem(pendingFinanceKey(currentUserId));}catch{/* The selected account copy is already available. */}
       setFinanceSync('saved');return;
     }
@@ -249,7 +253,7 @@ export function FinanceScreen() {
         :await client.from('finance_snapshots').insert({user_id:currentUserId,schema_version:1,state:validData as unknown as Record<string,unknown>}).abortSignal(AbortSignal.timeout(8000)).select('updated_at').maybeSingle();
       if(write.error)throw write.error;
       if(!write.data)throw new Error('A conta mudou novamente. Atualize os dados e compare as versões.');
-      snapshotUpdatedAt.current=write.data.updated_at;savedSnapshot.current=data;setFinanceConflict(null);
+      snapshotUpdatedAt.current=write.data.updated_at;setSnapshotUpdatedAtLabel(write.data.updated_at);savedSnapshot.current=data;setFinanceConflict(null);
       try{localStorage.removeItem(pendingFinanceKey(currentUserId));}catch{/* The cloud copy is authoritative. */}
       setFinanceSync('saved');
     }catch(reason){setFinanceSync('error');setFinanceConflict(conflict);setFinanceErrorMessage(reason instanceof Error?reason.message:'Não foi possível resolver a sincronização.');}
@@ -310,7 +314,11 @@ export function FinanceScreen() {
   const snapshotReady = loadedSnapshotFor === (userId ?? null);
   if (!snapshotReady && financeSync === 'error') return <section className="finance-screen panel" role="alert"><h2>Não foi possível carregar seus dados financeiros</h2><p>Confira sua conexão e tente novamente.</p><button type="button" className="capture" onClick={() => setLoadAttempt(value => value + 1)}>Tentar novamente</button></section>;
   if (!snapshotReady || financeSync === 'loading') return <section className="finance-screen panel" role="status" aria-busy="true">Carregando seus dados financeiros…</section>;
+  const snapshotTimestamp= snapshotUpdatedAtLabel ? Date.parse(snapshotUpdatedAtLabel) : Number.NaN;
+  const snapshotIsStale=Number.isFinite(snapshotTimestamp)&&Date.now()-snapshotTimestamp>24*60*60*1000;
+  const snapshotTimeLabel=Number.isFinite(snapshotTimestamp)?new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:'short',timeZone:'America/Sao_Paulo'}).format(new Date(snapshotTimestamp)):'';
   return <div className="finance-screen" aria-busy={financeSync === 'saving'}>
+    {snapshotTimeLabel&&<p className="finance-sync-timestamp" data-stale={snapshotIsStale?'true':'false'} role="status">Dados sincronizados em {snapshotTimeLabel}{snapshotIsStale&&<strong> · dados desatualizados</strong>}</p>}
     {financeSync === 'saving' && <p className="finance-sync-message" role="status">Salvando alterações na sua conta…</p>}
     {financeConflict&&<div className="finance-sync-message" role="alert"><p>A conta foi alterada em outro aparelho. Suas alterações locais foram preservadas. Escolha qual versão manter.</p><div className="finance-conflict-actions"><button type="button" className="capture" onClick={()=>void resolveFinanceConflict('local')}>Manter alterações deste aparelho</button><button type="button" className="capture" onClick={()=>void resolveFinanceConflict('account')}>Usar versão da conta</button></div></div>}
     {financeSync === 'error' && loadedSnapshotFor === userId && !financeConflict && <p className="finance-sync-message" role="alert">{financeErrorMessage||'Não foi possível salvar as alterações. Confira sua conexão e tente novamente.'} <button type="button" className="capture" onClick={() => setSaveAttempt(value => value + 1)}>Tentar novamente</button></p>}
