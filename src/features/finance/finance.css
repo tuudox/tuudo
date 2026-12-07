@@ -543,6 +543,7 @@ html[data-theme="dark"] .expense-heatmap-day.level-4,html[data-theme="dark"] .ex
 .investment-list article:has(.card-open-target:hover) { border-color:var(--mineral); }
 .investment-list .investment-asset-actions { position:relative; z-index:2; width:fit-content; }
 .investment-main { display:grid; min-width:0; gap:3px; }
+.investment-main > span:first-of-type { display:-webkit-box; height:4.05em; overflow:hidden; -webkit-box-orient:vertical; -webkit-line-clamp:3; line-height:1.35; }
 .investment-main strong { margin-top:5px; font-size:1.08rem; }
 .investment-list .investment-main > strong { width:max-content; max-width:100%; white-space:nowrap; overflow-wrap:normal; word-break:normal; font-size:clamp(.88rem,4vw,1.08rem); font-variant-numeric:tabular-nums; }
 .investment-main .investment-performance { font-size:.86rem; font-weight:600; font-variant-numeric:tabular-nums; }
