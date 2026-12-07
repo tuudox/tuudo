@@ -12,7 +12,10 @@ export function useOffshoreTracking(userId?: string) {
   const [state, setState] = useState<OffshoreTracking>(() => userId ? structuredClone(emptyOffshoreTracking) : readDemo());
   const [status, setStatus] = useState<'loading' | 'saving' | 'saved' | 'error'>(() => userId ? 'loading' : 'saved');
   const [error, setError] = useState('');
+  const [conflictVersions,setConflictVersions]=useState<{local:OffshoreTracking;remote:OffshoreTracking;version:number}|null>(null);
   const [statusForUser, setStatusForUser] = useState<string | null>(userId || null);
+  const activeUser=useRef<string|null>(userId||null);
+  activeUser.current=userId||null;
   const loadedFor = useRef<string | null>(userId || null);
   const version = useRef(0);
   const exists = useRef(false);
@@ -58,10 +61,12 @@ export function useOffshoreTracking(userId?: string) {
       void Promise.resolve(write)
         .then(({ data, error: saveError }) => {
           if (loadedFor.current !== userId) return;
-          if (saveError?.code === '23505') { loadedFor.current = null; setStatus('error'); setError('Seus embarques foram alterados em outro aparelho. Recarregue para comparar com a versão salva.'); }
+          if (saveError?.code === '23505' || (!saveError && !data)) {
+            loadedFor.current = null; setStatus('error'); setError('Seus embarques foram alterados em outro aparelho. Compare as versões antes de escolher qual manter.');
+            void Promise.resolve(client.from('offshore_tracking').select('state,version').eq('user_id',userId).maybeSingle()).then(({data:remote,error:remoteError})=>{if(!remoteError&&remote&&loadedFor.current===null&&activeUser.current===userId)setConflictVersions({local:structuredClone(state),remote:normalizeOffshoreTracking(remote.state),version:remote.version});});
+          }
           else if (saveError) { setStatus('error'); setError('Não foi possível salvar seus embarques. Tente novamente.'); }
-          else if (!data) { loadedFor.current = null; setStatus('error'); setError('Seus embarques foram alterados em outro aparelho. Recarregue para comparar com a versão salva.'); }
-          else { exists.current = true; version.current = data.version; setStatus('saved'); }
+          else { exists.current = true; version.current = data!.version; setStatus('saved'); }
         }).catch(() => { if (loadedFor.current === userId) { setStatus('error'); setError('Não foi possível salvar seus embarques. Tente novamente.'); } });
     }, 500);
     return () => window.clearTimeout(timer);
@@ -79,7 +84,14 @@ export function useOffshoreTracking(userId?: string) {
     }).catch(() => { setStatus('error'); setError('Não foi possível carregar seus embarques. Tente novamente.'); setStatusForUser(userId); });
   }, [userId]);
 
+  const resolveConflict=useCallback((choice:'local'|'remote')=>{
+    if(!userId||!conflictVersions)return;
+    version.current=conflictVersions.version;exists.current=true;loadedFor.current=userId;
+    setState(structuredClone(choice==='local'?conflictVersions.local:conflictVersions.remote));setConflictVersions(null);setStatus('saved');setError('');
+  },[userId,conflictVersions]);
+
   const currentStatus = !userId ? 'saved' : !supabase ? 'error' : statusForUser !== userId ? 'loading' : status;
   const currentError = !userId ? '' : !supabase ? 'A conexão com sua conta não está disponível.' : statusForUser !== userId ? '' : error;
-  return { state: userId ? state : readDemo(), update, status: currentStatus, error: currentError, retry };
+  const currentConflictVersions=userId&&statusForUser===userId?conflictVersions:null;
+  return { state: userId ? state : readDemo(), update, status: currentStatus, error: currentError, retry, conflictVersions:currentConflictVersions, resolveConflict };
 }

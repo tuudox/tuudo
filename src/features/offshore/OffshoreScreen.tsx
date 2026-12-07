@@ -16,7 +16,7 @@ const blankOvertime = (): OvertimeDraft => ({ cycleId: '', date: dateToday(), ho
 const dateLabel = (value: string) => value ? new Intl.DateTimeFormat('pt-BR', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(`${value}T12:00:00Z`)) : 'Em andamento';
 
 export function OffshoreScreen({ userId }: Props) {
-  const { state, update, status, error, retry } = useOffshoreTracking(userId);
+  const { state, update, status, error, retry, conflictVersions, resolveConflict } = useOffshoreTracking(userId);
   const [currentYear] = useState(() => new Date().getFullYear());
   const [cycleForm, setCycleForm] = useState<CycleDraft | null>(null);
   const [editingCycle, setEditingCycle] = useState<string>();
@@ -98,7 +98,8 @@ export function OffshoreScreen({ userId }: Props) {
   return <div className="offshore-screen">
     <section className="offshore-hero panel"><div><span className="eyebrow">TRABALHO · ROTINA OFFSHORE</span><h2>Embarques e cursos</h2><p>Acompanhe seus ciclos, plataformas e certificações em um só lugar.</p></div><span className="offshore-hero-icon"><Ship size={30}/></span></section>
     {status === 'loading' && <p className="offshore-feedback" role="status">Carregando seus registros…</p>}
-    {error && <div className="offshore-feedback offshore-error" role="alert"><span>{error}</span><button type="button" className="capture" onClick={retry}>Tentar novamente</button></div>}
+    {error && <div className="offshore-feedback offshore-error" role="alert"><span>{error}</span>{!conflictVersions&&<button type="button" className="capture" onClick={retry}>Tentar novamente</button>}</div>}
+    {conflictVersions&&<section className="panel offshore-conflict" aria-labelledby="offshore-conflict-title"><h2 id="offshore-conflict-title">Compare seus embarques</h2><p>Escolha qual versão manter. A comparação mostra quantos registros existem em cada aparelho.</p><div className="offshore-conflict-grid"><strong>Tipo de registro</strong><strong>Neste aparelho</strong><strong>Versão salva</strong><span>Ciclos</span><b>{conflictVersions.local.cycles.length}</b><b>{conflictVersions.remote.cycles.length}</b><span>Cursos</span><b>{conflictVersions.local.courses.length}</b><b>{conflictVersions.remote.courses.length}</b><span>Horas extras</span><b>{conflictVersions.local.overtime.length}</b><b>{conflictVersions.remote.overtime.length}</b><span>Itens do plano</span><b>{conflictVersions.local.planItems.length}</b><b>{conflictVersions.remote.planItems.length}</b></div><div className="offshore-conflict-actions"><button type="button" className="capture" onClick={()=>resolveConflict('local')}>Manter este aparelho</button><button type="button" className="primary" onClick={()=>resolveConflict('remote')}>Usar versão salva</button></div></section>}
     {status !== 'loading' && <>
       <section className="offshore-stats" aria-label="Resumo do ano">
         <article><span>DIAS EMBARCADOS · {currentYear}</span><strong>{yearStats.daysOffshore}<small>d</small></strong></article>
