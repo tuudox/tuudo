@@ -9,19 +9,24 @@
 @import "@fontsource/manrope/latin-700.css";
 @import "@fontsource/manrope/latin-800.css";
 :root {
-  --ink: #203237;
-  --deep: #193238;
-  --mineral: #3f7180;
-  --muted: #52666b;
-  --quiet: #667a7e;
-  --line: #dce4e1;
-  --canvas: #f6f8f6;
+  --ink: #142f3d;
+  --deep: #0d171f;
+  --mineral: #91c8df;
+  --muted: #526776;
+  --quiet: #78919b;
+  --line: #d9e3e8;
+  --canvas: #f2f6f7;
   --surface: #ffffff;
-  --surface-soft: #edf2ef;
-  --app-accent: #5b9a84;
-  --app-accent-soft: #e4efe9;
-  --signal: #d4b965;
-  --tuudo-violet: #648b9a;
+  --surface-soft: #e8f0f2;
+  --app-accent: #75d0b7;
+  --app-accent-soft: #193b39;
+  --signal: #75d0b7;
+  --signal-strong: #58b99d;
+  --tuudo-mint: #55d6a8;
+  --tuudo-coral: #ff827b;
+  --tuudo-aqua: #5bcce1;
+  --tuudo-violet: #b6a0ff;
+  --tuudo-amber: #ffb45f;
   --font-ui: "Manrope", sans-serif;
   --font-display: "Sora", "Manrope", sans-serif;
   --radius-sm: 8px;
@@ -109,19 +114,24 @@ button {
 }
 html[data-theme="dark"] {
   color-scheme: dark;
-  --ink: #e8efeb;
-  --deep: #111e20;
-  --mineral: #91bdc5;
-  --muted: #b0bfba;
+  --ink: #edf3f5;
+  --deep: #0d171f;
+  --mineral: #91c8df;
+  --muted: #a1b5bd;
   --quiet: #91a49e;
-  --line: #334543;
-  --canvas: #121e1f;
-  --surface: #192728;
-  --surface-soft: #223332;
-  --app-accent: #8fc5ae;
-  --app-accent-soft: #223932;
-  --signal: #d8c17a;
-  --tuudo-violet: #8bb6c2;
+  --line: #29414d;
+  --canvas: #0d171f;
+  --surface: #142630;
+  --surface-soft: #192f3b;
+  --app-accent: #75d0b7;
+  --app-accent-soft: #193b39;
+  --signal: #75d0b7;
+  --signal-strong: #58b99d;
+  --tuudo-mint: #65ddb2;
+  --tuudo-coral: #ff9289;
+  --tuudo-aqua: #69d5e9;
+  --tuudo-violet: #c0afff;
+  --tuudo-amber: #ffc174;
 }
 html[data-theme="dark"] body { color: var(--ink); background: var(--canvas); }
 html:not([data-theme="dark"]) .english-all-done { color: #1f7a5c; }

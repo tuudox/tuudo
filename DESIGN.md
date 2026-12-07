@@ -1,24 +1,34 @@
 ---
 version: 1
 name: TUUDO
-description: Personal organization app with a muted blue-green interface and a soft brass focus accent.
+description: Personal organization app with a deep blue-green frame, mineral-blue actions, and distinct life-area accents.
 colors:
-  primary: "#3F7180"
-  deep: "#193238"
-  ink: "#203237"
-  muted: "#52666B"
-  line: "#DCE4E1"
-  signal: "#D4B965"
-  canvas: "#F6F8F6"
+  primary: "#91C8DF"
+  deep: "#0D171F"
+  ink: "#142F3D"
+  muted: "#526776"
+  line: "#D9E3E8"
+  signal: "#75D0B7"
+  mint: "#55D6A8"
+  coral: "#FF827B"
+  aqua: "#5BCCE1"
+  violet: "#B6A0FF"
+  amber: "#FFB45F"
+  canvas: "#F2F6F7"
   surface: "#FFFFFF"
-  surfaceSoft: "#EDF2EF"
-  darkCanvas: "#121E1F"
-  darkSurface: "#192728"
-  darkSurfaceSoft: "#223332"
-  darkInk: "#E8EFEB"
-  darkMuted: "#B0BFBA"
-  darkLine: "#334543"
-  darkPrimary: "#91BDC5"
+  surfaceSoft: "#E8F0F2"
+  darkCanvas: "#0D171F"
+  darkSurface: "#142630"
+  darkSurfaceSoft: "#192F3B"
+  darkInk: "#EDF3F5"
+  darkMuted: "#A1B5BD"
+  darkLine: "#29414D"
+  darkPrimary: "#91C8DF"
+  darkMint: "#65DDB2"
+  darkCoral: "#FF9289"
+  darkAqua: "#69D5E9"
+  darkViolet: "#C0AFFF"
+  darkAmber: "#FFC174"
 spacing:
   values: [4, 8, 12, 16, 24, 32]
 rounded:
@@ -42,7 +52,7 @@ components:
 
 ### Creative North Star
 
-The personal notebook on a clear desk: muted blue-green provides a steady frame, daylight surfaces keep financial figures easy to scan, and a soft brass accent marks the active choice.
+The personal notebook on a clear desk: a deep blue-green frame keeps the app steady, daylight surfaces keep financial figures easy to scan, and mineral blue marks primary actions. Mint, coral, aqua, violet, and amber distinguish life areas and progress.
 
 ### Product context and register
 
@@ -51,7 +61,7 @@ The personal notebook on a clear desk: muted blue-green provides a steady frame,
 - **Locale(s) and language policy:** Brazilian Portuguese, with BRL and USD values formatted for pt-BR.
 - **Usage scene:** Used at home and while moving around, on desktop browsers and phone/PWA; quick actions should work with touch and little typing.
 - **Register:** Product-led, with a restrained brand signature in navigation and active states.
-- **Memorable signature:** Two U shapes with a small yellow dot; active navigation also uses solar yellow.
+- **Memorable signature:** Two U shapes with a small yellow dot; amber marks selected progress and high-value choices.
 - **Restraint:** Keep data screens calm and legible; let numbers and labels lead over decorative art.
 - **Anti-references:** Generic gradient-heavy dashboards and dense trading terminals; they obscure the personal organizer's cross-domain purpose.
 - **Token ownership/runtime mapping:** Runtime tokens in `src/index.css` are canonical. This file mirrors its light/dark palette, spacing, radius, and type roles; `premium-ui.json` records UI ownership and `UX-CONTRACT.md` records interaction rules.
@@ -59,7 +69,7 @@ The personal notebook on a clear desk: muted blue-green provides a steady frame,
 
 ## Colors
 
-Light mode uses daylight canvas and white or pale-blue surfaces, with mineral blue for actions and deep blue for the navigation frame. Dark mode maps the same roles to deep blue-green backgrounds and layered surfaces; the yellow selection stays unchanged and primary actions use a lighter mineral blue. Error, success, and warning states retain distinct semantic colors. Focus uses a visible high-contrast outline.
+Light mode uses a daylight canvas and white surfaces, with mineral blue for actions and deep blue-green for the frame. Dark mode uses layered blue-green surfaces and the same mineral action color. Mint, coral, aqua, violet, and amber identify areas and progress; error, success, and warning states retain distinct semantic colors. Focus uses a visible high-contrast outline.
 
 ## Typography
 

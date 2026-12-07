@@ -1,37 +1,3 @@
-/* Shared visual language from the approved TUUDO preview. */
-:root {
-  --signal: #75d0b7;
-  --signal-strong: #58b99d;
-  --mineral: #91c8df;
-  --deep: #0d171f;
-  --line: #d9e3e8;
-  --canvas: #f2f6f7;
-  --surface: #ffffff;
-  --surface-soft: #e8f0f2;
-  --app-accent: #75d0b7;
-  --app-accent-soft: #193b39;
-  --ink: #142f3d;
-  --muted: #526776;
-  --quiet: #78919b;
-}
-
-html[data-theme="dark"] {
-  color-scheme: dark;
-  --ink: #edf3f5;
-  --mineral: #91c8df;
-  --deep: #0d171f;
-  --muted: #a1b5bd;
-  --line: #29414d;
-  --signal: #75d0b7;
-  --canvas: #0d171f;
-  --surface: #142630;
-  --surface-soft: #192f3b;
-  --app-accent: #75d0b7;
-  --app-accent-soft: #193b39;
-}
-
-html[data-theme="dark"] body { background: var(--canvas); color: var(--ink); }
-
 /* App frame */
 .sidebar { background: #10232c; border-color: #263e48; }
 .sidebar nav a.active { background: var(--app-accent); color: #19252b; }

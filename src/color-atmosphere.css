@@ -1,20 +1,3 @@
-/* TUUDO color system: preserve the mineral canvas, give each life area a clear signal. */
-:root {
-  --tuudo-mint: #55d6a8;
-  --tuudo-coral: #ff827b;
-  --tuudo-aqua: #5bcce1;
-  --tuudo-violet: #b6a0ff;
-  --tuudo-amber: #ffb45f;
-}
-
-html[data-theme="dark"] {
-  --tuudo-mint: #65ddb2;
-  --tuudo-coral: #ff9289;
-  --tuudo-aqua: #69d5e9;
-  --tuudo-violet: #c0afff;
-  --tuudo-amber: #ffc174;
-}
-
 /* Navigation: color identifies the destination before reading its label. */
 .sidebar nav a[href="/" ] svg { color: var(--tuudo-amber); }
 .sidebar nav a[href="/financas"] svg { color: var(--tuudo-mint); }
