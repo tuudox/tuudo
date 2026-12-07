@@ -24,6 +24,7 @@ export function AccountReconciliation({data,onChange}:{data:FinanceData;onChange
   const [notice,setNotice]=useState('');
   const [statementError,setStatementError]=useState('');
   const [statementNotice,setStatementNotice]=useState('');
+  const [confirmAction,setConfirmAction]=useState<{kind:'remove'|'import';batch:StatementImport}|null>(null);
   const [statementProcessing,setStatementProcessing]=useState(false);
   const [selectedImportId,setSelectedImportId]=useState('');
   const [selectedCandidates,setSelectedCandidates]=useState<Record<string,string>>({});
@@ -71,14 +72,18 @@ export function AccountReconciliation({data,onChange}:{data:FinanceData;onChange
     try{onChange(linkStatementLine(data,batch.id,line.id,candidate));setStatementError('');setStatementNotice('Lançamento vinculado. A conciliação não altera os saldos.');setSelectedCandidates(current=>({...current,[line.id]:''}));}catch(reason){setStatementError(reason instanceof Error?reason.message:'Não foi possível vincular o lançamento.');}
   }
   function removeBatch(batch:StatementImport){
-    if(!window.confirm(`Excluir o extrato “${batch.sourceName}” e seus vínculos? Os lançamentos do TUUDO serão preservados.`))return;
-    onChange(removeStatementImport(data,batch.id));setSelectedImportId('');setStatementNotice('Extrato e vínculos removidos. Os lançamentos financeiros foram preservados.');
+    setConfirmAction({kind:'remove',batch});
   }
   function importMissing(batch:StatementImport){
-    const count=batch.rows.filter(line=>!line.matchedMovementId&&!line.matchedTransferId).length;if(!count)return;
-    if(!window.confirm(`Importar ${count} item(ns) sem correspondência como lançamentos pagos? Os saldos atuais das contas não serão alterados; o arquivo será registrado como histórico.`))return;
-    try{const result=importUnmatchedStatementLines(data,batch.id,statementCategories);onChange(result.data);setStatementNotice(`${result.imported} lançamento(s) importado(s) e ${result.alreadyInTuudo} já existente(s) vinculado(s). Saldos preservados.`);setStatementError('');}
-    catch(reason){setStatementError(reason instanceof Error?reason.message:'Não foi possível importar os itens.');}
+    setConfirmAction({kind:'import',batch});
+  }
+  function confirmStatementAction(){
+    if(!confirmAction)return;
+    if(confirmAction.kind==='remove'){
+      onChange(removeStatementImport(data,confirmAction.batch.id));setSelectedImportId('');setStatementNotice('Extrato e vínculos removidos. Os lançamentos financeiros foram preservados.');setConfirmAction(null);return;
+    }
+    try{const result=importUnmatchedStatementLines(data,confirmAction.batch.id,statementCategories);onChange(result.data);setStatementNotice(`${result.imported} lançamento(s) importado(s) e ${result.alreadyInTuudo} já existente(s) vinculado(s). Saldos preservados.`);setStatementError('');setConfirmAction(null);}
+    catch(reason){setStatementError(reason instanceof Error?reason.message:'Não foi possível importar os itens.');setConfirmAction(null);}
   }
   function categorySuggestion(line:StatementLine){
     const normalize=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR');
@@ -133,6 +138,7 @@ export function AccountReconciliation({data,onChange}:{data:FinanceData;onChange
       <section className="panel reconciliation-history" aria-labelledby="reconciliation-history-title"><div className="finance-section-title"><div><h3 id="reconciliation-history-title">Histórico de conferências de saldo</h3><p>{account?.name} · {records.length} {records.length===1?'registro':'registros'}</p></div></div>
         {records.length?<div className="reconciliation-record-list">{records.map(record=>{const delta=record.statementBalanceCents-record.appBalanceCents;return <article key={record.id} className="reconciliation-record"><span className={delta===0?'reconciliation-status-good':'reconciliation-status-open'}>{delta===0?<CheckCircle2 size={19}/>:<AlertTriangle size={19}/>}</span><div><h4>{displayDate(record.date)}</h4><p>TUUDO {money(record.appBalanceCents,account?.currency)} · Extrato {money(record.statementBalanceCents,account?.currency)}</p>{record.note&&<small>{record.note}</small>}</div><strong className={delta===0?'reconciliation-delta-good':'reconciliation-delta-open'}>{delta===0?'Saldos iguais':money(delta,account?.currency)}</strong></article>;})}</div>:<p className="reconciliation-empty">Ainda não há conferências salvas para esta conta.</p>}
       </section>
+    {confirmAction&&<dialog open className="statement-dialog-backdrop" aria-labelledby="statement-confirm-title"><section className="panel"><h3 id="statement-confirm-title">{confirmAction.kind==='remove'?'Excluir extrato?':'Importar lançamentos?'}</h3><p>{confirmAction.kind==='remove'?`O extrato “${confirmAction.batch.sourceName}” e seus vínculos serão removidos. Os lançamentos do TUUDO serão preservados.`:`Os itens sem correspondência serão importados como lançamentos pagos. Os saldos atuais das contas não serão alterados; o arquivo ficará registrado como histórico.`}</p><div className="entry-actions"><button type="button" className="primary" onClick={confirmStatementAction}>{confirmAction.kind==='remove'?'Excluir extrato':'Importar lançamentos'}</button><button type="button" className="capture" onClick={()=>setConfirmAction(null)}>Cancelar</button></div></section></dialog>}
     </>}
   </section>;
 }
