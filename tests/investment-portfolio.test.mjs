@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { dailyPositionMovement, investmentPositionsFromState, lastKnownInvestmentQuote } from '../supabase/functions/investment-daily-digest/portfolio.mjs';
+import { dailyPositionMovement, investmentPositionsFromState, lastKnownInvestmentQuote, replayInvestmentPositions } from '../supabase/functions/investment-daily-digest/portfolio.mjs';
 
 test('replays purchases and sales and groups holdings by ticker', () => {
   const positions = investmentPositionsFromState({
@@ -86,9 +86,19 @@ test('replays transfers between broker accounts without changing the ticker tota
 });
 
 test('does not apply a sale that exceeds the available base position', () => {
-  const positions = investmentPositionsFromState({
+  const { positions, issues } = replayInvestmentPositions({
     investments: [{ id: 'base', ticker: 'PETR4', quantity: 10, currency: 'BRL', broker: 'Rico', currentValueBrl: 10000, active: true }],
     investmentOperations: [{ id: 'bad-sale', kind: 'venda', date: '2026-10-21', ticker: 'PETR4', quantity: 11, broker: 'Rico' }],
   });
   assert.equal(positions[0].quantity, 10);
+  assert.match(issues[0], /excede a posição disponível/);
+});
+
+test('reports a transfer that cannot be matched without changing portfolio quantities', () => {
+  const { positions, issues } = replayInvestmentPositions({
+    investments: [{ id: 'base', ticker: 'VALE3', quantity: 10, currency: 'BRL', broker: 'Rico', currentValueBrl: 10000, active: true }],
+    investmentTransfers: [{ id: 'bad-move', date: '2026-10-21', ticker: 'VALE3', quantity: 12, fromBroker: 'Rico', toBroker: 'XP' }],
+  });
+  assert.equal(positions[0].quantity, 10);
+  assert.match(issues[0], /quantidade excedente/);
 });

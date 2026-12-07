@@ -1,5 +1,5 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { dailyPositionMovement, investmentPositionsFromState, lastKnownInvestmentQuote, quoteUnitValueBrl } from './portfolio.mjs';
+import { dailyPositionMovement, lastKnownInvestmentQuote, quoteUnitValueBrl, replayInvestmentPositions } from './portfolio.mjs';
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL') || '';
 const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
@@ -164,7 +164,10 @@ Deno.serve(async request => {
   const financeResult = await admin.from('finance_snapshots').select('user_id,state').in('user_id', userIds);
   if (financeResult.error) return new Response(JSON.stringify({ error: 'finance_data_unavailable' }), { status: 500 });
   const states = new Map((financeResult.data || []).map(item => [item.user_id, item.state || {}]));
-  const portfolios = connections.map(connection => ({ connection, state: states.get(connection.user_id) || {}, positions: investmentPositionsFromState(states.get(connection.user_id) || {}) }));
+  const portfolios = connections.map(connection => {
+    const state = states.get(connection.user_id) || {};
+    return { connection, state, ...replayInvestmentPositions(state) };
+  });
 
   const brazilSymbols = [...new Set(portfolios.flatMap(item => item.positions.filter(position => /^[A-Z]{4}\d{1,2}$/.test(position.ticker)).map(position => position.ticker)))];
   const dollarSymbols = [...new Set(portfolios.flatMap(item => item.positions.filter(position => position.currency === 'USD').map(position => position.ticker)))];
@@ -199,7 +202,7 @@ Deno.serve(async request => {
   }
 
   let processed = 0;
-  for (const { connection, state, positions } of portfolios) {
+  for (const { connection, state, positions, issues } of portfolios) {
     if (!positions.length) continue;
     const claim = await admin.rpc('claim_investment_digest', { p_user_id: connection.user_id, p_digest_date: date });
     if (claim.error || claim.data !== true) continue;
@@ -266,7 +269,8 @@ Deno.serve(async request => {
       const weeklyStart = weekStart(date);
       const weeklyResult = await admin.from('investment_quote_daily_history').select('snapshot_date,ticker,daily_change_brl_cents,reference_value_brl_cents').eq('user_id', connection.user_id).gte('snapshot_date', weeklyStart).lte('snapshot_date', date).order('snapshot_date');
       if (weeklyResult.error) throw new Error('weekly_history_read_failed');
-      const text = reportText(date, positionsWithCachedQuotes, freshQuotes, rows, stale, unpriced, weeklyResult.data || [], [...providerNotes]);
+      const userNotes = [...providerNotes, ...issues.map(issue => `Inconsistência na carteira: ${issue}`)];
+      const text = reportText(date, positionsWithCachedQuotes, freshQuotes, rows, stale, unpriced, weeklyResult.data || [], userNotes);
       await sendTelegram(connection.chat_id, text);
       const finished = await admin.rpc('finish_investment_digest', { p_user_id: connection.user_id, p_digest_date: date, p_status: 'sent', p_error_code: '' });
       if (finished.error) throw new Error('digest_status_update_failed');

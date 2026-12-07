@@ -17,12 +17,13 @@ function sameAsset(left, right) {
     : brokerKey(left.broker) === brokerKey(right.broker);
 }
 
-export function investmentPositionsFromState(state = {}) {
+export function replayInvestmentPositions(state = {}) {
   const positions = Array.isArray(state.investments)
     ? state.investments.filter(item => item && typeof item === 'object').map(item => ({ ...item }))
     : [];
   const operations = Array.isArray(state.investmentOperations) ? state.investmentOperations : [];
   const balanceDate = typeof state.balanceDate === 'string' ? state.balanceDate.slice(0, 10) : '';
+  const issues = [];
 
   for (const op of [...operations].filter(item => item && typeof item === 'object').sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.id).localeCompare(String(b.id)))) {
     if (balanceDate && String(op.date || '') < balanceDate) continue;
@@ -47,10 +48,17 @@ export function investmentPositionsFromState(state = {}) {
       continue;
     }
 
-    if (op.kind === 'venda' && index >= 0) {
+    if (op.kind === 'venda') {
+      if (index < 0) {
+        issues.push(`Venda de ${tickerKey(op.ticker)} em ${String(op.date || 'data não informada')}: posição de origem não encontrada; mantive as posições anteriores.`);
+        continue;
+      }
       const item = positions[index];
       const held = number(item.quantity);
-      if (!(held > 0) || held + 1e-8 < quantity) continue;
+      if (!(held > 0) || held + 1e-8 < quantity) {
+        issues.push(`Venda de ${tickerKey(op.ticker)} em ${String(op.date || 'data não informada')}: quantidade excede a posição disponível; mantive as posições anteriores.`);
+        continue;
+      }
       const fraction = quantity / held;
       positions[index] = { ...item, quantity: Math.max(0, held - quantity), currentValueBrl: Math.max(0, number(item.currentValueBrl) - Math.round(number(item.currentValueBrl) * fraction)), costValueBrl: Math.max(0, number(item.costValueBrl) - Math.round(number(item.costValueBrl) * fraction)), active: held - quantity > 1e-8 };
     }
@@ -63,7 +71,10 @@ export function investmentPositionsFromState(state = {}) {
     const source = positions.find(item => item.active && tickerKey(item.ticker) === tickerKey(move.ticker)
       && item.broker === move.fromBroker && (move.fromAccountId ? item.accountId === move.fromAccountId : true));
     const quantity = number(move.quantity);
-    if (!source || !(quantity > 0) || number(source.quantity) + 1e-8 < quantity) continue;
+    if (!source || !(quantity > 0) || number(source.quantity) + 1e-8 < quantity) {
+      issues.push(`Transferência de ${tickerKey(move.ticker)} em ${String(move.date || 'data não informada')}: origem indisponível ou quantidade excedente; mantive as posições anteriores.`);
+      continue;
+    }
     const fraction = quantity / number(source.quantity);
     const moved = {
       ...source,
@@ -99,7 +110,14 @@ export function investmentPositionsFromState(state = {}) {
     if (item.currency === 'USD') current.currency = 'USD';
     byTicker.set(ticker, current);
   }
-  return [...byTicker.values()].filter(item => item.currency === 'USD' || /^[A-Z]{4}\d{1,2}$/.test(item.ticker));
+  return {
+    positions: [...byTicker.values()].filter(item => item.currency === 'USD' || /^[A-Z]{4}\d{1,2}$/.test(item.ticker)),
+    issues,
+  };
+}
+
+export function investmentPositionsFromState(state = {}) {
+  return replayInvestmentPositions(state).positions;
 }
 
 export function quoteUnitValueBrl(quote) {
