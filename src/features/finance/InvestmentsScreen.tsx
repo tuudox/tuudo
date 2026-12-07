@@ -170,7 +170,11 @@ export function InvestmentsScreen({ data,onChange }: Props) {
     group.broker=group.brokerCount>1?'Diversas corretoras':item.broker;
     group.accountId=group.brokerCount>1?undefined:group.accountId;
     group.currency=group.currency===item.currency?group.currency:'BRL';
-    group.quote=group.quote?.ticker===item.quote?.ticker?group.quote:undefined;
+    if(item.quote){
+      const incomingFetchedAt=Date.parse(item.quote.fetchedAt);
+      const currentFetchedAt=group.quote?Date.parse(group.quote.fetchedAt):NaN;
+      if(!group.quote||Number.isFinite(incomingFetchedAt)&&(!Number.isFinite(currentFetchedAt)||incomingFetchedAt>currentFetchedAt))group.quote=item.quote;
+    }
     group.costValueNative=undefined;
     return groups;
   },new Map<string,InvestmentPosition&{brokerCount:number;brokers:Set<string>}>()).values()]
