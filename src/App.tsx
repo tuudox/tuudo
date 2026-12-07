@@ -33,6 +33,7 @@ const OffshoreScreen = lazy(() => import("./features/offshore/OffshoreScreen").t
 const PodcastScreen = lazy(() => import("./features/podcast/PodcastScreen").then(m => ({ default: m.PodcastScreen })));
 import { AuthProvider } from "./features/auth/AuthContext";
 import { useAuth } from "./features/auth/auth-state";
+import { readFinancePendingWrites } from "./features/finance/finance-pending-writes";
 import { useTasks } from "./features/tasks/useTasks";
 import { readTrainingLocal } from "./features/workouts/training-cache";
 import { supabase } from "./lib/supabase";
@@ -124,6 +125,7 @@ function AppContent() {
       if(userId){
         if(readTrainingLocal(userId)?.dirty)pending++;
         try{if(localStorage.getItem(`tuudo.finance.pending.v1.${userId}`))pending++;}catch{/* Private browsing may disable local storage. */}
+        pending+=readFinancePendingWrites(userId).length;
       }
       setOfflineStatus({online:navigator.onLine,pending});
     };

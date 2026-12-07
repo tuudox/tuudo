@@ -120,6 +120,27 @@ test("home keeps quick expense entry in the sticky header", async ({
   await expect(page.getByRole("dialog", { name: "Novo lançamento" })).toBeVisible();
 });
 
+test("offline badge counts queued finance writes", async ({ page }) => {
+  const userId = "550e8400-e29b-41d4-a716-446655440077";
+  await page.addInitScript((id) => {
+    localStorage.setItem("tuudo.auth.v1", JSON.stringify({
+      access_token: "test.test.test",
+      token_type: "bearer",
+      expires_in: 3600,
+      expires_at: 4102444800,
+      refresh_token: "test-refresh",
+      user: { id, aud: "authenticated", role: "authenticated", email: "test@example.com", app_metadata: { provider: "email", providers: ["email"] }, user_metadata: {}, created_at: "2026-10-17T12:00:00.000Z" },
+    }));
+    localStorage.setItem(`tuudo.finance.pending.v1.${id}`, JSON.stringify({ state: {} }));
+    localStorage.setItem(`tuudo.finance.pending-writes.v1.${id}`, JSON.stringify([
+      { id: "budget", table: "category_budgets", onConflict: "user_id,month,category", payload: {} },
+      { id: "alerts", table: "finance_notification_preferences", onConflict: "user_id", payload: {} },
+    ]));
+  }, userId);
+  await page.goto("/");
+  await expect(page.locator(".offline-header-badge")).toHaveText("3 alterações pendentes");
+});
+
 test("installed shell serves routes offline after initial visit", async ({
   page,
   context,
