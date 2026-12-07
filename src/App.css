@@ -1721,3 +1721,4 @@ html[data-contrast="high"] .system-diagnostics li,.more-preferences,.preference-
 .today-english-action{min-height:44px}@media(max-width:560px){.today-english-action{min-height:44px}}
 .today-english-title-row .eyebrow,.today-english-meta>span{font-size:11px}
 @media(max-width:760px){.sidebar nav a{font-size:11px}}
+.today-english-meta>span{font-size:11px}

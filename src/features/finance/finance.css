@@ -1056,3 +1056,4 @@ html[data-theme="dark"] .statement-variance { border-color:#70474b; background:#
 .budget-month-picker .finance-month-choice>span { white-space:nowrap; }
 @media(max-width:380px){.budget-month-picker .finance-month-choice{font-size:.78rem!important;gap:var(--space-1)}}
 .budget-month-picker>.finance-month-choice{width:max-content!important;min-width:0!important;max-width:100%;min-height:40px;height:auto;flex:0 0 auto;white-space:nowrap}.budget-month-picker>.finance-month-choice>span{white-space:nowrap}
+.reports-hero-controls .finance-month button{width:40px;min-width:40px;height:40px;min-height:40px}
