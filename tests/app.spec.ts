@@ -68,6 +68,32 @@ test("all routes work on mobile without horizontal overflow", async ({
   await expect(page.getByRole("button", { name: "Montar sugestão do TUUDO" })).toBeVisible();
 });
 
+test("shift schedule fits narrow and desktop viewports with usable controls", async ({ page }) => {
+  for (const width of [360, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/escalas");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    const layout = await page.evaluate(() => {
+      const viewportWidth = document.documentElement.clientWidth;
+      const panels = [...document.querySelectorAll<HTMLElement>(".shift-schedule-screen > .panel")]
+        .map((element) => {
+          const rect = element.getBoundingClientRect();
+          return { left: rect.left, right: rect.right, width: rect.width };
+        });
+      const controls = [...document.querySelectorAll<HTMLElement>(
+        ".shift-back, .shift-month-nav button, .shift-profiles button, .shift-section-head button, .shift-day-actions button, .shift-actions button, .shift-empty button, .shift-export-row button, .shift-rule-actions button, .agenda-shifts-link",
+      )].map((element) => {
+        const rect = element.getBoundingClientRect();
+        return { width: rect.width, height: rect.height };
+      });
+      return { viewportWidth, scrollWidth: document.documentElement.scrollWidth, panels, controls };
+    });
+    expect(layout.scrollWidth).toBeLessThanOrEqual(layout.viewportWidth);
+    expect(layout.panels.every((panel) => panel.left >= 0 && panel.right <= layout.viewportWidth)).toBe(true);
+    expect(layout.controls.every((control) => control.width >= 40 && control.height >= 40)).toBe(true);
+  }
+});
+
 test("home keeps quick expense entry in the sticky header", async ({
   page,
 }) => {
