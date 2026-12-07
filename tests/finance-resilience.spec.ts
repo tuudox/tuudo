@@ -116,3 +116,17 @@ test('queues category budgets and budget preferences offline and synchronizes th
   await expect.poll(()=>preferenceWrites).toBeGreaterThan(0);
   await expect.poll(()=>page.evaluate(id=>localStorage.getItem(`tuudo.finance.pending-writes.v1.${id}`),userId)).toBeNull();
 });
+
+test('paginates the finance ledger in shared 20 row increments',async({page})=>{
+  await mockAccount(page);
+  const state={...demoFinance,movements:Array.from({length:25},(_,index)=>({id:`entry-${index}`,title:`Movimentação ${index+1}`,date:'2026-12-02',cents:1000,category:'Outros',type:'despesa' as const,status:'pago' as const,accountId:demoFinance.accounts[0].id}))};
+  await page.route('**/rest/v1/finance_snapshots*',route=>route.request().method()==='GET'?route.fulfill({json:{state,updated_at:'2026-11-20T10:00:00.000Z'}}):route.fulfill({json:[]}));
+  await page.goto('/financas?view=entries');
+  await expect(page.locator('.entry-row')).toHaveCount(20);
+  await page.getByRole('button',{name:'Carregar mais lançamentos (5)'}).click();
+  await expect(page.locator('.entry-row')).toHaveCount(25);
+  for(const width of [360,1920]){
+    await page.setViewportSize({width,height:900});
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  }
+});
