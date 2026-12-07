@@ -75,7 +75,7 @@ test('finance detects a concurrent account update and requires an explicit versi
   const dialog=page.getByRole('dialog',{name:'Novo lançamento'});
   await dialog.getByLabel('Descrição',{exact:true}).fill('Rascunho deste aparelho');
   await dialog.getByLabel('Valor',{exact:true}).fill('25');
-  state={...state,movements:[...state.movements,{id:'concurrent-entry',accountId:state.accounts[0].id,category:'Outros',title:'Registro do outro aparelho',date:'2026-11-20',cents:100,type:'despesa',status:'pago'}]};
+  state={...state,movements:[...state.movements,{id:'concurrent-entry',accountId:state.accounts[0].id,category:'Outros',title:'Registro do outro aparelho',date:'2026-12-02',cents:100,type:'despesa',status:'pago'}]};
   stamp=newStamp;
   await dialog.getByRole('button',{name:'Salvar lançamento'}).click();
   await expect(page.getByRole('heading',{name:'Rascunho deste aparelho'})).toBeVisible();
