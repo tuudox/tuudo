@@ -1,4 +1,5 @@
 import {expect,test} from '@playwright/test';
+import {emptyFinance} from '../src/features/finance/finance-data';
 
 test('Today follows the approved English, week and water layout without the rejected progress hero',async({page})=>{
   await page.addInitScript(()=>sessionStorage.setItem('tuudo.demo','true'));
@@ -41,13 +42,14 @@ test('Today keeps empty tasks truthful and respects an existing light preference
   });
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('data-theme','light');
-  await expect(page.getByText('Tudo em dia. Use a captura rápida para adicionar uma nova tarefa.')).toBeVisible();
+  await expect(page.getByText('Tudo em dia. Use Nova tarefa para adicionar uma tarefa.')).toBeVisible();
   await expect(page.getByRole('progressbar',{name:/tarefas concluídas/})).toHaveCount(0);
   await page.getByRole('button',{name:'Adicionar tarefa',exact:true}).click();
   await page.getByLabel('Sua tarefa ou ideia').fill('Primeiro passo');
   await page.getByRole('button',{name:'Guardar ideia',exact:true}).click();
   await expect(page.getByRole('button',{name:'Primeiro passo',exact:true})).toHaveAttribute('aria-pressed','false');
   await page.getByRole('button',{name:'Primeiro passo',exact:true}).click();
+  await page.locator('details.task-history > summary').click();
   await expect(page.getByRole('button',{name:'Primeiro passo',exact:true})).toHaveAttribute('aria-pressed','true');
   await expect(page.getByText('Histórico de concluídas')).toBeVisible();
 });
@@ -75,10 +77,12 @@ test('signed-in Today renders the existing account balance and does not copy moc
   });
   await page.route('https://iqsuankjqwpklwvlnfgy.supabase.co/**',route=>route.fulfill({json:[]}));
   await page.route('**/rest/v1/tasks**',route=>route.fulfill({json:[{id:'task-1',title:'Tarefa da conta',done:true,version:1},{id:'task-2',title:'Próximo passo da conta',done:false,version:1}]}));
-  await page.route('**/rest/v1/finance_snapshots**',route=>route.fulfill({json:{state:{accounts:[{currency:'BRL',balance:354321},{currency:'USD',balance:90000},{currency:'BRL',balance:10000}]}}}));
+  const snapshot={...emptyFinance,imported:true,accounts:[{id:'brl-a',name:'Conta principal',currency:'BRL',balance:354321},{id:'usd-a',name:'Conta internacional',currency:'USD',balance:90000},{id:'brl-b',name:'Outra conta',currency:'BRL',balance:10000}]};
+  await page.route('**/rest/v1/finance_snapshots**',route=>route.fulfill({json:{state:snapshot}}));
   await page.route('**/functions/v1/google-calendar',route=>route.fulfill({json:{connected:false}}));
   await page.route('https://accounts.google.com/**',route=>route.fulfill({contentType:'text/javascript',body:''}));
   await page.goto('/');
+  await page.locator('details.task-history > summary').click();
   await expect(page.getByRole('button',{name:'Tarefa da conta',exact:true})).toHaveAttribute('aria-pressed','true');
   await expect(page.locator('.today-finance .amount')).toHaveText('R$ 3.643,21');
   await expect(page.getByText('Revisão do projeto',{exact:true})).toHaveCount(0);

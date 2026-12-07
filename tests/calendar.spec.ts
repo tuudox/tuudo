@@ -65,8 +65,9 @@ async function setup(page:Page,scenario:'success'|'denied'|'oauth-invalid-client
   return {getAccessCalls:()=>accessCalls};
 }
 test('Google calendar keeps Today focused on events and puts connection controls in Agenda',async({page})=>{
+  const connectGoogle=()=>page.getByRole('region',{name:'Google Agenda'}).getByRole('button',{name:'Conectar Google Agenda',exact:true});
   const {getAccessCalls}=await setup(page);await page.setViewportSize({width:390,height:844});await page.goto('/agenda');
-  await page.getByRole('button',{name:'Conectar Google Agenda',exact:true}).click();
+  await connectGoogle().click();
   await expect(page.getByRole('heading',{name:'Compromisso de teste',exact:true})).toBeVisible();
   await page.getByText('Calendários exibidos · 1',{exact:true}).click();
   await page.getByLabel('Trabalho',{exact:true}).check();
@@ -88,25 +89,27 @@ test('Google calendar keeps Today focused on events and puts connection controls
   await expect(page.getByText('Calendários exibidos · 2',{exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Desconectar Google Agenda',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Compromisso de teste',exact:true})).toHaveCount(0);
-  await page.getByRole('button',{name:'Conectar Google Agenda',exact:true}).click();
+  await connectGoogle().click();
   await expect(page.getByRole('heading',{name:'Compromisso de teste',exact:true})).toBeVisible();
   await page.clock.fastForward(3600_000);
   await expect.poll(getAccessCalls).toBeGreaterThan(2);
   await expect(page.getByRole('heading',{name:'Compromisso de teste',exact:true})).toBeVisible();
 });
 test('denied consent leaves events hidden and offers another attempt',async({page})=>{
+  const connectGoogle=()=>page.getByRole('region',{name:'Google Agenda'}).getByRole('button',{name:'Conectar Google Agenda',exact:true});
   await setup(page,'denied');await page.goto('/agenda');
-  await page.getByRole('button',{name:'Conectar Google Agenda',exact:true}).click();
+  await connectGoogle().click();
   await expect(page.getByRole('alert')).toContainText('O Google não concluiu a autorização');
-  await expect(page.getByRole('button',{name:'Conectar Google Agenda',exact:true})).toBeEnabled();
+  await expect(connectGoogle()).toBeEnabled();
   await expect(page.getByRole('heading',{name:'Compromisso de teste',exact:true})).toHaveCount(0);
 });
 
 test('shows a safe, specific message when Google rejects the OAuth client secret',async({page})=>{
+  const connectGoogle=()=>page.getByRole('region',{name:'Google Agenda'}).getByRole('button',{name:'Conectar Google Agenda',exact:true});
   await setup(page,'oauth-invalid-client');await page.goto('/agenda');
-  await page.getByRole('button',{name:'Conectar Google Agenda',exact:true}).click();
+  await connectGoogle().click();
   await expect(page.getByRole('alert')).toContainText('Confira se o segredo pertence ao mesmo cliente OAuth Web');
-  await expect(page.getByRole('button',{name:'Conectar Google Agenda',exact:true})).toBeEnabled();
+  await expect(connectGoogle()).toBeEnabled();
 });
 
 test('Agenda creates, edits and removes a TUUDO commitment',async({page})=>{
@@ -152,9 +155,10 @@ test('Today shows TUUDO commitments even when Google has no events',async({page}
 });
 
 test('calendar restores a valid token after reload without requesting Google authorization',async({page})=>{
+  const connectGoogle=()=>page.getByRole('region',{name:'Google Agenda'}).getByRole('button',{name:'Conectar Google Agenda',exact:true});
   await setup(page);
   await page.goto('/agenda');
-  await page.getByRole('button',{name:'Conectar Google Agenda',exact:true}).click();
+  await connectGoogle().click();
   await expect(page.getByRole('heading',{name:'Compromisso de teste',exact:true})).toBeVisible();
   await page.route('https://accounts.google.com/gsi/client',route=>route.fulfill({contentType:'text/javascript',body:'window.google={accounts:{oauth2:{initCodeClient:()=>{throw new Error("Unexpected authorization after reload")}}}};'}));
   await page.reload();
@@ -162,5 +166,5 @@ test('calendar restores a valid token after reload without requesting Google aut
   await expect(page.getByRole('button',{name:'Conectar Google Agenda',exact:true})).toHaveCount(0);
   await page.getByRole('button',{name:'Desconectar Google Agenda',exact:true}).click();
   await page.reload();
-  await expect(page.getByRole('button',{name:'Conectar Google Agenda',exact:true})).toBeVisible();
+  await expect(connectGoogle()).toBeVisible();
 });

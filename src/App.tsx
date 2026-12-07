@@ -232,7 +232,7 @@ function AppContent() {
       )}
       {!loading && !error && openTasks.length === 0 && (
         <p className="empty-tasks">
-          Tudo em dia. Use a captura rápida para adicionar uma nova tarefa.
+          Tudo em dia. Use Nova tarefa para adicionar uma tarefa.
         </p>
       )}
       {openTasks.map((t) => (
