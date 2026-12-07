@@ -435,7 +435,7 @@ function AppContent() {
                 <section className="panel module goals-empty">
                   <Target />
                   <span className="eyebrow">TREINOS · METAS</span><h2>Metas de treino</h2>
-                  <p>Esta subseção reúne seus objetivos mensuráveis, cardio e medidas, dentro do módulo Treinos.</p><NavLink className="primary" to="/treinos?view=legacy#workout-targets-title">Abrir metas em Treinos</NavLink>
+                  <p>Esta subseção reúne seus objetivos mensuráveis, cardio e medidas, dentro do módulo Treinos.</p><NavLink className="primary" to="/treinos#workout-targets-title">Abrir metas em Treinos</NavLink>
                 </section>
               }
             />
