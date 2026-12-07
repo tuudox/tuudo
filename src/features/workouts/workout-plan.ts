@@ -115,7 +115,7 @@ export function createTrainingPlan(profile: TrainingProfile, generatedAt = new D
   const reps = profile.goal === 'strength' ? '5–8' : profile.goal === 'hypertrophy' ? '8–12' : '8–15';
   const restSeconds = profile.goal === 'strength' ? 120 : 90;
   const days = Array.from({ length: count }, (_, index) => {
-    const weekday = index;
+    const weekday = profile.weekdays[index];
     const targets = template.targets[index];
     const priorities = targets.filter(item => profile.focus.includes(item));
     const orderedTargets = [...priorities, ...targets.filter(item => !priorities.includes(item))];

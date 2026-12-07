@@ -317,7 +317,7 @@ html[data-theme="dark"] .projection-value-balance { color:#b9e5f1; }
 @media(max-width:520px) { .entry-delete-dialog { padding:var(--space-4); } .entry-delete-dialog .modal-actions { display:grid; grid-template-columns:1fr; } .entry-delete-dialog .modal-actions button { justify-content:center; } }
 @media(max-width:800px) { .pending-entries .entries-filters { grid-template-columns:minmax(0,1fr); }.pending-entries .entries-filters .finance-search { grid-column:auto; } }
 @media(max-width:600px) { .entries-screen>.finance-section-title { align-items:stretch; } .finance-views button { padding:var(--space-2) var(--space-2); font-size:13px; } .entry-form-grid { grid-template-columns:1fr; } .entry-row>strong { font-size:14px; } }
-@media(max-width:600px) { .entries-screen:not(.pending-entries) .entries-filters { grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--space-2) var(--space-2); } .entries-screen:not(.pending-entries) .entries-filters>label:first-child,.entries-screen:not(.pending-entries) .entries-filters .finance-search { grid-column:1/-1; } .entries-screen:not(.pending-entries) .entries-filters>label:not(.finance-search)>:is(input,select) { height:42px; padding:var(--space-2) var(--space-2); } .entries-screen:not(.pending-entries) .entries-filters>label { gap:var(--space-1); font-size:13px; } }
+@media(max-width:600px) { .entries-screen:not(.pending-entries) .entries-filters { grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--space-2) var(--space-2); } .entries-screen:not(.pending-entries) .entries-filters .finance-search { grid-column:1/-1; } .entries-screen:not(.pending-entries) .entries-filters>label:not(.finance-search)>:is(input,select) { height:42px; padding:var(--space-2) var(--space-2); } .entries-screen:not(.pending-entries) .entries-filters>label { gap:var(--space-1); font-size:13px; } }
 .entries-filters .finance-search { display:flex; align-items:center; gap:var(--space-2); }
 .entry-modal { padding:var(--space-6); }
 .entry-modal .modal-actions { position:sticky; bottom:-24px; background:var(--surface); padding:var(--space-4) 0; border-top:1px solid var(--line); }
@@ -542,7 +542,8 @@ html[data-theme="dark"] .expense-heatmap-day.level-4,html[data-theme="dark"] .ex
 .investment-list .card-open-target { cursor:pointer; }
 .investment-list article:has(.card-open-target:hover) { border-color:var(--mineral); }
 .investment-list .investment-asset-actions { position:relative; z-index:2; width:fit-content; }
-.investment-main { display:grid; min-width:0; gap:var(--space-1); }
+.investment-main { display:grid; grid-template-rows:26px 4.05em auto auto; min-width:0; gap:var(--space-1); }
+.investment-main > b { min-width:0; height:26px; line-height:26px; overflow:hidden; }
 .investment-main > span:first-of-type { display:-webkit-box; height:4.05em; overflow:hidden; -webkit-box-orient:vertical; -webkit-line-clamp:3; line-height:1.35; }
 .investment-main strong { margin-top:5px; font-size:1.08rem; }
 .investment-list .investment-main > strong { width:max-content; max-width:100%; white-space:nowrap; overflow-wrap:normal; word-break:normal; font-size:clamp(.88rem,4vw,1.08rem); font-variant-numeric:tabular-nums; }

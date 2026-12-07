@@ -10,10 +10,10 @@ const profile = {
   experience: 'intermediate' as const,
 };
 
-test('creates a four-workout upper/lower sequence independent of weekdays', () => {
+test('creates a four-workout upper/lower sequence on the selected weekdays', () => {
   const plan = createTrainingPlan({ ...profile, focus: [...profile.focus] }, '2026-10-18T00:00:00.000Z');
   expect(plan.split).toBe('Superior e inferior · 4 dias');
-  expect(plan.days.map(day => day.weekday)).toEqual([0, 1, 2, 3]);
+  expect(plan.days.map(day => day.weekday)).toEqual(profile.weekdays);
   expect(plan.days[0].exercises.every(exercise => exercise.sets >= 3 && exercise.reps === '5–8')).toBe(true);
   expect(validateTrainingPlan(plan)).toEqual(plan);
 });
@@ -101,7 +101,7 @@ test('supports a seven-workout target while keeping sequence slots separate from
 test('rejects profile and plan day mismatches', () => {
   expect(() => createTrainingPlan({ ...profile, frequency: 8, weekdays: [1, 2] })).toThrow('2 a 7');
   const plan = createTrainingPlan({ ...profile, focus: [...profile.focus] }, '2026-10-18T00:00:00.000Z');
-  plan.days[0].weekday = 1;
+  plan.days[0].weekday = 0;
   expect(() => validateTrainingPlan(plan)).toThrow('não correspondem');
 });
 
