@@ -570,6 +570,12 @@ html[data-theme="dark"] .expense-heatmap-day.level-4,html[data-theme="dark"] .ex
 .investment-opening-position p { margin:0; color:var(--muted); font-size:.86rem; }
 @media(max-width:720px) { .reports-cards strong { font-size:1.08rem; } .investment-accounts-table tbody { font-size:.85rem; } }
 .investment-hero-action { display:grid; justify-items:end; gap:18px; color:#f2ce63; }
+.investment-podcast-link { display:flex; align-items:center; gap:10px; min-width:min(100%,260px); max-width:100%; padding:10px 12px; border:1px solid var(--line); border-radius:var(--radius-md); color:var(--mineral); background:var(--surface); text-decoration:none; }
+.investment-podcast-link span { display:grid; gap:2px; min-width:0; text-align:left; }
+.investment-podcast-link strong { color:var(--ink); font-size:.83rem; }
+.investment-podcast-link small { color:var(--muted); font-size:.73rem; }
+.investment-podcast-link:hover { background:var(--surface-soft); }
+.investment-podcast-link:focus-visible { outline:3px solid var(--mineral); outline-offset:2px; }
 .investment-add,.investment-operations-panel .finance-section-title>button { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:42px; padding:9px 13px; border:1px solid rgba(255,255,255,.34); border-radius:var(--radius-md); color:var(--deep); background:#f2ce63; font-family:inherit; font-size:.88rem; font-weight:600; cursor:pointer; }
 .investment-overview article>span { display:flex; align-items:center; gap:7px; }
 .investment-overview { grid-template-columns:repeat(4,minmax(0,1fr)); }

@@ -270,6 +270,7 @@ test('investment screen refreshes stale quotes only on request and shows per-ass
   await page.goto('/financas');
   await page.locator('.finance-mobile-menu summary').click();
   await page.locator('.finance-mobile-menu-list').getByRole('button',{name:'Patrimônio'}).click();
+  await expect(page.getByRole('link',{name:/Investimentos em Foco/})).toHaveAttribute('href','/podcast');
   await expect(page.getByRole('button',{name:'Atualizar cotações'})).toBeEnabled();
   await expect(page.locator('.investment-list')).toContainText('Cotação de 17/10/2026 · desatualizada');
   await expect(page.locator('.investment-quote-controls')).not.toContainText('1 ativo atualizado');
