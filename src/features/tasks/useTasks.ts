@@ -62,7 +62,7 @@ export function useTasks(userId: string | undefined) {
     return () => {window.clearTimeout(timeout);abort.abort();};
   }, [userId, revision]);
   async function change(operation: () => Promise<Task[]>) {
-    if (locked.current || loading || error) return false;
+    if (locked.current || loading) return false;
     locked.current = true;
     setBusy(true);
     setError("");
