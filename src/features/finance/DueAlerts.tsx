@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Bell, BellOff, CalendarClock, CreditCard, ReceiptText, SlidersHorizontal } from 'lucide-react';
-import { money, type FinanceData } from './finance-data';
+import { type FinanceData } from './finance-data';
 import { confirmDueBillPayment, dueStatus, type DueAlert } from './due-alerts';
 import { InvoicePaymentDialog } from './InvoiceReconciliation';
 import type { DueAlertPreferences } from './due-alert-preferences';
 import { supabase } from '../../lib/supabase';
+import { MoneyValue } from './MoneyValue';
 
 type PushState = 'checking' | 'off' | 'on' | 'working' | 'unsupported' | 'signed-out' | 'ios-install' | 'error';
 
@@ -109,7 +110,7 @@ function ConfirmBillDialog({ data, alert, onChange, onClose }: { data: FinanceDa
     }}>
       <h2 id="due-bill-title">Confirmar pagamento</h2>
       <p>{alert.title} · {alert.dueDate.split('-').reverse().join('/')}</p>
-      <dl className="due-bill-confirmation"><div><dt>Valor registrado</dt><dd>{money(alert.cents, alert.currency)}</dd></div><div><dt>Conta debitada</dt><dd>{account?.name || 'Conta não encontrada'}</dd></div></dl>
+      <dl className="due-bill-confirmation"><div><dt>Valor registrado</dt><dd><MoneyValue cents={alert.cents} currency={alert.currency} /></dd></div><div><dt>Conta debitada</dt><dd>{account?.name || 'Conta não encontrada'}</dd></div></dl>
       <p className="entry-notice">Ao confirmar, o lançamento será marcado como pago e o saldo da conta será atualizado uma vez.</p>
       {error && <p role="alert" className="form-error">{error}</p>}
       <div className="modal-actions"><button className="capture" type="button" onClick={onClose}>Cancelar</button><button className="primary" disabled={!account}>Confirmar como pago</button></div>
@@ -143,7 +144,7 @@ export function DueAlerts({ alerts, data, currency, preferences, userId, onPrefe
           <span className="due-alerts-kind" aria-hidden="true">{alert.kind === 'card' ? <CreditCard size={18}/> : <ReceiptText size={18}/>}</span>
           <span className="due-alerts-description"><strong>{alert.title}</strong><small>{alert.detail}</small></span>
           <span className="due-alerts-date"><strong>{dueStatus(alert.daysUntilDue)}</strong><small>{formatter.format(new Date(`${alert.dueDate}T12:00:00`))}</small></span>
-          <strong className="due-alerts-amount">{money(alert.cents, alert.currency)}</strong>
+          <strong className="due-alerts-amount"><MoneyValue cents={alert.cents} currency={alert.currency} /></strong>
           <div className="due-alerts-actions">
             <button type="button" className="capture due-alerts-pay" aria-label={`Pagar ${alert.title}`} onClick={() => setPaying(alert)}>{alert.kind === 'card' ? 'Pagar fatura' : 'Marcar como paga'}</button>
             <button type="button" className="due-alerts-open" aria-label={`Abrir ${alert.title}`} onClick={() => onOpen(alert)}><ArrowRight size={17}/></button>

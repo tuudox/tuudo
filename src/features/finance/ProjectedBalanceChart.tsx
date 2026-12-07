@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { money, projectBalance, type FinanceData } from './finance-data';
 import { currentSaoPauloMonth, monthlyFlowTotals } from './reports-data';
+import { MoneyValue } from './MoneyValue';
 
 type Props = { data: FinanceData; month: string; currency: string; accountIds: Set<string> };
 type Point = { month: string; income: number; expense: number; projected: number };
@@ -49,8 +50,8 @@ export function ProjectedBalanceChart({ data, month, currency, accountIds }: Pro
     </div>
     <div className="projection-chart-selected" aria-live="polite">
       <div className="projection-chart-selected-heading"><span className="projection-chart-selected-month">{monthName(selected.month, true)}</span><span className="projection-chart-forecast-tag">{selected.month > currentSaoPauloMonth() ? 'PREVISTO' : 'REALIZADO + PENDENTE'}</span></div>
-      <div className="projection-chart-balance-summary"><span>Saldo no fim do mês</span><strong>{money(selected.projected, currency)}</strong></div>
-      <div className="projection-chart-flow-summary"><article className="projection-value-income"><span><i className="income"/>Receitas no mês</span><b>{money(selected.income, currency)}</b></article><article className="projection-value-expense"><span><i className="expense"/>Despesas no mês</span><b>{money(selected.expense, currency)}</b></article></div>
+      <div className="projection-chart-balance-summary"><span>Saldo no fim do mês</span><strong><MoneyValue cents={selected.projected} currency={currency} /></strong></div>
+      <div className="projection-chart-flow-summary"><article className="projection-value-income"><span><i className="income"/>Receitas no mês</span><b><MoneyValue cents={selected.income} currency={currency} /></b></article><article className="projection-value-expense"><span><i className="expense"/>Despesas no mês</span><b><MoneyValue cents={selected.expense} currency={currency} /></b></article></div>
     </div>
     <div className="projection-chart-switch" role="group" aria-label="Tipo de gráfico">
       <button type="button" aria-pressed={chartMode === 'flow'} className={chartMode === 'flow' ? 'active' : ''} onClick={() => setChartMode('flow')}>Entradas e saídas</button>
@@ -79,7 +80,7 @@ export function ProjectedBalanceChart({ data, month, currency, accountIds }: Pro
       </svg>}
     </div>
     <div className="projection-chart-months" role="group" aria-label="Selecione um mês para consultar os valores">{points.map((point,index)=><button type="button" key={point.month} aria-pressed={index===selectedMonth} aria-label={`Ver ${monthName(point.month,true)}`} onClick={()=>setSelectedMonth(index)}>{monthName(point.month)}</button>)}</div>
-    <details className="projection-chart-values"><summary>Ver valores dos outros meses</summary><div className="projection-chart-table-wrap"><table><thead><tr><th>Mês</th><th>Receitas</th><th>Despesas</th><th>Saldo projetado</th></tr></thead><tbody>{points.map(point=><tr key={point.month}><th scope="row">{monthName(point.month,true)}</th><td className="projection-value-income">{money(point.income,currency)}</td><td className="projection-value-expense">{money(point.expense,currency)}</td><td className={point.projected<0?'projection-value-expense':'projection-value-balance'}>{money(point.projected,currency)}</td></tr>)}</tbody></table></div></details>
+    <details className="projection-chart-values"><summary>Ver valores dos outros meses</summary><div className="projection-chart-table-wrap"><table><thead><tr><th>Mês</th><th>Receitas</th><th>Despesas</th><th>Saldo projetado</th></tr></thead><tbody>{points.map(point=><tr key={point.month}><th scope="row">{monthName(point.month,true)}</th><td className="projection-value-income"><MoneyValue cents={point.income} currency={currency} /></td><td className="projection-value-expense"><MoneyValue cents={point.expense} currency={currency} /></td><td className={point.projected<0?'projection-value-expense':'projection-value-balance'}><MoneyValue cents={point.projected} currency={currency} /></td></tr>)}</tbody></table></div></details>
     <details className="projection-chart-method"><summary>Como calculamos</summary><p>O saldo parte dos saldos cadastrados e considera pendências e faturas associadas às contas selecionadas. Transferências entram no saldo, mas não são classificadas como receita ou despesa.</p></details>
   </section>;
 }

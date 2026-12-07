@@ -4,6 +4,7 @@ import { money, type FinanceData } from './finance-data';
 import { analyzeMonth, dailyExpenses, monthLabel, shiftReportMonth } from './reports-data';
 import { areValuesHidden } from '../../preferences/ui-preferences';
 import { FinanceMonthPicker } from './FinanceMonthPicker';
+import { MoneyValue } from './MoneyValue';
 
 type Props = { data: FinanceData; month: string; currency: string; userId?: string };
 
@@ -67,12 +68,12 @@ export function ReportsScreen({ data, month: initialMonth, currency: initialCurr
     </header>
 
     <div className="reports-cards reports-overview">
-      <article><span><ArrowDownLeft size={16}/> Entradas registradas</span><strong>{money(current.income, currency)}</strong><small>Inclui lançamentos pendentes · {money(current.accountIncome, currency)} em contas{current.dividends ? ` · ${money(current.dividends)} em proventos` : ''}</small></article>
-      <article><span><ArrowUpRight size={16}/> Saídas registradas</span><strong>{money(current.expenses, currency)}</strong><small>Inclui despesas pendentes · {money(current.accountExpenses, currency)} em contas{currency === 'BRL' ? ` · ${money(current.cardExpenses)} em compras no cartão` : ''}</small></article>
-      <article className={net < 0 ? 'reports-negative' : 'reports-positive'}><span>{net < 0 ? <TrendingDown size={16}/> : <TrendingUp size={16}/>} Resultado registrado</span><strong>{money(net, currency)}</strong><small>Inclui valores pendentes; consulte o impacto pendente e a projeção de caixa</small></article>
-      <article><span><WalletCards size={16}/> Impacto pendente</span><strong>{money(current.pendingNet, currency)}</strong><small>{money(current.pendingExpenses - current.pendingCardExpenses, currency)} a pagar em contas · {money(current.pendingCardExpenses, currency)} em faturas · {money(current.pendingIncome, currency)} a receber</small></article>
+      <article><span><ArrowDownLeft size={16}/> Entradas registradas</span><strong><MoneyValue cents={current.income} currency={currency} /></strong><small>Inclui lançamentos pendentes · <MoneyValue cents={current.accountIncome} currency={currency} /> em contas{current.dividends ? ` · ${money(current.dividends)} em proventos` : ''}</small></article>
+      <article><span><ArrowUpRight size={16}/> Saídas registradas</span><strong><MoneyValue cents={current.expenses} currency={currency} /></strong><small>Inclui despesas pendentes · <MoneyValue cents={current.accountExpenses} currency={currency} /> em contas{currency === 'BRL' ? ` · ${money(current.cardExpenses)} em compras no cartão` : ''}</small></article>
+      <article className={net < 0 ? 'reports-negative' : 'reports-positive'}><span>{net < 0 ? <TrendingDown size={16}/> : <TrendingUp size={16}/>} Resultado registrado</span><strong><MoneyValue cents={net} currency={currency} /></strong><small>Inclui valores pendentes; consulte o impacto pendente e a projeção de caixa</small></article>
+      <article><span><WalletCards size={16}/> Impacto pendente</span><strong><MoneyValue cents={current.pendingNet} currency={currency} /></strong><small><MoneyValue cents={current.pendingExpenses - current.pendingCardExpenses} currency={currency} /> a pagar em contas · <MoneyValue cents={current.pendingCardExpenses} currency={currency} /> em faturas · <MoneyValue cents={current.pendingIncome} currency={currency} /> a receber</small></article>
     </div>
-    {(current.reimbursableExpenses>0||current.reimbursementReceived>0||current.reimbursementPending>0)&&<p className="report-reimbursement-note">Despesas reembolsáveis ficam fora dos gastos pessoais: {money(current.reimbursableExpenses,currency)} em despesas · {money(current.reimbursementReceived,currency)} recebidos · {money(current.reimbursementPending,currency)} pendentes de reembolso.</p>}
+    {(current.reimbursableExpenses>0||current.reimbursementReceived>0||current.reimbursementPending>0)&&<p className="report-reimbursement-note">Despesas reembolsáveis ficam fora dos gastos pessoais: <MoneyValue cents={current.reimbursableExpenses} currency={currency} /> em despesas · <MoneyValue cents={current.reimbursementReceived} currency={currency} /> recebidos · <MoneyValue cents={current.reimbursementPending} currency={currency} /> pendentes de reembolso.</p>}
 
     <section className="panel report-panel expense-heatmap-panel" aria-labelledby="expense-heatmap-title">
       <div className="finance-section-title"><div><h3 id="expense-heatmap-title"><CalendarDays size={18}/> Mapa de gastos</h3><p>Cada dia mostra o total de despesas em {monthLabel(month)} · {currency}.</p></div><span>{dailySpending.length} dias com lançamentos</span></div>
@@ -90,7 +91,7 @@ export function ReportsScreen({ data, month: initialMonth, currency: initialCurr
         })}
       </div>
       <div className="expense-heatmap-footer"><div className="expense-heatmap-legend" aria-label="Intensidade dos gastos"><span>Menos</span>{[0, 1, 2, 3, 4].map(level => <i key={level} className={`level-${level}`} aria-hidden="true"/>)}<span>Mais</span></div><p>Inclui despesas pagas e pendentes em contas e compras no cartão pela data da compra. Pagamentos de faturas não são contados novamente.</p></div>
-      <div className="expense-heatmap-detail" aria-live="polite"><div><h4>{new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(`${selectedHeatmapDate}T12:00:00`))}</h4><strong>{money(selectedHeatmapDay?.cents ?? 0, currency)}</strong></div>{selectedHeatmapDay?.entries.length ? <ul>{selectedHeatmapDay.entries.map(entry => <li key={entry.id}><span><b>{entry.title}</b><small>{entry.category} · {entry.source}</small></span><strong className={entry.cents < 0 ? 'is-credit' : ''}>{entry.cents < 0 ? '− ' : ''}{money(Math.abs(entry.cents), currency)}</strong></li>)}</ul> : <p>Sem despesas registradas neste dia.</p>}</div>
+      <div className="expense-heatmap-detail" aria-live="polite"><div><h4>{new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(`${selectedHeatmapDate}T12:00:00`))}</h4><strong><MoneyValue cents={selectedHeatmapDay?.cents ?? 0} currency={currency} /></strong></div>{selectedHeatmapDay?.entries.length ? <ul>{selectedHeatmapDay.entries.map(entry => <li key={entry.id}><span><b>{entry.title}</b><small>{entry.category} · {entry.source}</small></span><strong className={entry.cents < 0 ? 'is-credit' : ''}>{entry.cents < 0 ? '− ' : ''}<MoneyValue cents={Math.abs(entry.cents)} currency={currency} /></strong></li>)}</ul> : <p>Sem despesas registradas neste dia.</p>}</div>
     </section>
 
     <div className="reports-grid">
@@ -106,16 +107,16 @@ export function ReportsScreen({ data, month: initialMonth, currency: initialCurr
 
       <section className="panel report-panel report-comparison-panel" aria-labelledby="report-comparison-title">
         <div className="finance-section-title"><div><h3 id="report-comparison-title">Comparado ao mês anterior</h3><p>{monthLabel(previousMonth, { month: 'long' })} → {monthLabel(month, { month: 'long' })}</p></div></div>
-        <div className="report-comparison-value"><span>Variação das despesas</span><strong className={expenseChange > 0 ? 'is-negative' : 'is-positive'}>{expenseChange > 0 ? '+' : expenseChange < 0 ? '−' : ''}{money(Math.abs(expenseChange), currency)}</strong></div>
+        <div className="report-comparison-value"><span>Variação das despesas</span><strong className={expenseChange > 0 ? 'is-negative' : 'is-positive'}>{expenseChange > 0 ? '+' : expenseChange < 0 ? '−' : ''}<MoneyValue cents={Math.abs(expenseChange)} currency={currency} /></strong></div>
         <p>{expenseChangePercent === null ? 'Ainda não há despesas no mês anterior para comparar.' : `${Math.abs(expenseChangePercent)}% ${expenseChange > 0 ? 'a mais' : expenseChange < 0 ? 'a menos' : 'sem mudança'} que no mês anterior.`}</p>
         <div className="report-comparison-track" aria-hidden="true"><i style={{ width: `${Math.min(100, current.expenses / Math.max(1, current.expenses, previous.expenses) * 100)}%` }}/></div>
-        <small>Atual: {money(current.expenses, currency)} · Anterior: {money(previous.expenses, currency)}</small>
-        {categoryChanges.length > 0 && <div className="report-category-changes"><h4>Maiores mudanças por categoria</h4>{categoryChanges.map(item => <div key={item.category}><span>{item.category}</span><b className={item.cents > 0 ? 'is-negative' : 'is-positive'}>{item.cents > 0 ? '+' : '−'}{money(Math.abs(item.cents), currency)}</b></div>)}<small>Diferença entre os valores registrados nos dois meses.</small></div>}
+        <small>Atual: <MoneyValue cents={current.expenses} currency={currency} /> · Anterior: <MoneyValue cents={previous.expenses} currency={currency} /></small>
+        {categoryChanges.length > 0 && <div className="report-category-changes"><h4>Maiores mudanças por categoria</h4>{categoryChanges.map(item => <div key={item.category}><span>{item.category}</span><b className={item.cents > 0 ? 'is-negative' : 'is-positive'}>{item.cents > 0 ? '+' : '−'}<MoneyValue cents={Math.abs(item.cents)} currency={currency} /></b></div>)}<small>Diferença entre os valores registrados nos dois meses.</small></div>}
       </section>
 
       {currency === 'BRL' && (current.investmentBuys || current.investmentSales || current.dividends) ? <section className="panel report-panel report-investment-panel" aria-labelledby="report-investment-title">
         <div className="finance-section-title"><div><h3 id="report-investment-title">Movimentos de investimentos</h3><p>Operações registradas no período · valores convertidos para reais</p></div></div>
-        <dl><div><dt>Compras de ativos</dt><dd>{money(current.investmentBuys)}</dd></div><div><dt>Vendas de ativos</dt><dd>{money(current.investmentSales)}</dd></div><div><dt>Dividendos e rendimentos</dt><dd>{money(current.dividends)}</dd></div></dl>
+        <dl><div><dt>Compras de ativos</dt><dd><MoneyValue cents={current.investmentBuys} /></dd></div><div><dt>Vendas de ativos</dt><dd><MoneyValue cents={current.investmentSales} /></dd></div><div><dt>Dividendos e rendimentos</dt><dd><MoneyValue cents={current.dividends} /></dd></div></dl>
         <small>Compras e vendas ficam separadas das despesas de consumo. Proventos entram nas receitas da análise e creditam a conta de caixa escolhida.</small>
       </section> : null}
     </div>
