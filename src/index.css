@@ -82,6 +82,13 @@ a {
 button {
   cursor: pointer;
 }
+button:disabled,
+input:disabled,
+select:disabled,
+textarea:disabled,
+[aria-disabled="true"] { cursor: not-allowed; }
+button:disabled { opacity: .58; }
+button:disabled:hover { transform: none; }
 a {
   color: inherit;
   text-decoration: none;
@@ -147,10 +154,10 @@ html:not([data-theme="dark"]) .quick-workout-builder .eyebrow { color: #a84e00; 
 html:not([data-theme="dark"]) .workout-jump a:hover,
 html:not([data-theme="dark"]) .workout-jump a:focus-visible { color: #9b4600; }
 html:not([data-theme="dark"]) .workout-mockup .wm-module-head h1 { color: #142f3d; }
-html:not([data-theme="dark"]) .today-water-actions button { color: #edf3f5; }
-html:not([data-theme="dark"]) .today-english-card h2 { color: #edf3f5; }
-html:not([data-theme="dark"]) .today-english-card p { color: #c2d1d8; }
-html:not([data-theme="dark"]) .today-english-card .eyebrow { color: #c7b5ff; }
+html:not([data-theme="dark"]) .today-water-actions button { color: #142f3d; }
+html:not([data-theme="dark"]) .today-english-card h2 { color: #142f3d; }
+html:not([data-theme="dark"]) .today-english-card p { color: #526776; }
+html:not([data-theme="dark"]) .today-english-card .eyebrow { color: #6444a8; }
 html:not([data-theme="dark"]) .global-search-trigger,
 html:not([data-theme="dark"]) .header-actions .account-exit { color: #142f3d; }
 html[data-theme="dark"] .primary { color:var(--deep); }

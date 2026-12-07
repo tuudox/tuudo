@@ -28,7 +28,7 @@
 .agenda-item-workout,.agenda-item-cardio{grid-template-columns:42px minmax(0,1fr) auto}
 .agenda-item-time{font-variant-numeric:tabular-nums;font-weight:700;color:var(--signal);text-align:center}
 .agenda-item-icon{width:40px;height:40px;border-radius:var(--radius-md);background:color-mix(in srgb,var(--signal) 15%,var(--canvas));color:var(--signal);display:grid;place-items:center}
-.agenda-item-type{font-size:10px;letter-spacing:.1em;font-weight:700;color:var(--muted)}
+.agenda-item-type{font-size:11px;letter-spacing:.1em;font-weight:700;color:var(--muted)}
 .agenda-item h4{font-size:16px;margin:4px 0;color:var(--ink);overflow-wrap:anywhere}
 .agenda-item p{font-size:13px;line-height:1.4;margin:0;color:var(--muted);overflow-wrap:anywhere}
 .agenda-item a{display:inline-block;margin-top:7px;color:var(--signal);font-size:13px}

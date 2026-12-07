@@ -125,3 +125,22 @@ Use direct Brazilian Portuguese labels and specific action verbs. Currency uses 
 - **Do:** Preserve readable contrast on both light and dark surfaces.
 - **Don't:** Hide critical navigation behind a mobile drawer.
 - **Don't:** Make routine data cards look like promotional banners.
+
+## Audit follow-up — 7 December 2026
+
+The primary action is defined once in `src/App.css` and uses the active app accent. The workout area keeps its deliberate orange variant. The `DESIGN.md` palette and typography choices above match the canonical tokens in `src/index.css`.
+
+The CSS scan below uses the same regular-expression method against commit `9819cce` and the current source. It counts unique literal hex colors, all `border-radius` declarations and distinct values, distinct `padding` and `gap` declarations, and `linear-gradient()` calls across tracked CSS files.
+
+| Measure | Audit base | Current | Change |
+|---|---:|---:|---:|
+| Unique hex colors | 643 | 614 | −29 |
+| `border-radius` declarations | 709 | 714 | +5 |
+| Distinct radius values | 41 | 19 | −22 |
+| Distinct padding values | 290 | 119 | −171 |
+| Distinct gap values | 68 | 26 | −42 |
+| Linear gradients | 72 | 55 | −17 |
+
+The remaining literal colors belong to module status, chart series, exercise illustrations, image treatments, and translucent overlays. The remaining gradients are limited to branded or illustrative surfaces and chart fills; ordinary panels use solid token surfaces. They remain component-specific because replacing them all with shared tokens would erase meaningful status/chart distinctions and requires per-component visual review. Consolidate these as those components are next changed, rather than applying a bulk color rewrite.
+
+The shared `:disabled` state now prevents pointer affordance and hover movement across disabled buttons; reduced motion remains covered globally. Hover colors stay with each component so destructive, selected, and module-specific actions retain their intent.

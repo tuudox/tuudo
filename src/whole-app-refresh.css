@@ -45,7 +45,6 @@ html[data-theme="dark"] .sidebar nav a.active { background: var(--app-accent); c
 }
 
 /* Mint is the shared TUUDO accent. Training keeps its independent orange palette. */
-.workspace .primary,
 .workspace button[aria-current="step"],
 .workspace .today-screen .week-days .current-day,
 .workspace .today-screen .week-days .current-day span {
@@ -53,7 +52,6 @@ html[data-theme="dark"] .sidebar nav a.active { background: var(--app-accent); c
   border-color: var(--app-accent);
   color: #18262d;
 }
-.workspace .primary:hover { background: var(--signal-strong); border-color: var(--signal-strong); color: #18262d; }
 .quick-entry-fab { background: var(--app-accent); color: #18262d; }
 .workspace .sidebar nav a.active,
 .workspace .sidebar nav .nav-more.active { background: var(--app-accent); color: #18262d; }
@@ -133,7 +131,6 @@ html[data-theme="dark"] .workspace :is(.finance-help,.finance-projection p,.engl
 .workspace:not(:has(.workout-screen)) :is(.finance-projection,.finance-result,.finance-pending,.finance-ledger,.calendar-panel,.english-intro,.english-quiz-card,.english-plan-card,.offshore-screen article,.more-destinations>a,.notification-pending,.assistant-module) {
   border-radius: var(--radius-xl);
 }
-.workspace:not(:has(.workout-screen)) .primary,
 .workspace:not(:has(.workout-screen)) .quick-entry-fab,
 .workspace:not(:has(.workout-screen)) .sidebar nav a.active,
 .workspace:not(:has(.workout-screen)) .sidebar nav .nav-more.active {
@@ -141,7 +138,6 @@ html[data-theme="dark"] .workspace :is(.finance-help,.finance-projection p,.engl
   border-color: #75d0b7;
   color: #102e2c;
 }
-.workspace:not(:has(.workout-screen)) .primary:hover { background: #58b99d; border-color: #58b99d; }
 .workspace:not(:has(.workout-screen)) .today-english-card {
   position: relative;
   min-height: 176px;
@@ -833,3 +829,11 @@ html[data-theme="light"] .workspace:not(:has(.workout-screen)) .finance-screen .
   padding: 0 var(--space-4);
   align-self: center;
 }
+
+/* Informative microcopy stays readable at phone widths. */
+.workspace:not(:has(.workout-screen)) > main:not(.today-main) > .heading .eyebrow,
+.workspace:not(:has(.workout-screen)) .finance-screen :is(.finance-accounts .finance-account-grid article>.account-card-link,.projection-chart-heading .eyebrow,.projection-chart-flow-summary article>span,.projection-chart-legend>span,.projection-chart-months button),
+.workspace:not(:has(.workout-screen)) .finance-view-group>span,
+.workspace:not(:has(.workout-screen)) .finance-mobile-group>span,
+html .english-screen .english-streak small,
+html .english-screen .english-topic { font-size:11px; }

@@ -726,8 +726,8 @@ footer {
   align-items: center;
   justify-content: center;
   gap: var(--space-3);
-  background: var(--accent, var(--mineral));
-  color: var(--primary-ink, white);
+  background: var(--app-accent, var(--accent, var(--mineral)));
+  color: var(--primary-ink, #18262d);
   border-radius: var(--radius-md);
   min-height: 48px;
   padding: var(--space-3) var(--space-6);
@@ -737,8 +737,8 @@ footer {
     transform 0.18s;
 }
 .primary:hover {
-  background: var(--primary-hover, var(--deep));
-  color: var(--primary-hover-ink, #fff);
+  background: var(--signal-strong, var(--primary-hover, var(--deep)));
+  color: var(--primary-hover-ink, #18262d);
   transform: translateY(-1px);
 }
 .session {
@@ -1720,3 +1720,4 @@ html[data-contrast="high"] .system-diagnostics li,.more-preferences,.preference-
 
 .today-english-action{min-height:44px}@media(max-width:560px){.today-english-action{min-height:44px}}
 .today-english-title-row .eyebrow,.today-english-meta>span{font-size:11px}
+@media(max-width:760px){.sidebar nav a{font-size:11px}}
