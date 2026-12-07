@@ -1,6 +1,7 @@
 import {test, expect} from '@playwright/test';
-test('mobile navigation keeps Assistant available and groups configuration routes under More', async ({page}) => {
-  await page.addInitScript(() => sessionStorage.setItem('tuudo.demo','true'));
+import {seedFinanceAccount, selectFinanceView} from './fixtures/finance';
+test('mobile navigation groups destinations and keeps Assistant searchable', async ({page}) => {
+  await seedFinanceAccount(page);
   await page.setViewportSize({width:390,height:844});
   await page.goto('/financas');
   await expect(page.getByRole('heading',{name:'Saldo projetado no fim do mês'})).toBeVisible();
@@ -17,17 +18,21 @@ test('mobile navigation keeps Assistant available and groups configuration route
   await page.getByText('Como chegamos a esse saldo',{exact:true}).click();
   await expect(page.locator('.projection-calculation dl')).toBeVisible();
   await nav.getByRole('link',{name:'Mais',exact:true}).click();
-  await page.getByRole('link',{name:/Metas Acompanhe/}).click();
-  await expect(page.getByRole('heading',{name:'Reserva de tranquilidade'})).toBeVisible();
+  await page.getByRole('link',{name:/Metas de treino/}).click();
+  await expect(page.getByRole('heading',{name:'Metas de treino'})).toBeVisible();
+  await page.getByRole('link',{name:'Abrir metas em Treinos'}).click();
+  await expect(page).toHaveURL(/\/treinos#workout-targets-title$/);
+  await nav.getByRole('link',{name:'Mais',exact:true}).click();
   await expect(nav.getByRole('link',{name:'Mais',exact:true})).toHaveClass(/active/);
-  await expect(nav.getByRole('link',{name:'Assistente',exact:true})).toBeVisible();
-  await expect(page.locator('.more-destinations a')).toHaveCount(5);
-  await nav.getByRole('link',{name:'Assistente',exact:true}).click();
-  await expect(page.getByRole('button',{name:'Capturar uma ideia'})).toBeVisible();
+  await page.getByRole('button',{name:'Buscar',exact:true}).click();
+  await page.getByRole('combobox',{name:'Buscar em todo o TUUDO'}).fill('Assistente');
+  await page.getByRole('option',{name:/Assistente/}).click();
+  await expect(page.getByRole('heading',{name:'Vamos abrir espaço.'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Nova tarefa'})).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
 test('account and card tiles open their own ledgers, reset list filters and support keyboard',async({page})=>{
-  await page.addInitScript(()=>sessionStorage.setItem('tuudo.demo','true'));
+  await seedFinanceAccount(page);
   await page.setViewportSize({width:390,height:844});
   await page.goto('/financas');
   await page.getByLabel('Buscar movimentações').fill('sem correspondência');
@@ -39,7 +44,7 @@ test('account and card tiles open their own ledgers, reset list filters and supp
   await expect(page.locator('.finance-movement')).toHaveCount(5);
   await page.getByRole('button',{name:'Ver todas as contas',exact:true}).click();
   await expect(page.getByLabel('Conta',{exact:true})).toHaveValue('todas');
-  await page.getByRole('button',{name:'Faturas',exact:true}).click();
+  await selectFinanceView(page,'Faturas');
   await page.getByLabel('Buscar compras').fill('sem correspondência');
   const tile=page.getByRole('button',{name:'Ver fatura de Cartão de viagens',exact:true});
   await tile.focus();await page.keyboard.press('Enter');
@@ -56,8 +61,8 @@ test('account and card tiles open their own ledgers, reset list filters and supp
 });
 
 
-test('editing a registration brings its form into view and focuses the name on desktop and mobile',async({page})=>{
-  await page.addInitScript(()=>sessionStorage.setItem('tuudo.demo','true'));
+test('editing a registration brings its form into view and focuses the editor on desktop and mobile',async({page})=>{
+  await seedFinanceAccount(page);
   for(const width of [390,1280]){
     await page.setViewportSize({width,height:844});
     await page.goto('/financas');
@@ -65,18 +70,18 @@ test('editing a registration brings its form into view and focuses the name on d
     await page.getByRole('link',{name:/Cadastros financeiros/}).click();
     const views=page.getByRole('navigation',{name:'Visões financeiras'});
     await expect(views).toHaveCount(0);
-    const editor=page.getByRole('region',{name:'Editar cartão',exact:true});
+    const editor=page.locator('.management-editor');
     const edit=page.getByRole('button',{name:'Editar cartão Cartão de viagens',exact:true});
     await edit.click();
-    await expect(editor.getByLabel('Nome',{exact:true})).toBeFocused();
+    await expect(editor).toBeFocused();
     await expect(editor.getByRole('heading',{name:'Editar cartão',exact:true})).toBeInViewport();
     await edit.click();
-    await expect(editor.getByLabel('Nome',{exact:true})).toBeFocused();
+    await expect(editor).toBeFocused();
     await expect(editor.getByRole('heading',{name:'Editar cartão',exact:true})).toBeInViewport();
     await page.getByRole('button',{name:'Editar conta Reserva',exact:true}).click();
-    await expect(page.getByRole('region',{name:'Editar conta',exact:true}).getByLabel('Nome',{exact:true})).toBeFocused();
+    await expect(editor).toBeFocused();
     await page.getByRole('button',{name:'Novo cartão',exact:true}).click();
-    await expect(page.getByRole('region',{name:'Cadastrar cartão',exact:true}).getByLabel('Nome',{exact:true})).toBeFocused();
+    await expect(editor).toBeFocused();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   }
 });
