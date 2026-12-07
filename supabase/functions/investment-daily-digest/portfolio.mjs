@@ -31,12 +31,12 @@ export function replayInvestmentPositions(state = {}) {
     if (op.kind === 'dividendo') continue;
     const index = positions.findIndex(item => samePosition(item, op));
     const quantity = number(op.quantity);
-    if (!(quantity > 0)) {
-      issues.push(`Operação de ${tickerKey(op.ticker)} em ${String(op.date || 'data não informada')}: quantidade inválida; operação ignorada.`);
-      continue;
-    }
 
     if (op.kind === 'compra') {
+      if (!(quantity > 0)) {
+        issues.push(`Compra de ${tickerKey(op.ticker)} em ${String(op.date || 'data não informada')}: quantidade inválida; operação ignorada.`);
+        continue;
+      }
       const rate = number(op.fxRateToBrl) || 1;
       const amount = number(op.amountCents);
       const fee = number(op.feeCents);
@@ -53,6 +53,10 @@ export function replayInvestmentPositions(state = {}) {
     }
 
     if (op.kind === 'venda') {
+      if (!(quantity > 0)) {
+        issues.push(`Venda de ${tickerKey(op.ticker)} em ${String(op.date || 'data não informada')}: quantidade inválida; mantive as posições anteriores.`);
+        continue;
+      }
       if (index < 0) {
         issues.push(`Venda de ${tickerKey(op.ticker)} em ${String(op.date || 'data não informada')}: posição de origem não encontrada; mantive as posições anteriores.`);
         continue;

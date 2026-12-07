@@ -1050,5 +1050,8 @@ html[data-theme="dark"] .statement-variance { border-color:#70474b; background:#
 .statement-dialog-backdrop .entry-actions { justify-content:flex-end; flex-wrap:wrap; }
 .money-value-sr-only{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
 .budget-pencil,.budget-edit button,.budget-month-picker button,.finance-month button { width:40px; min-width:40px; min-height:40px; }
+.budget-pencil,.budget-edit button,.budget-month-picker button,.finance-month button,.reports-hero-controls .finance-month button { height:40px; }
+.finance-screen :is(.finance-view-group>span,.finance-mobile-group>span) { font-size:11px; }
+.projection-chart-selected-month,.projection-chart-months button,.report-trend-month,.investment-dividend-month small { text-transform:none; }
 .budget-month-picker .finance-month-choice>span { white-space:nowrap; }
 @media(max-width:380px){.budget-month-picker .finance-month-choice{font-size:.78rem!important;gap:var(--space-1)}}

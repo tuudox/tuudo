@@ -1,4 +1,5 @@
 .app-data-screen { display:grid; gap:var(--space-4); max-width:1000px; }
+.app-data-screen :is(strong,b,time,output){font-variant-numeric:tabular-nums}
 .app-data-hero { display:flex; align-items:center; justify-content:space-between; gap:var(--space-6); padding:var(--space-6); border-radius:var(--radius-xl); background:linear-gradient(125deg,var(--deep) 0%,var(--mineral) 70%,#246b7e 100%); color:#f6f9fa; }
 .app-data-hero .eyebrow { color:#f2ce63; }
 .app-data-hero h2 { margin:8px 0; font:500 clamp(1.5rem,3vw,2.25rem) var(--font-display); letter-spacing:-.04em; }

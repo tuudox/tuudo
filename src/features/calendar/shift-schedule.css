@@ -52,5 +52,5 @@
 .shift-empty .capture,.shift-actions button,.shift-modal-head button,.shift-phase-row .shift-delete,.shift-add-phase,.agenda-shifts-link,.shift-export-row button,.shift-rule-actions .capture{min-height:44px}
 .shift-modal-head button,.shift-phase-row .shift-delete{min-width:44px;width:44px;height:44px}
 @media(max-width:600px){.shift-phase-row{grid-template-columns:44px minmax(0,1fr) 55px 44px 44px;gap:var(--space-1)}}
-.shift-phase-row{grid-template-columns:27px minmax(0,1fr) 65px 30px 44px}.shift-phase-row .shift-delete{width:44px;height:44px}
+.shift-phase-row{grid-template-columns:27px minmax(0,1fr) 65px 30px 44px}.shift-phase-row .shift-delete{width:44px;min-width:44px;height:44px}
 @media(max-width:600px){.shift-phase-row{grid-template-columns:25px minmax(0,1fr) 55px 26px 44px}}
