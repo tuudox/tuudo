@@ -33,17 +33,13 @@ html[data-theme="dark"] .sidebar nav a.active {
 }
 .workspace:not(:has(.workout-screen, .workout-mockup)) .heading p { max-width: 64ch; color: var(--muted); }
 
-.workspace:not(:has(.workout-screen, .workout-mockup)) .panel,
-.workspace:not(:has(.workout-screen, .workout-mockup)) .module,
-.workspace:not(:has(.workout-screen, .workout-mockup)) .today-screen .week-overview,
-.workspace:not(:has(.workout-screen, .workout-mockup)) .today-screen .today-grid > section,
 .workspace:not(:has(.workout-screen, .workout-mockup)) :is(.finance-projection,.finance-result,.finance-pending,.finance-ledger,
   .finance-account-grid article,.report-panel,.reports-projection,.investment-panel,.cards-invoice-summary,
   .card-invoice,.budget-row,.agenda-screen article,.calendar-panel,.english-intro,.english-quiz-card,
   .english-plan-card,.offshore-screen article,.more-destinations > a,.notification-pending,
   .assistant-module,.today-weekly-summary-grid article) {
   border-color: var(--line);
-  border-radius: 13px;
+  border-radius: var(--radius-md);
   box-shadow: none;
 }
 .workspace:not(:has(.workout-screen, .workout-mockup)) .panel-heading h2,
@@ -66,5 +62,4 @@ html[data-theme="dark"] .sidebar nav a.active {
 }
 @media (max-width: 760px) {
   .workspace:not(:has(.workout-screen, .workout-mockup)) .heading h1 { font-size: clamp(30px, 8vw, 36px); }
-  .workspace:not(:has(.workout-screen, .workout-mockup)) :is(.panel,.module) { border-radius: 11px; }
 }

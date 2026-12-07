@@ -15,11 +15,10 @@ html[data-theme="dark"] .sidebar nav a.active { background: var(--app-accent); c
 .workspace .today-screen .today-grid > section {
   background: var(--surface);
   border-color: var(--line);
-  border-radius: 22px;
+  border-radius: var(--radius-md);
 }
 
 /* Cards and nested content use one quiet, layered surface system. */
-.workspace .panel,
 .workspace .module,
 .workspace :is(.finance-projection,.finance-result,.finance-pending,.finance-ledger,
   .finance-account-grid article,.report-panel,.reports-projection,.investment-panel,
@@ -85,7 +84,6 @@ html[data-theme="dark"] .sidebar nav a.active { background: var(--app-accent); c
 .workspace .today-spending-day.level-3 { background: color-mix(in srgb, var(--app-accent) 58%, var(--surface)); border-color: var(--app-accent); }
 .workspace .today-spending-day.level-4 { background: var(--app-accent); border-color: var(--app-accent); color: #18262d; }
 
-html[data-theme="dark"] .workspace .panel,
 html[data-theme="dark"] .workspace .module,
 html[data-theme="dark"] .workspace :is(.finance-projection,.finance-result,.finance-pending,
   .finance-ledger,.finance-account-grid article,.report-panel,.reports-projection,
@@ -131,7 +129,6 @@ html[data-theme="dark"] .workspace :is(.finance-help,.finance-projection p,.engl
   letter-spacing: .1em;
   text-transform: uppercase;
 }
-.workspace:not(:has(.workout-screen)) .panel,
 .workspace:not(:has(.workout-screen)) .module,
 .workspace:not(:has(.workout-screen)) :is(.finance-projection,.finance-result,.finance-pending,.finance-ledger,.calendar-panel,.english-intro,.english-quiz-card,.english-plan-card,.offshore-screen article,.more-destinations>a,.notification-pending,.assistant-module) {
   border-radius: var(--radius-xl);
@@ -199,7 +196,7 @@ html[data-theme="dark"] .workspace :is(.finance-help,.finance-projection p,.engl
   justify-content: flex-start;
   padding: 19px;
   border: 1px solid var(--line);
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-md);
   background: var(--surface);
 }
 .workspace:not(:has(.workout-screen)) .week-overview-heading { display:flex; align-items:center; justify-content:space-between; gap:var(--space-3); }

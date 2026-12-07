@@ -18,7 +18,7 @@
 @media(max-width:370px){.shift-date{height:63px}.shift-date-events i{width:6px;height:6px}.shift-profiles button{font-size:12px;padding:7px 10px}.shift-section-head{gap:7px}.shift-day-actions .capture{font-size:11px!important;padding:5px!important}}
 .shift-phase-editor{display:grid;gap:9px;padding:11px;border:1px solid var(--line);border-radius:13px;background:color-mix(in srgb,var(--canvas) 72%,var(--panel))}.shift-phase-label{display:grid;gap:6px;color:var(--muted);font-size:12px;font-weight:600}.shift-phase-label input{min-height:42px;font-size:16px}.shift-phase-visibility{display:flex;align-items:center;gap:var(--space-2);color:var(--muted);font-size:13px}.shift-phase-visibility input{width:18px;height:18px;min-height:18px;padding:0;border:0;background:transparent;accent-color:var(--mineral)}
 @media(max-width:600px){
-  .shift-schedule-screen>.panel{box-sizing:border-box;width:auto;margin-inline:-16px;border-radius:18px}
+  .shift-schedule-screen>.panel{box-sizing:border-box;width:auto;margin-inline:-16px;border-radius:var(--radius-md)}
   .shift-month-nav{display:grid;grid-template-columns:44px minmax(0,1fr) 44px auto;gap:6px}
   .shift-month-nav button{min-width:44px;min-height:44px}
   .shift-month-nav h2{font-size:clamp(16px,4.2vw,19px);white-space:nowrap}
