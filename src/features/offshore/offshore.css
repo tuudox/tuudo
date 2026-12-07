@@ -10,3 +10,4 @@
 .offshore-icon-actions button,.offshore-overtime-list article>button{width:44px;height:44px;min-width:44px;min-height:44px}
 
 .offshore-add{flex-basis:44px;width:44px;height:44px;min-height:44px}.offshore-close{width:44px;height:44px;min-height:44px}
+.offshore-plan-list article{grid-template-columns:44px minmax(0,1fr) 44px}.offshore-plan-list article>button,.offshore-plan-list .offshore-plan-check{width:44px;height:44px;min-width:44px;min-height:44px}
