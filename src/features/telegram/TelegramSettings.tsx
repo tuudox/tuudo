@@ -188,7 +188,7 @@ export function TelegramSettings() {
     const { data, error: sendError } = await supabase.functions.invoke('telegram-weekly-investment-news', { body: { action: 'test' } });
     setNewsLoading(false);
     if (sendError || data?.sent !== true) { setError(data?.error === 'telegram_not_connected' ? 'Vincule o chat do Telegram antes de enviar o teste.' : 'Não consegui enviar o panorama de teste. Confira a conexão do Telegram e tente novamente.'); await refreshNewsHistory(); }
-    else { setMessage(`Panorama de teste enviado ao Telegram (${data.articleCount} notícia(s) verificadas).`); await refreshNewsHistory(); }
+    else { setMessage(`Panorama de teste enviado ao Telegram (${data.articleCount} ${data.articleCount === 1 ? 'notícia verificada' : 'notícias verificadas'}).`); await refreshNewsHistory(); }
   }
 
   async function generateCode() {
