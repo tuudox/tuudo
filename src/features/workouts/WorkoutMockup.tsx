@@ -138,6 +138,7 @@ export function WorkoutMockup() {
   const [revealedHistoryId, setRevealedHistoryId] = useState<string | null>(null);
   const [historyTouchStart, setHistoryTouchStart] = useState<{ id: string; x: number } | null>(null);
   const [editingHistoryId, setEditingHistoryId] = useState<string | null>(null);
+  const [historyLimit, setHistoryLimit] = useState(20);
   const sessions = plan?.sessions || emptySessions;
   const now = useWorkoutClock();
   const completedSessions = completedWorkoutSessions(sessions);
@@ -290,7 +291,7 @@ export function WorkoutMockup() {
         <div className="wm-evolution-detail"><WorkoutBodyPanel sessions={sessions}/></div>
         <details className="wm-evolution-history">
           <summary><span><strong>Histórico de treinos</strong><small>Consulte ou ajuste sessões concluídas</small></span><span>{sessions.filter(session=>session.finishedAt).length}</span></summary>
-          {sessions.filter(session=>session.finishedAt).length ? <div className="wm-recent-list">{sessions.filter(session=>session.finishedAt).slice().sort((a,b) => Date.parse(b.startedAt) - Date.parse(a.startedAt)).slice(0,20).map(historyRow)}</div> : <p className="wm-muted-card">Seu histórico será formado pelos treinos concluídos.</p>}
+          {sessions.filter(session=>session.finishedAt).length ? <><div className="wm-recent-list">{sessions.filter(session=>session.finishedAt).slice().sort((a,b) => Date.parse(b.startedAt) - Date.parse(a.startedAt)).slice(0,historyLimit).map(historyRow)}</div>{sessions.filter(session=>session.finishedAt).length>historyLimit&&<button type="button" className="wm-text-action" onClick={()=>setHistoryLimit(limit=>limit+20)}>Carregar mais treinos</button>}</> : <p className="wm-muted-card">Seu histórico será formado pelos treinos concluídos.</p>}
         </details>
       </div>}
 

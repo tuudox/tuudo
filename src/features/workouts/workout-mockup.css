@@ -634,3 +634,4 @@
 .wm-calendar-controls button{width:44px;height:44px;min-height:44px}
 
 .body-history-photos-link,.body-text-button,.cardio-history article button,.cardio-weekly-goal .capture{min-height:44px}.body-measure-delete,.body-photo-delete,.body-photo-viewer-arrow{width:44px;height:44px}.cardio-suggestion-list small,.cardio-recent-summary small,.body-photo-date-heading>div>span,.body-photo-compare-grid figcaption{font-size:11px}@media(max-width:600px){.cardio-suggestion-list small{font-size:11px}}
+.wm-calendar-grid li.active>span:first-child{transform:translateY(-5px)}.wm-calendar-grid .wm-calendar-marker{right:0;bottom:0;gap:0;width:22px;height:12px;padding:0;transform:none}
