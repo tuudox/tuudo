@@ -17,7 +17,8 @@ test('masked financial amounts have an accessible name',async({page})=>{
   await page.goto('/financas?view=reports');
   await expect(page.getByRole('heading',{name:'Entenda seus movimentos'})).toBeVisible();
   await page.getByRole('button',{name:'Ocultar valores'}).click();
-  const masked=page.getByLabel('Valor oculto').first();
-  await expect(masked).toBeVisible();
-  await expect(masked).toContainText('••••••');
+  const spokenLabel=page.locator('.money-value-sr-only').first();
+  await expect(spokenLabel).toHaveText('Valor oculto');
+  await expect(spokenLabel).toBeAttached();
+  await expect(page.getByText('••••••').first()).toBeVisible();
 });

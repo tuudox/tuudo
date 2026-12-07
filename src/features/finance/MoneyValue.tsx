@@ -9,6 +9,6 @@ type MoneyValueProps = {
 export function MoneyValue({ cents, currency = 'BRL' }: MoneyValueProps) {
   const { hideValues } = useUiPreferences();
   return hideValues
-    ? <span aria-label="Valor oculto">••••••</span>
+    ? <><span aria-hidden="true">••••••</span><span className="money-value-sr-only">Valor oculto</span></>
     : money(cents, currency);
 }
