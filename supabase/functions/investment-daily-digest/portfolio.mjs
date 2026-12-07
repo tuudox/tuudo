@@ -10,13 +10,22 @@ function samePosition(position, operation) {
     : brokerKey(position.broker) === brokerKey(operation.broker);
 }
 
+function sameAsset(left, right) {
+  if (tickerKey(left.ticker) !== tickerKey(right.ticker)) return false;
+  return left.accountId && right.accountId
+    ? left.accountId === right.accountId
+    : brokerKey(left.broker) === brokerKey(right.broker);
+}
+
 export function investmentPositionsFromState(state = {}) {
   const positions = Array.isArray(state.investments)
     ? state.investments.filter(item => item && typeof item === 'object').map(item => ({ ...item }))
     : [];
   const operations = Array.isArray(state.investmentOperations) ? state.investmentOperations : [];
+  const balanceDate = typeof state.balanceDate === 'string' ? state.balanceDate.slice(0, 10) : '';
 
   for (const op of [...operations].filter(item => item && typeof item === 'object').sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.id).localeCompare(String(b.id)))) {
+    if (balanceDate && String(op.date || '') < balanceDate) continue;
     if (op.kind === 'dividendo') continue;
     const index = positions.findIndex(item => samePosition(item, op));
     const quantity = number(op.quantity);
@@ -41,10 +50,41 @@ export function investmentPositionsFromState(state = {}) {
     if (op.kind === 'venda' && index >= 0) {
       const item = positions[index];
       const held = number(item.quantity);
-      if (!(held > 0)) continue;
-      const fraction = Math.min(1, quantity / held);
+      if (!(held > 0) || held + 1e-8 < quantity) continue;
+      const fraction = quantity / held;
       positions[index] = { ...item, quantity: Math.max(0, held - quantity), currentValueBrl: Math.max(0, number(item.currentValueBrl) - Math.round(number(item.currentValueBrl) * fraction)), costValueBrl: Math.max(0, number(item.costValueBrl) - Math.round(number(item.costValueBrl) * fraction)), active: held - quantity > 1e-8 };
     }
+  }
+
+  for (const move of [...(Array.isArray(state.investmentTransfers) ? state.investmentTransfers : [])]
+    .filter(item => item && typeof item === 'object')
+    .sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.id).localeCompare(String(b.id)))) {
+    if (balanceDate && String(move.date || '') < balanceDate) continue;
+    const source = positions.find(item => item.active && tickerKey(item.ticker) === tickerKey(move.ticker)
+      && item.broker === move.fromBroker && (move.fromAccountId ? item.accountId === move.fromAccountId : true));
+    const quantity = number(move.quantity);
+    if (!source || !(quantity > 0) || number(source.quantity) + 1e-8 < quantity) continue;
+    const fraction = quantity / number(source.quantity);
+    const moved = {
+      ...source,
+      id: `transfer:${move.id}`,
+      quantity,
+      currentValueBrl: Math.round(number(source.currentValueBrl) * fraction),
+      costValueBrl: Math.round(number(source.costValueBrl) * fraction),
+      broker: move.toBroker,
+      accountId: move.toAccountId,
+      active: true,
+    };
+    source.quantity = Math.max(0, number(source.quantity) - quantity);
+    source.currentValueBrl = Math.max(0, number(source.currentValueBrl) - moved.currentValueBrl);
+    source.costValueBrl = Math.max(0, number(source.costValueBrl) - moved.costValueBrl);
+    source.active = source.quantity > 1e-8;
+    const target = positions.find(item => item.active && sameAsset(item, moved));
+    if (target) {
+      target.quantity = number(target.quantity) + moved.quantity;
+      target.currentValueBrl = number(target.currentValueBrl) + moved.currentValueBrl;
+      target.costValueBrl = number(target.costValueBrl) + moved.costValueBrl;
+    } else positions.push(moved);
   }
 
   const byTicker = new Map();

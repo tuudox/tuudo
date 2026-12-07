@@ -58,3 +58,37 @@ test('keeps the imported position value available as a fallback when no quote ex
   assert.equal(positions[0].quantity, 3);
   assert.equal(positions[0].cachedValueBrlCents, 187500);
 });
+
+test('replays only operations on or after the balance base date', () => {
+  const positions = investmentPositionsFromState({
+    balanceDate: '2026-10-18',
+    investments: [{ id: 'base', ticker: 'PETR4', quantity: 10, currency: 'BRL', broker: 'Rico', currentValueBrl: 10000, active: true }],
+    investmentOperations: [
+      { id: 'old-buy', kind: 'compra', date: '2026-10-17', ticker: 'PETR4', quantity: 100, amountCents: 50000, currency: 'BRL', fxRateToBrl: 1, broker: 'Rico' },
+      { id: 'new-buy', kind: 'compra', date: '2026-10-20', ticker: 'PETR4', quantity: 2, amountCents: 2000, currency: 'BRL', fxRateToBrl: 1, broker: 'Rico' },
+    ],
+  });
+  assert.equal(positions[0].quantity, 12);
+});
+
+test('replays transfers between broker accounts without changing the ticker total', () => {
+  const positions = investmentPositionsFromState({
+    balanceDate: '2026-10-18',
+    investments: [
+      { id: 'source', ticker: 'VALE3', quantity: 10, currency: 'BRL', broker: 'Rico', accountId: 'rico', currentValueBrl: 10000, costValueBrl: 8000, active: true },
+      { id: 'target', ticker: 'VALE3', quantity: 2, currency: 'BRL', broker: 'XP', accountId: 'xp', currentValueBrl: 2500, costValueBrl: 2000, active: true },
+    ],
+    investmentTransfers: [{ id: 'move', date: '2026-10-21', ticker: 'VALE3', quantity: 4, fromBroker: 'Rico', toBroker: 'XP', fromAccountId: 'rico', toAccountId: 'xp' }],
+  });
+  assert.equal(positions.length, 1);
+  assert.equal(positions[0].quantity, 12);
+  assert.equal(positions[0].cachedValueBrlCents, 12500);
+});
+
+test('does not apply a sale that exceeds the available base position', () => {
+  const positions = investmentPositionsFromState({
+    investments: [{ id: 'base', ticker: 'PETR4', quantity: 10, currency: 'BRL', broker: 'Rico', currentValueBrl: 10000, active: true }],
+    investmentOperations: [{ id: 'bad-sale', kind: 'venda', date: '2026-10-21', ticker: 'PETR4', quantity: 11, broker: 'Rico' }],
+  });
+  assert.equal(positions[0].quantity, 10);
+});
