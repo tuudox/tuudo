@@ -707,7 +707,7 @@ html[data-theme="dark"] .expense-heatmap-day.level-4,html[data-theme="dark"] .ex
   }
   .finance-screen .investment-operations-panel .finance-section-title>button {
     min-height:44px;
-    color:var(--deep);
+    color:var(--deep)!important;
     background:#f2ce63;
   }
   .finance-screen .investment-filters {
