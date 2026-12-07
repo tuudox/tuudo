@@ -6,7 +6,7 @@ import { WorkoutBodyPanel } from './WorkoutBodyPanel';
 import { WorkoutTargets } from './WorkoutTargets';
 import { WorkoutAnalysis } from './WorkoutAnalysis';
 import { useEffect, useState, type FormEvent } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Check, Dumbbell, HeartPulse, Sparkles } from 'lucide-react';
 import { useAuth } from '../auth/auth-state';
 import { useTrainingPlan } from './use-training-plan';
@@ -65,6 +65,7 @@ function WorkoutWizard({initial,onCancel,onSave}:{initial?:TrainingProfile;onCan
 
 export function WorkoutScreen(){
   const navigate=useNavigate();
+  const location=useLocation();
   const [searchParams]=useSearchParams();
   const auth=useAuth();
   const userId=auth.session?.user.id;
@@ -119,7 +120,7 @@ export function WorkoutScreen(){
     if(nextDay){setEditingDay(nextDay.weekday);return;}
     setManualSetup(false);setEditingDay(null);
   }
-  useEffect(()=>{if(!loading&&location.hash){const element=document.getElementById(location.hash.slice(1));element?.scrollIntoView({block:'start'});}},[loading,plan?.generatedAt]);
+  useEffect(()=>{if(!loading&&location.hash){const element=document.getElementById(location.hash.slice(1));element?.scrollIntoView({block:'start'});}},[loading,location.hash,plan?.generatedAt]);
   if(loading)return <section className="panel workout-loading" role="status">Carregando sua área de treinos…</section>;
   return <section className="workout-screen" aria-labelledby="workout-title"><div className="workout-hero"><div><span className="eyebrow">Seu movimento</span><h2 id="workout-title">Encontre seu ritmo.</h2><p>Seu objetivo, seu tempo, seu treino.</p></div><Dumbbell size={36}/></div>
     {conflict&&<section className="panel workout-targets"><h3>Resolver sincronização</h3><p>As duas versões têm alterações. Escolha qual versão da ficha deseja manter.</p><button className="capture" type="button" disabled={Boolean(resolving)} aria-busy={resolving==='local'} onClick={()=>void resolve(true)}>{resolving==='local'?'Enviando versão deste aparelho…':'Manter versão deste aparelho'}</button><button className="capture" type="button" disabled={Boolean(resolving)} aria-busy={resolving==='account'} onClick={()=>void resolve(false)}>{resolving==='account'?'Carregando versão da conta…':'Usar versão da conta'}</button></section>}

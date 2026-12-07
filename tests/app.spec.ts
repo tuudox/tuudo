@@ -94,6 +94,13 @@ test("shift schedule fits narrow and desktop viewports with usable controls", as
   }
 });
 
+test("Metas opens its section within Treinos", async ({ page }) => {
+  await page.goto("/metas");
+  await page.getByRole("link", { name: "Abrir metas em Treinos" }).click();
+  await expect(page).toHaveURL(/\/treinos#workout-targets-title$/);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+});
+
 test("home keeps quick expense entry in the sticky header", async ({
   page,
 }) => {
