@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { money, projectBalance, type FinanceData } from './finance-data';
 import { currentSaoPauloMonth, monthlyFlowTotals } from './reports-data';
 import { MoneyValue } from './MoneyValue';
+import { useUiPreferences } from '../../preferences/ui-preferences';
 
 type Props = { data: FinanceData; month: string; currency: string; accountIds: Set<string> };
 type Point = { month: string; income: number; expense: number; projected: number };
@@ -28,6 +29,7 @@ function buildSeries(data: FinanceData, month: string, currency: string, account
 }
 
 export function ProjectedBalanceChart({ data, month, currency, accountIds }: Props) {
+  const { hideValues } = useUiPreferences();
   const points = useMemo(() => buildSeries(data, month, currency, accountIds), [data, month, currency, accountIds]);
   const [selectedMonth, setSelectedMonth] = useState(0);
   const [chartMode, setChartMode] = useState<'flow' | 'balance'>('flow');
@@ -68,15 +70,15 @@ export function ProjectedBalanceChart({ data, month, currency, accountIds }: Pro
           const incomeHeight = point.income / maxFlow * 100;
           const expenseHeight = point.expense / maxFlow * 100;
           return <g key={point.month} className={index === selectedMonth ? 'is-selected' : ''}>
-            <rect className="projection-chart-income" x={x - 20} y={145 - incomeHeight} width="18" height={Math.max(2, incomeHeight)} rx="5"><title>{monthName(point.month, true)} · receitas no mês: {money(point.income, currency)}</title></rect>
-            <rect className="projection-chart-expense" x={x + 3} y={145 - expenseHeight} width="18" height={Math.max(2, expenseHeight)} rx="5"><title>{monthName(point.month, true)} · despesas no mês: {money(point.expense, currency)}</title></rect>
+            <rect className="projection-chart-income" x={x - 20} y={145 - incomeHeight} width="18" height={Math.max(2, incomeHeight)} rx="5"><title>{monthName(point.month, true)} · receitas no mês: {hideValues ? 'Valor oculto' : money(point.income, currency)}</title></rect>
+            <rect className="projection-chart-expense" x={x + 3} y={145 - expenseHeight} width="18" height={Math.max(2, expenseHeight)} rx="5"><title>{monthName(point.month, true)} · despesas no mês: {hideValues ? 'Valor oculto' : money(point.expense, currency)}</title></rect>
           </g>;
         })}
       </svg> : <svg viewBox="0 0 360 188" role="img" aria-label={`Trajetória do saldo projetado entre ${monthName(points[0].month, true)} e ${monthName(points[5].month, true)}`}>
         <line className="projection-chart-balance-guide" x1="8" y1="158" x2="352" y2="158"/>
         <path className="projection-chart-area" d={balanceArea}/>
         <path className="projection-chart-line" d={line}/>
-        {points.map((point, index) => <g key={point.month}><circle className={`projection-chart-point${index === selectedMonth ? ' selected' : ''}`} cx={centers[index]} cy={balanceY(point.projected)} r={index === selectedMonth ? 6 : 4}><title>{monthName(point.month, true)} · saldo projetado: {money(point.projected, currency)}</title></circle></g>)}
+        {points.map((point, index) => <g key={point.month}><circle className={`projection-chart-point${index === selectedMonth ? ' selected' : ''}`} cx={centers[index]} cy={balanceY(point.projected)} r={index === selectedMonth ? 6 : 4}><title>{monthName(point.month, true)} · saldo projetado: {hideValues ? 'Valor oculto' : money(point.projected, currency)}</title></circle></g>)}
       </svg>}
     </div>
     <div className="projection-chart-months" role="group" aria-label="Selecione um mês para consultar os valores">{points.map((point,index)=><button type="button" key={point.month} aria-pressed={index===selectedMonth} aria-label={`Ver ${monthName(point.month,true)}`} onClick={()=>setSelectedMonth(index)}>{monthName(point.month)}</button>)}</div>
