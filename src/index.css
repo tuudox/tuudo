@@ -135,11 +135,13 @@ html[data-theme="dark"] {
 }
 html[data-theme="dark"] body { color: var(--ink); background: var(--canvas); }
 html:not([data-theme="dark"]) .english-all-done { color: #1f7a5c; }
+html:not([data-theme="dark"]) .cashflow-totals .is-outflow,
 html:not([data-theme="dark"]) .cashflow-day-detail :is(.is-negative, li.is-outflow > span, li.is-outflow > b, .cashflow-day-net.is-negative) { color: #b63e39; }
+html:not([data-theme="dark"]) .cashflow-totals .is-income,
 html:not([data-theme="dark"]) .cashflow-day-detail :is(.is-positive, li.is-income > span, li.is-income > b, .cashflow-day-net.is-positive) { color: #12805f; }
 html:not([data-theme="dark"]) .report-category-budget-meta b.over,
 html:not([data-theme="dark"]) .allocation-total.invalid { color: #a93232; }
-html:not([data-theme="dark"]) .offshore-screen :is(.offshore-hero .eyebrow, .offshore-plan-template) { color: #b25a08; }
+html:not([data-theme="dark"]) .offshore-screen :is(.offshore-hero.panel .eyebrow, .offshore-plan-template) { color: #a65107; }
 html[data-theme="dark"] .primary { color:var(--deep); }
 html[data-theme="dark"] .investment-filters button[aria-pressed="true"] { color:var(--deep); }
 html[data-theme="dark"] input,
