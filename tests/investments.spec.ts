@@ -259,10 +259,10 @@ test('Nubank remains a bank account while investment purchases and dividends mov
   await expect(accountBalances.locator('.investment-cash-grid')).toHaveCount(0);
 });
 
-test('investment screen refreshes stale Brazilian quotes and shows per-asset return',async({page})=>{
+test('investment screen refreshes stale quotes only on request and shows per-asset return',async({page})=>{
   const userId='550e8400-e29b-41d4-a716-446655440011';
   await page.addInitScript((id)=>localStorage.setItem('tuudo.auth.v1',JSON.stringify({access_token:'test.test.test',token_type:'bearer',expires_in:3600,expires_at:4102444800,refresh_token:'test-refresh',user:{id,aud:'authenticated',role:'authenticated',email:'test@example.com',app_metadata:{provider:'email',providers:['email']},user_metadata:{},created_at:'2026-10-17T12:00:00.000Z'}})),userId);
-  const snapshot={imported:true,balanceDate:'2026-10-17',accounts:[{id:'rico',name:'RICO',currency:'BRL',balance:120000}],movements:[],transfers:[],cards:[],charges:[],investments:[{id:'itub',ticker:'ITUB4',name:'Itaú Unibanco',type:'Ações',quantity:10,currency:'BRL',broker:'RICO',accountId:'rico',currentValueBrl:40000,costValueBrl:35000,active:true}],investmentOperations:[],exchanges:[]};
+  const snapshot:FinanceData={imported:true,balanceDate:'2026-10-17',accounts:[{id:'rico',name:'RICO',currency:'BRL',balance:120000}],movements:[],transfers:[],cards:[],charges:[],investments:[{id:'itub',ticker:'ITUB4',name:'Itaú Unibanco',type:'Ações',quantity:10,currency:'BRL',broker:'RICO',accountId:'rico',currentValueBrl:40000,costValueBrl:35000,active:true}],investmentOperations:[],investmentQuotes:[{ticker:'ITUB4',price:40,currency:'BRL',fetchedAt:'2026-10-17T20:00:00.000Z',marketTime:'2026-10-17T20:00:00.000Z'}],exchanges:[]};
   await page.route('**/rest/v1/finance_snapshots**',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({state:snapshot,schema_version:1,updated_at:'2026-10-17T12:00:00.000Z'})}));
   let quoteLookupCalled=false;
   await page.route('**/functions/v1/investment-quotes',route=>{quoteLookupCalled=true;return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({quotes:[{ticker:'ITUB4',price:50,currency:'BRL',fetchedAt:new Date().toISOString(),marketTime:'2026-10-17T20:00:00.000Z'}],unavailable:[],needsToken:false})});});
@@ -271,6 +271,10 @@ test('investment screen refreshes stale Brazilian quotes and shows per-asset ret
   await page.locator('.finance-mobile-menu summary').click();
   await page.locator('.finance-mobile-menu-list').getByRole('button',{name:'Patrimônio'}).click();
   await expect(page.getByRole('button',{name:'Atualizar cotações'})).toBeEnabled();
+  await expect(page.locator('.investment-list')).toContainText('Cotação de 17/10/2026 · desatualizada');
+  await expect(page.locator('.investment-quote-controls')).not.toContainText('1 ativo atualizado');
+  expect(quoteLookupCalled).toBe(false);
+  await page.getByRole('button',{name:'Atualizar cotações'}).click();
   await expect(page.locator('.investment-quote-controls')).toContainText('1 ativo atualizado');
   await expect(page.locator('.investment-history-panel')).toContainText('Histórico iniciado');
   expect(quoteLookupCalled).toBe(true);
@@ -292,6 +296,9 @@ test('investment screen refreshes NOMAD quotes in USD and shows conversion rate'
   await page.goto('/financas');
   await page.locator('.finance-mobile-menu summary').click();
   await page.locator('.finance-mobile-menu-list').getByRole('button',{name:'Patrimônio'}).click();
+  await expect(page.locator('.investment-quote-controls')).not.toContainText('1 ativo atualizado');
+  expect(requestedSymbols).toBeUndefined();
+  await page.getByRole('button',{name:'Atualizar cotações'}).click();
   await expect(page.locator('.investment-quote-controls')).toContainText('1 ativo atualizado');
   expect(requestedSymbols).toEqual(['AAPL']);
   await expect(page.locator('.investment-list')).toContainText('R$ 1.200,00');
