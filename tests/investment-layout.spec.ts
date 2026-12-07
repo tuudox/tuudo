@@ -26,5 +26,7 @@ test('investment values align across position cards when asset names wrap', asyn
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
   await page.setViewportSize({ width: 360, height: 844 });
+  const mobileAmountTops = await cards.locator('.investment-main > strong').evaluateAll(elements => elements.map(element => element.getBoundingClientRect().top));
+  expect(Math.abs(mobileAmountTops[0] - mobileAmountTops[1])).toBeLessThan(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
