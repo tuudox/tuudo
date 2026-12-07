@@ -203,7 +203,7 @@ html[data-theme="dark"] .workspace :is(.finance-help,.finance-projection p,.engl
 .workspace:not(:has(.workout-screen)) .week-overview-heading h2 { font-size:18px; font-weight:600; letter-spacing:-.035em; }
 .workspace:not(:has(.workout-screen)) .week-overview-heading>a { display:flex; align-items:center; gap:var(--space-1); color:var(--mineral); font-size:12px; font-weight:600; }
 .workspace:not(:has(.workout-screen)) .week-overview-subtitle { margin-top:3px; color:var(--muted); font-size:12px; }
-.workspace:not(:has(.workout-screen)) .week-heading { margin-top:15px; font-size:14px; text-transform:capitalize; }
+.workspace:not(:has(.workout-screen)) .week-heading { margin-top:15px; font-size:14px; text-transform:none; }
 .workspace:not(:has(.workout-screen)) .week-days { margin:10px 0 12px; }
 .workspace:not(:has(.workout-screen)) .week-days>div { gap:var(--space-2); padding:var(--space-2) 0; border-radius:var(--radius-md); }
 .workspace:not(:has(.workout-screen)) .week-days time { font:600 16px/1.2 Manrope,sans-serif; }

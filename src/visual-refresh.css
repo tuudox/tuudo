@@ -39,7 +39,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,su
 .today-progress-ring strong small{font-size:20px}
 .today-progress-ring>div>span{font-size:11px;color:#c0d7e2}
 .today-screen .week-overview{background:var(--surface);border:1px solid var(--line);min-height:280px;display:flex;flex-direction:column;justify-content:initial}
-.today-screen .week-heading{font:400 16px var(--font-display);text-transform:capitalize;gap:var(--space-2)}
+.today-screen .week-heading{font:400 16px var(--font-display);text-transform:none;gap:var(--space-2)}
 .today-screen .week-heading b{font:400 13px var(--font-ui)}
 .today-screen .week-heading>a{display:grid;place-items:center;min-width:40px;min-height:40px;color:var(--mineral)}
 .today-screen .week-days{margin:9px -3px 17px;gap:var(--space-1)}
@@ -87,7 +87,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,su
 .today-spending-day:focus-visible{outline:3px solid var(--mineral);outline-offset:2px}
 .today-weekly-spending-empty{margin:0;color:var(--muted);font-size:12px;line-height:1.5}
 .today-spending-detail{display:grid;gap:var(--space-1);padding-top:var(--space-2);border-top:1px solid var(--line)}
-.today-spending-detail>strong{color:var(--ink);font-size:11px;font-weight:600;text-transform:capitalize}
+.today-spending-detail>strong{color:var(--ink);font-size:11px;font-weight:600;text-transform:none}
 .today-spending-detail>p{margin:0;color:var(--muted);font-size:11px}
 .today-spending-detail ul{display:grid;max-height:130px;overflow:auto;margin:0;padding:0;list-style:none}
 .today-spending-detail li{display:flex;justify-content:space-between;gap:var(--space-2);padding:var(--space-1) 0;border-top:1px solid var(--line);font-size:11px}

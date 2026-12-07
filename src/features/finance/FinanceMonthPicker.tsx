@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CalendarDays, X } from 'lucide-react';
+import { capitalizePtBr } from '../../lib/pt-br-format';
 
 type FinanceMonthPickerProps = {
   month: string;
@@ -18,8 +19,8 @@ export function FinanceMonthPicker({ month, onChange, className = '' }: FinanceM
   const year = Number(yearText);
   const monthIndex = Number(monthNumberText) - 1;
   const years = useMemo(() => Array.from({ length: 121 }, (_, index) => year - 60 + index), [year]);
-  const label = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' })
-    .format(new Date(`${month}-15T12:00:00`));
+  const label = capitalizePtBr(new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' })
+    .format(new Date(`${month}-15T12:00:00`)));
 
   useEffect(() => {
     if (!open) return;

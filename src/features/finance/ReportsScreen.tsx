@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { ArrowDownLeft, ArrowLeft, ArrowRight, ArrowUpRight, BarChart3, CalendarDays, Lightbulb, TrendingDown, TrendingUp, WalletCards } from 'lucide-react';
 import { money, type FinanceData } from './finance-data';
 import { analyzeMonth, dailyExpenses, monthLabel, shiftReportMonth } from './reports-data';
+import { capitalizePtBr } from '../../lib/pt-br-format';
 import { useUiPreferences } from '../../preferences/ui-preferences';
 import { FinanceMonthPicker } from './FinanceMonthPicker';
 import { MoneyValue } from './MoneyValue';
@@ -93,7 +94,7 @@ export function ReportsScreen({ data, month: initialMonth, currency: initialCurr
         })}
       </div>
       <div className="expense-heatmap-footer"><div className="expense-heatmap-legend" aria-label="Intensidade dos gastos"><span>Menos</span>{[0, 1, 2, 3, 4].map(level => <i key={level} className={`level-${level}`} aria-hidden="true"/>)}<span>Mais</span></div><p>Inclui despesas pagas e pendentes em contas e compras no cartão pela data da compra. Pagamentos de faturas não são contados novamente.</p></div>
-      <div className="expense-heatmap-detail" aria-live="polite"><div><h4>{new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(`${selectedHeatmapDate}T12:00:00`))}</h4><strong><MoneyValue cents={selectedHeatmapDay?.cents ?? 0} currency={currency} /></strong></div>{selectedHeatmapDay?.entries.length ? <ul>{selectedHeatmapDay.entries.map(entry => <li key={entry.id}><span><b>{entry.title}</b><small>{entry.category} · {entry.source}</small></span><strong className={entry.cents < 0 ? 'is-credit' : ''}>{entry.cents < 0 ? '− ' : ''}<MoneyValue cents={Math.abs(entry.cents)} currency={currency} /></strong></li>)}</ul> : <p>Sem despesas registradas neste dia.</p>}</div>
+      <div className="expense-heatmap-detail" aria-live="polite"><div><h4>{capitalizePtBr(new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(`${selectedHeatmapDate}T12:00:00`)))}</h4><strong><MoneyValue cents={selectedHeatmapDay?.cents ?? 0} currency={currency} /></strong></div>{selectedHeatmapDay?.entries.length ? <ul>{selectedHeatmapDay.entries.map(entry => <li key={entry.id}><span><b>{entry.title}</b><small>{entry.category} · {entry.source}</small></span><strong className={entry.cents < 0 ? 'is-credit' : ''}>{entry.cents < 0 ? '− ' : ''}<MoneyValue cents={Math.abs(entry.cents)} currency={currency} /></strong></li>)}</ul> : <p>Sem despesas registradas neste dia.</p>}</div>
     </section>
 
     <div className="reports-grid">

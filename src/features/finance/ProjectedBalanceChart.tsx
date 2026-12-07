@@ -3,6 +3,7 @@ import { money, projectBalance, type FinanceData } from './finance-data';
 import { currentSaoPauloMonth, monthlyFlowTotals } from './reports-data';
 import { MoneyValue } from './MoneyValue';
 import { useUiPreferences } from '../../preferences/ui-preferences';
+import { capitalizePtBr } from '../../lib/pt-br-format';
 
 type Props = { data: FinanceData; month: string; currency: string; accountIds: Set<string> };
 type Point = { month: string; income: number; expense: number; projected: number };
@@ -13,8 +14,8 @@ function shiftMonth(month: string, delta: number) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
 }
 function monthName(month: string, year = false) {
-  return new Intl.DateTimeFormat('pt-BR', { month: 'short', ...(year ? { year: '2-digit' as const } : {}) })
-    .format(new Date(`${month}-15T12:00:00`)).replace('.', '');
+  return capitalizePtBr(new Intl.DateTimeFormat('pt-BR', { month: 'short', ...(year ? { year: '2-digit' as const } : {}) })
+    .format(new Date(`${month}-15T12:00:00`)).replace('.', ''));
 }
 function buildSeries(data: FinanceData, month: string, currency: string, accountIds: Set<string>): Point[] {
   const result: Point[] = [];

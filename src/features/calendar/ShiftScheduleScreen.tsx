@@ -3,12 +3,13 @@ import {ArrowLeft,CalendarDays,ChevronLeft,ChevronRight,Clock3,Download,Plus,Rep
 import {useNavigate} from 'react-router-dom';
 import {exportShiftsIcs,generateShifts,newShiftId,nextShiftColor,shiftMonthDays,type GeneratedShift,type ShiftPhase,type ShiftPlannerData,type ShiftRule} from './shift-schedule';
 import {useShiftPlanner} from './useShiftPlanner';
+import {capitalizePtBr} from '../../lib/pt-br-format';
 import './shift-schedule.css';
 
 const dateString=(date:Date)=>`${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
 const atNoon=(value:string)=>new Date(`${value}T12:00:00`);
-const monthLabel=(date:Date)=>new Intl.DateTimeFormat('pt-BR',{month:'long',year:'numeric'}).format(date);
-const prettyDate=(value:string)=>new Intl.DateTimeFormat('pt-BR',{weekday:'long',day:'numeric',month:'long'}).format(atNoon(value));
+const monthLabel=(date:Date)=>capitalizePtBr(new Intl.DateTimeFormat('pt-BR',{month:'long',year:'numeric'}).format(date));
+const prettyDate=(value:string)=>capitalizePtBr(new Intl.DateTimeFormat('pt-BR',{weekday:'long',day:'numeric',month:'long'}).format(atNoon(value)));
 const weekdays=['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'];
 type Props={userId?:string;demo:boolean};
 

@@ -1,6 +1,7 @@
 import { invoiceOutstanding, type FinanceData } from './finance-data';
 import { investmentOperationBrl } from './investment-actions';
 import {isReimbursableExpense,isReimbursementIncome} from './reimbursements';
+import { capitalizePtBr } from '../../lib/pt-br-format';
 
 export type ReportMonth = {
   month: string;
@@ -146,5 +147,5 @@ export function analyzeMonth(data: FinanceData, month: string, currency: string)
 }
 
 export function monthLabel(month: string, options: Intl.DateTimeFormatOptions = { month: 'long' }) {
-  return new Intl.DateTimeFormat('pt-BR', options).format(new Date(`${month}-15T12:00:00`));
+  return capitalizePtBr(new Intl.DateTimeFormat('pt-BR', options).format(new Date(`${month}-15T12:00:00`)));
 }

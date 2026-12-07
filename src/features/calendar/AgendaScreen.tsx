@@ -7,6 +7,7 @@ import {supabase} from '../../lib/supabase';
 import type {Task} from '../tasks/useTasks';
 import {CalendarPanel} from './CalendarPanel';
 import {calendarDate,calendarDateTime,eventDuration,eventTime,type CalendarEvent,CALENDAR_ZONE} from './google-calendar';
+import {capitalizePtBr} from '../../lib/pt-br-format';
 import {useAgendaEvents,type AgendaEvent} from './useAgendaEvents';
 import type {GoogleCalendarState} from './useGoogleCalendar';
 import './agenda.css';
@@ -15,7 +16,7 @@ const dateValue=(date:Date)=>`${date.getUTCFullYear()}-${String(date.getUTCMonth
 const dateObject=(value:string)=>new Date(`${value}T12:00:00Z`);
 const shift=(value:string,days:number)=>{const date=dateObject(value);date.setUTCDate(date.getUTCDate()+days);return dateValue(date);};
 const shortDay=(value:string)=>new Intl.DateTimeFormat('pt-BR',{weekday:'short',timeZone:'UTC'}).format(dateObject(value)).replace('.','');
-const longDate=(value:string)=>new Intl.DateTimeFormat('pt-BR',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'}).format(dateObject(value));
+const longDate=(value:string)=>capitalizePtBr(new Intl.DateTimeFormat('pt-BR',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'}).format(dateObject(value)));
 const timeOf=(value:string)=>new Intl.DateTimeFormat('pt-BR',{hour:'2-digit',minute:'2-digit',timeZone:CALENDAR_ZONE}).format(new Date(value));
 function startOfWeek(value:string){const d=dateObject(value);const offset=(d.getUTCDay()+6)%7;d.setUTCDate(d.getUTCDate()-offset);return dateValue(d);}
 function inputTime(value:string){const parts=new Intl.DateTimeFormat('en-GB',{timeZone:CALENDAR_ZONE,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(value));return `${parts.find(p=>p.type==='hour')?.value||'00'}:${parts.find(p=>p.type==='minute')?.value||'00'}`;}

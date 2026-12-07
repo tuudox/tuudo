@@ -17,6 +17,7 @@ import { dailyExpenses, type DailyExpense } from '../features/finance/reports-da
 import { buildDueAlerts } from '../features/finance/due-alerts';
 import { validateFinanceSnapshot } from '../features/data/backup';
 import { supabase } from '../lib/supabase';
+import { capitalizePtBr } from '../lib/pt-br-format';
 import {readDemoWater,todayDemoWaterTotal,writeDemoWater} from '../features/water/demo-water';
 import { areValuesHidden } from '../preferences/ui-preferences';
 import { readTodaySections, saveTodaySections, todaySections, type TodaySectionId, type TodaySections } from '../preferences/today-dashboard';
@@ -224,7 +225,7 @@ export function TodayDashboard({ tasks, loading, error, taskList, calendar, demo
                 return <button type="button" key={day.date} className={`today-spending-day level-${level}${selectedExpenseDate === day.date ? ' is-selected' : ''}`} aria-label={label} aria-pressed={selectedExpenseDate === day.date} title={label} onClick={() => setSelectedExpenseDate(day.date)}><span>{weekDay}</span><b>{dayNumber}</b><small>{day.cents ? `${day.cents < 0 ? '−' : ''}${abbreviateMoney(day.cents)}` : '—'}</small></button>;
               })}
             </div>
-            {selectedExpenseDay && <div className="today-spending-detail" aria-live="polite"><strong>{new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'America/Sao_Paulo' }).format(new Date(`${selectedExpenseDay.date}T12:00:00Z`))} · {money(selectedExpenseDay.cents)}</strong>{selectedExpenseDay.entries.length ? <ul>{selectedExpenseDay.entries.map(entry => <li key={entry.id}><span>{entry.title}<small>{entry.category} · {entry.source}</small></span><b>{entry.cents < 0 ? '− ' : ''}{money(Math.abs(entry.cents))}</b></li>)}</ul> : <p>Nenhum gasto registrado neste dia.</p>}</div>}
+            {selectedExpenseDay && <div className="today-spending-detail" aria-live="polite"><strong>{capitalizePtBr(new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'America/Sao_Paulo' }).format(new Date(`${selectedExpenseDay.date}T12:00:00Z`)))} · {money(selectedExpenseDay.cents)}</strong>{selectedExpenseDay.entries.length ? <ul>{selectedExpenseDay.entries.map(entry => <li key={entry.id}><span>{entry.title}<small>{entry.category} · {entry.source}</small></span><b>{entry.cents < 0 ? '− ' : ''}{money(Math.abs(entry.cents))}</b></li>)}</ul> : <p>Nenhum gasto registrado neste dia.</p>}</div>}
           </>}
         </section>
       </section>}

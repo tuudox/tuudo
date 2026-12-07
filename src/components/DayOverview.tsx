@@ -4,9 +4,10 @@ import { NavLink } from 'react-router-dom';
 import { eventTime } from '../features/calendar/google-calendar';
 import type { GoogleCalendarState } from '../features/calendar/useGoogleCalendar';
 import { weekDateKeys } from '../lib/week';
+import { capitalizePtBr } from '../lib/pt-br-format';
 
 export type WeekShiftMarker={date:string;label:string;color:string};
-const prettyWeekday=(date:Date)=>new Intl.DateTimeFormat('pt-BR',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'}).format(date);
+const prettyWeekday=(date:Date)=>capitalizePtBr(new Intl.DateTimeFormat('pt-BR',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'}).format(date));
 
 export function BrandMark() {
   return <svg viewBox="0 0 80 68" fill="none" aria-hidden="true" className="brand-mark"><path d="M9 10v28a15 15 0 0 0 30 0V10M41 23v23a15 15 0 0 0 30 0V23" stroke="currentColor" strokeWidth="8"/><circle cx="71" cy="9" r="5" className="brand-sun"/></svg>;
@@ -19,7 +20,7 @@ export function DayOverview({ demo, calendar, shifts=[] }: { demo: boolean; cale
   const weekday = (date.getUTCDay() + 6) % 7;
   const weekStart = new Date(`${weekDates[0]}T12:00:00Z`);
   const next = calendar.events.find(event => event.allDay || Date.parse(event.end) > calendar.now);
-  const month = new Intl.DateTimeFormat('pt-BR', { month: 'long', timeZone: 'UTC' }).format(date);
+  const month = capitalizePtBr(new Intl.DateTimeFormat('pt-BR', { month: 'long', timeZone: 'UTC' }).format(date));
   const weekShifts=shifts.filter(item=>weekDates.includes(item.date));
   const shiftLegend=Array.from(new Map(weekShifts.map(item=>[`${item.label}:${item.color}`,item])).values());
   const weekLabel = `${prettyWeekday(weekStart)} a ${prettyWeekday(new Date(`${weekDates[6]}T12:00:00Z`))}`;
