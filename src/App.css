@@ -1718,3 +1718,4 @@ html[data-contrast="high"] .system-diagnostics li,.more-preferences,.preference-
 .notification-pending li>a{width:44px;height:44px}
 
 .today-english-action{min-height:44px}@media(max-width:560px){.today-english-action{min-height:44px}}
+.today-english-title-row .eyebrow,.today-english-meta>span{font-size:11px}
