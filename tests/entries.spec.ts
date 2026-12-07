@@ -118,3 +118,20 @@ test('description suggestions fill editable categories and card purchase opens i
   await expect(page.locator('.finance-movement').filter({hasText:'Compra teste no cartão'})).toContainText('33,33');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
+
+test('ledger amount and action columns align at phone and desktop widths',async({page})=>{
+  await page.setViewportSize({width:360,height:1000});
+  await seedFinanceAccount(page);
+  await page.goto('/financas');
+  await selectFinanceView(page,'Lançamentos');
+  await page.getByLabel('Mês dos lançamentos').fill('2026-10');
+  await expect(page.locator('.entries-ledger-list .entry-row').first()).toBeVisible();
+  for(const width of [360,1920]){
+    await page.setViewportSize({width,height:1000});
+    const columns=await page.locator('.entries-ledger-list .entry-row').evaluateAll(rows=>rows.map(row=>({amount:row.querySelector(':scope > strong')!.getBoundingClientRect().left,actions:row.querySelector(':scope > .entry-actions')!.getBoundingClientRect().left})));
+    expect(columns.length).toBeGreaterThan(1);
+    expect(Math.max(...columns.map(row=>row.amount))-Math.min(...columns.map(row=>row.amount))).toBeLessThan(1);
+    expect(Math.max(...columns.map(row=>row.actions))-Math.min(...columns.map(row=>row.actions))).toBeLessThan(1);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  }
+});
