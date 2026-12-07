@@ -87,6 +87,8 @@ Use borders and background layers to distinguish panels. Reserve larger shadows 
 
 Cards and controls use soft corners; dialogs use a larger radius. Prefer clear dividers and thin strokes over ornamental outlines.
 
+Runtime shape tokens are `--radius-sm` (8 px), `--radius-md` (12 px), `--radius-lg` (16 px), and `--radius-xl` (24 px), with `--radius-pill` (999 px) for pills and `--radius-dialog` (22 px) for dialogs. Shared spacing uses `--space-1` (4 px), `--space-2` (8 px), `--space-3` (12 px), `--space-4` (16 px), `--space-6` (24 px), and `--space-8` (32 px). Component CSS should use these tokens for padding and gaps; values above 36 px may remain explicit when they define a layout dimension rather than routine spacing.
+
 ## Components
 
 ### Foundational visual states
