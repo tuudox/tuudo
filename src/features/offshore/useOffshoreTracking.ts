@@ -15,7 +15,7 @@ export function useOffshoreTracking(userId?: string) {
   const [conflictVersions,setConflictVersions]=useState<{local:OffshoreTracking;remote:OffshoreTracking;version:number}|null>(null);
   const [statusForUser, setStatusForUser] = useState<string | null>(userId || null);
   const activeUser=useRef<string|null>(userId||null);
-  activeUser.current=userId||null;
+  useEffect(()=>{activeUser.current=userId||null;},[userId]);
   const loadedFor = useRef<string | null>(userId || null);
   const version = useRef(0);
   const exists = useRef(false);

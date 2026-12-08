@@ -478,7 +478,7 @@ function AppContent() {
         /></Suspense>
       )}
       {searchOpen && <Suspense fallback={<p role="status" className="task-feedback">Abrindo busca…</p>}><GlobalSearch open onClose={() => setSearchOpen(false)} tasks={tasks} googleEvents={calendar.events}/></Suspense>}
-      {!capture && currentPath!=="/" && currentPath!=="/treinos" && currentPath!=="/financas" && currentPath!=="/agenda" && currentPath!=="/escalas" && <button className="quick-entry-fab" type="button" aria-label="Fazer lançamento rápido" onClick={() => { navigate("/financas?view=quick"); window.dispatchEvent(new Event("tuudo:open-quick-entry")); }}><Plus size={21}/><span>Lançar</span></button>}
+      {!capture && currentPath!=="/" && currentPath!=="/treinos" && currentPath!=="/financas" && currentPath!=="/agenda" && currentPath!=="/escalas" && currentPath!=="/podcast" && <button className="quick-entry-fab" type="button" aria-label="Fazer lançamento rápido" onClick={() => { navigate("/financas?view=quick"); window.dispatchEvent(new Event("tuudo:open-quick-entry")); }}><Plus size={21}/><span>Lançar</span></button>}
       <PwaStatus />
     </>
   );

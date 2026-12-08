@@ -1,4 +1,4 @@
-import {useMemo,useState,type CSSProperties,type FormEvent} from 'react';
+import {useEffect,useMemo,useState,type CSSProperties,type FormEvent} from 'react';
 import {ArrowLeft,CalendarDays,ChevronLeft,ChevronRight,Clock3,Download,Plus,Repeat2,Trash2,UsersRound,X} from 'lucide-react';
 import {useNavigate} from 'react-router-dom';
 import {exportShiftsIcs,generateShifts,newShiftId,nextShiftColor,shiftMonthDays,type GeneratedShift,type ShiftPhase,type ShiftPlannerData,type ShiftRule} from './shift-schedule';
@@ -14,7 +14,8 @@ const weekdays=['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'];
 type Props={userId?:string;demo:boolean};
 
 export function ShiftScheduleScreen({userId,demo}:Props){
-  const today=dateString(new Date());
+  const [today,setToday]=useState(()=>dateString(new Date()));
+  useEffect(()=>{const timer=window.setInterval(()=>setToday(dateString(new Date())),60_000);return()=>window.clearInterval(timer);},[]);
   const navigate=useNavigate(),planner=useShiftPlanner(userId),[month,setMonth]=useState(()=>new Date(new Date().getFullYear(),new Date().getMonth(),1,12)),[selected,setSelected]=useState(today),[profileFilter,setProfileFilter]=useState('all'),[dialog,setDialog]=useState<'event'|'rule'|'profile'|'type'|null>(null),[dialogError,setDialogError]=useState('');
   const [profileId,setProfileId]=useState('mine'),[typeId,setTypeId]=useState(''),[eventDate,setEventDate]=useState(today),[eventNotes,setEventNotes]=useState('');
   const [ruleName,setRuleName]=useState('Escala 2x2'),[ruleStart,setRuleStart]=useState(today),[ruleEnd,setRuleEnd]=useState(''),[phases,setPhases]=useState<ShiftPhase[]>([{typeId:'',days:2},{typeId:'',days:2}]);

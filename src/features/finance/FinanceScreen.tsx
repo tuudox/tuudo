@@ -58,6 +58,8 @@ function viewFromParameter(value: string | null): FinanceView {
 }
 
 export function FinanceScreen() {
+  const [clockNow,setClockNow]=useState(()=>Date.now());
+  useEffect(()=>{const timer=window.setInterval(()=>setClockNow(Date.now()),60_000);return()=>window.clearInterval(timer);},[]);
   const auth = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const initialView = searchParams.get('view');
@@ -144,23 +146,24 @@ export function FinanceScreen() {
   const setQuery=(value:string)=>setQueryState({parameter:queryParameter,value});
   const [status, setStatus] = useState('todos');
   const [account, setAccount] = useState('todas');
-  const [movementLimit, setMovementLimit] = useState(20);
+  const [movementLimitRecord, setMovementLimitRecord] = useState({key:'',count:20});
   const cardParameter=searchParams.get('card')||'';
   const [cardState,setCardState]=useState({parameter:cardParameter,value:cardParameter});
   const cardToOpen=cardState.parameter===cardParameter?cardState.value:cardParameter;
   const setCardToOpen=(value:string)=>setCardState({parameter:cardParameter,value});
   const [cardReviewOnly, setCardReviewOnly] = useState(false);
   const [entryListFocus, setEntryListFocus] = useState<{ type: 'despesa' | 'receita'; status: 'pendente' | 'pago' } | null>(null);
-  const [financeSyncRecord,setFinanceSyncRecord]=useState<{userId?:string;value:'idle'|'loading'|'saving'|'saved'|'error'}>({userId,value:userId?'loading':'idle'});
-  const financeSync=financeSyncRecord.userId===userId?financeSyncRecord.value:userId?'loading':'idle';
-  const [financeErrorMessage,setFinanceErrorMessage]=useState('');
-  const setFinanceSync=useCallback((value:'idle'|'loading'|'saving'|'saved'|'error')=>setFinanceSyncRecord({userId,value}),[userId]);
-  const [saveAttempt, setSaveAttempt] = useState(0);
   const [loadAttempt, setLoadAttempt] = useState(0);
+  const [financeSyncRecord,setFinanceSyncRecord]=useState<{userId?:string;loadAttempt:number;value:'idle'|'loading'|'saving'|'saved'|'error'}>({userId,loadAttempt,value:userId?'loading':'idle'});
+  const financeSync=financeSyncRecord.userId===userId&&financeSyncRecord.loadAttempt===loadAttempt?financeSyncRecord.value:userId?'loading':'idle';
+  const [financeErrorMessage,setFinanceErrorMessage]=useState('');
+  const setFinanceSync=useCallback((value:'idle'|'loading'|'saving'|'saved'|'error')=>setFinanceSyncRecord({userId,loadAttempt,value}),[userId,loadAttempt]);
+  const [saveAttempt, setSaveAttempt] = useState(0);
   const [loadedSnapshotFor, setLoadedSnapshotFor] = useState<string | null>(null);
   const savedSnapshot = useRef<FinanceData | null>(null);
   const snapshotUpdatedAt = useRef<string|null>(null);
-  const [snapshotUpdatedAtLabel,setSnapshotUpdatedAtLabel]=useState<string|null>(null);
+  const [snapshotUpdatedAtRecord,setSnapshotUpdatedAtRecord]=useState<{userId?:string;value:string|null}>({userId,value:null});
+  const snapshotUpdatedAtLabel=snapshotUpdatedAtRecord.userId===userId?snapshotUpdatedAtRecord.value:null;
   const [financeConflict,setFinanceConflict]=useState<{remote:FinanceData;updatedAt:string|null}|null>(null);
   const ledger = useRef<HTMLElement>(null);
   const mobileMenu = useRef<HTMLDetailsElement>(null);
@@ -180,12 +183,11 @@ export function FinanceScreen() {
     const timeout = window.setTimeout(() => controller.abort(), 8000);
     const pendingAtStart = readPendingFinance(currentUserId);
     savedSnapshot.current = null;
-    snapshotUpdatedAt.current=null;setSnapshotUpdatedAtLabel(null);
-    setFinanceConflict(null);setFinanceErrorMessage('');
-    setFinanceSync('loading');
+    snapshotUpdatedAt.current=null;
     void Promise.resolve(client.from('finance_snapshots').select('state,updated_at').eq('user_id', currentUserId).abortSignal(controller.signal).maybeSingle())
       .then(async ({ data: row, error }) => {
         if (!active) return;
+        setFinanceErrorMessage('');
         const pending = readPendingFinance(currentUserId);
         if (error && !pending && !pendingAtStart) { setFinanceSync('error'); return; }
         const { validateFinanceSnapshot } = await import('../data/backup');
@@ -196,7 +198,7 @@ export function FinanceScreen() {
         const loaded = pendingState ? pendingState.state : remote;
         savedSnapshot.current = remote;
         snapshotUpdatedAt.current=row?.updated_at??null;
-        setSnapshotUpdatedAtLabel(row?.updated_at??null);
+        setSnapshotUpdatedAtRecord({userId:currentUserId,value:row?.updated_at??null});
         setData(loaded);
         setLoadedSnapshotFor(currentUserId);
         if(pendingState&&row?.state&&JSON.stringify(pendingState.state)!==JSON.stringify(remote)&&pendingState.baseUpdatedAt!==row.updated_at){
@@ -234,7 +236,7 @@ export function FinanceScreen() {
         throw new Error('A conta financeira mudou em outro aparelho. Suas alterações locais foram preservadas para comparação.');
       }
       snapshotUpdatedAt.current=write.data.updated_at;
-      setSnapshotUpdatedAtLabel(write.data.updated_at);
+      setSnapshotUpdatedAtRecord({userId,value:write.data.updated_at});
       try {
         if (readPendingFinance(currentUserId) === pendingSerialized) localStorage.removeItem(pendingFinanceKey(currentUserId));
       } catch { /* A later visit can retry a draft the browser retained. */ }
@@ -256,7 +258,7 @@ export function FinanceScreen() {
     const client=supabase,currentUserId=userId,conflict=financeConflict;if(!client||!currentUserId||!conflict)return;
     setFinanceErrorMessage('');
     if(choice==='account'){
-      savedSnapshot.current=conflict.remote;snapshotUpdatedAt.current=conflict.updatedAt;setSnapshotUpdatedAtLabel(conflict.updatedAt);setData(conflict.remote);setFinanceConflict(null);
+      savedSnapshot.current=conflict.remote;snapshotUpdatedAt.current=conflict.updatedAt;setSnapshotUpdatedAtRecord({userId,value:conflict.updatedAt});setData(conflict.remote);setFinanceConflict(null);
       try{localStorage.removeItem(pendingFinanceKey(currentUserId));}catch{/* The selected account copy is already available. */}
       setFinanceSync('saved');return;
     }
@@ -269,7 +271,7 @@ export function FinanceScreen() {
         :await client.from('finance_snapshots').insert({user_id:currentUserId,schema_version:1,state:validData as unknown as Record<string,unknown>}).abortSignal(AbortSignal.timeout(8000)).select('updated_at').maybeSingle();
       if(write.error)throw write.error;
       if(!write.data)throw new Error('A conta mudou novamente. Atualize os dados e compare as versões.');
-      snapshotUpdatedAt.current=write.data.updated_at;setSnapshotUpdatedAtLabel(write.data.updated_at);savedSnapshot.current=data;setFinanceConflict(null);
+      snapshotUpdatedAt.current=write.data.updated_at;setSnapshotUpdatedAtRecord({userId,value:write.data.updated_at});savedSnapshot.current=data;setFinanceConflict(null);
       try{localStorage.removeItem(pendingFinanceKey(currentUserId));}catch{/* The cloud copy is authoritative. */}
       setFinanceSync('saved');
     }catch(reason){setFinanceSync('error');setFinanceConflict(conflict);setFinanceErrorMessage(reason instanceof Error?reason.message:'Não foi possível resolver a sincronização.');}
@@ -294,7 +296,9 @@ export function FinanceScreen() {
   const needsCategoryCount = data.movements.filter(m => m.date.startsWith(month) && accountIds.has(m.accountId) && /^(outros?|sem categoria|sem classifica[cç][aã]o)$/i.test(m.category.trim())).length + data.charges.filter(charge => charge.month === month && /^(outros?|sem categoria|sem classifica[cç][aã]o)$/i.test(charge.category.trim())).length;
   const pendingCount = monthly.filter(m => m.status === 'pendente').length;
   const filtered = monthly.filter(m => (status === 'todos' || m.status === status) && `${m.title} ${m.category}`.toLocaleLowerCase('pt-BR').includes(query.toLocaleLowerCase('pt-BR'))).sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id));
-  useEffect(()=>setMovementLimit(20),[month,currency,account,status,query]);
+  const movementListKey=JSON.stringify([month,currency,account,status,query]);
+  const movementLimit=movementLimitRecord.key===movementListKey?movementLimitRecord.count:20;
+  useEffect(()=>{if(movementLimitRecord.key===movementListKey)return;const timer=window.setTimeout(()=>setMovementLimitRecord({key:movementListKey,count:20}),0);return()=>window.clearTimeout(timer);},[movementListKey,movementLimitRecord.key]);
   function changeMonth(next:string) {setData(current=>materializeExpenseRecurring(materializeRecurring(current,shiftMonth(next,11)),shiftMonth(next,11)));setMonth(next);}
   function shift(delta: number) {
     const date = new Date(`${month}-15T12:00:00`);
@@ -332,7 +336,7 @@ export function FinanceScreen() {
   if (!snapshotReady && financeSync === 'error') return <section className="finance-screen panel" role="alert"><h2>Não foi possível carregar seus dados financeiros</h2><p>Confira sua conexão e tente novamente.</p><button type="button" className="capture" onClick={() => setLoadAttempt(value => value + 1)}>Tentar novamente</button></section>;
   if (!snapshotReady || financeSync === 'loading') return <section className="finance-screen panel" role="status" aria-busy="true">Carregando seus dados financeiros…</section>;
   const snapshotTimestamp= snapshotUpdatedAtLabel ? Date.parse(snapshotUpdatedAtLabel) : Number.NaN;
-  const snapshotIsStale=Number.isFinite(snapshotTimestamp)&&Date.now()-snapshotTimestamp>24*60*60*1000;
+  const snapshotIsStale=Number.isFinite(snapshotTimestamp)&&clockNow-snapshotTimestamp>24*60*60*1000;
   const snapshotTimeLabel=Number.isFinite(snapshotTimestamp)?new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:'short',timeZone:'America/Sao_Paulo'}).format(new Date(snapshotTimestamp)):'';
   return <div className="finance-screen" aria-busy={financeSync === 'saving'}>
     {snapshotTimeLabel&&<p className="finance-sync-timestamp" data-stale={snapshotIsStale?'true':'false'} role="status">Dados sincronizados em {snapshotTimeLabel}{snapshotIsStale&&<strong> · dados desatualizados</strong>}</p>}
@@ -360,7 +364,7 @@ export function FinanceScreen() {
     <section ref={ledger} tabIndex={-1} aria-labelledby="account-ledger-title" className="panel finance-ledger"><div className="finance-section-title"><h2 id="account-ledger-title">{account === 'todas' ? 'Movimentações' : 'Movimentações · '+accounts.find(a=>a.id===account)?.name}</h2>{account!=='todas'&&<button className="capture" onClick={()=>{setAccount('todas');setQuery('');setStatus('todos');}}>Ver todas as contas</button>}<span>{Math.min(filtered.length,movementLimit)} de {filtered.length} filtradas · {monthly.length} no mês</span></div><div className="finance-filters"><label className="finance-search"><Search size={17}/><input aria-label="Buscar movimentações" placeholder="Buscar descrição ou categoria" value={query} onChange={e => setQuery(e.target.value)}/></label><label>Situação<select aria-label="Situação" value={status} onChange={e => setStatus(e.target.value)}><option value="todos">Todas</option><option value="pago">Pago / recebido</option><option value="pendente">Pendente</option></select></label></div>
     <p className="finance-scope">Esta etapa mostra receitas e despesas das contas. Compras de cartão ficam em Faturas. Transferências, câmbio e investimentos não são somados nesta lista.</p>
     <div className="finance-list">{filtered.slice(0, movementLimit).map(m => <article key={m.id} className="finance-movement"><span className={'finance-direction ' + m.type}>{m.type === 'receita' ? <ArrowDownLeft size={19}/> : <ArrowUpRight size={19}/>}</span><div className="finance-description"><h3>{m.title}</h3><p>{m.date.slice(8, 10)}/{m.date.slice(5, 7)} · {m.category} · {accounts.find(a => a.id === m.accountId)?.name}</p>{m.notes&&<small className="finance-movement-note">Nota: {m.notes}</small>}</div><div className="finance-value"><strong>{m.type === 'despesa' ? '−' : '+'} <MoneyValue cents={m.cents} currency={currency} /></strong><span className={m.status === 'pendente' ? 'pending' : ''}>{m.status === 'pendente' ? 'Pendente' : m.type === 'receita' ? 'Recebido' : 'Pago'}</span></div></article>)}</div>
-    {!filtered.length && <p className="finance-empty">Nenhuma movimentação com esses filtros. Escolha outro mês, conta ou termo de busca.</p>}{movementLimit<filtered.length&&<button type="button" className="capture" onClick={()=>setMovementLimit(limit=>limit+20)}>Carregar mais movimentações ({Math.min(20,filtered.length-movementLimit)})</button>}
+    {!filtered.length && <p className="finance-empty">Nenhuma movimentação com esses filtros. Escolha outro mês, conta ou termo de busca.</p>}{movementLimit<filtered.length&&<button type="button" className="capture" onClick={()=>setMovementLimitRecord(record=>({key:movementListKey,count:(record.key===movementListKey?record.count:20)+20}))}>Carregar mais movimentações ({Math.min(20,filtered.length-movementLimit)})</button>}
     </section>
     </>}
     {entryOpen && <EntryForm data={data} entry={null} onClose={closeNewEntry}

@@ -58,6 +58,7 @@ test("all routes work on mobile without horizontal overflow", async ({
   ]) {
     await page.goto(route);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    if (route === "/podcast") await expect(page.locator(".quick-entry-fab")).toHaveCount(0);
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,

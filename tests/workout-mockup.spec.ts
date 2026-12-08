@@ -258,6 +258,8 @@ test('overview suggests the next scheduled workout after a workout was completed
 
 test('Today and the workout overview recommend the same recovery-based split', async ({ page }) => {
   const now = new Date();
+  now.setHours(12, 0, 0, 0);
+  await page.clock.setFixedTime(now);
   const today = now.getDay();
   const nextDay = (today + 1) % 7;
   const plan = createTrainingPlan({ goal: 'hypertrophy', frequency: 2, weekdays: [today, nextDay], setup: 'full_gym', focus: [], experience: 'beginner' }, now.toISOString());
