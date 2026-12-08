@@ -30,7 +30,7 @@ for(const conflict of [false,true])test(`account syncs the local workout after f
   const finishDialog=page.getByRole('dialog',{name:'Encerrar treino'});
   await finishDialog.getByRole('button',{name:/Encerrar treino/}).click();
   await expect.poll(()=>updates).toBe(1);
-  await expect(page.locator('.workout-status')).toContainText('sincronizado');
+  await expect(page).toHaveURL(/tab=progress/);
   expect(state.sessions).toHaveLength(1);
   expect(state.sessions[0].finishedAt).toBeTruthy();
   expect(state.days[0].title).toBe(plan.days[0].title);
@@ -51,6 +51,8 @@ test('exercise controls remain responsive while cloud sync is deferred during a 
   await form.getByLabel('Carga (kg)').fill('20');
   await page.getByRole('button',{name:/Concluir série 1/}).click();
   await expect(player.locator('.workout-player-rest')).toBeVisible();
+  await expect(form.getByLabel('Carga (kg)')).toBeEnabled();
+  await form.getByLabel('Carga (kg)').fill('22,5');
   const saved=await page.evaluate(id=>JSON.parse(localStorage.getItem(`tuudo.training.offline.v1.${id}`)!).state,userId);
   expect(saved.sessions[0].sets).toHaveLength(1);
 });
@@ -182,7 +184,7 @@ test('full localStorage and a stalled cloud save do not block series or skipping
   await page.getByRole('button',{name:/Iniciar treino/}).click();
   await page.getByRole('spinbutton',{name:/Quantidade.*série 1/}).fill('10');
   await page.getByRole('button',{name:/Concluir série 1/}).click();
-  await expect(page.getByText(/1\/\d+ séries/).last()).toBeVisible();
+  await expect(page.locator('.workout-player-active-set-heading')).toContainText('Série 2 · registrar');
   await page.getByRole('button',{name:'Pular',exact:true}).click();
   await expect(page.getByRole('spinbutton',{name:/Quantidade.*série 2/})).toBeEnabled();
   await page.reload();

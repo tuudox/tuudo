@@ -60,7 +60,7 @@ export function CardioTimer({scope,onComplete}:{scope:string;onComplete:(minutes
   }
   const phase=timer?.rest?position<timer.work?'Esforço':'Recuperação':'Cardio contínuo';
   return <section className={`cardio-timer${timer&&expanded?' cardio-timer-expanded':''}`} aria-label="Cronômetro de cardio">
-    <header className="cardio-timer-heading"><div><h4>Cronômetro</h4>{!timer&&<small>Marque o tempo e salve a duração direto no registro.</small>}</div>{timer&&<button type="button" className="capture" onClick={()=>setExpanded(value=>!value)}>{expanded?'Minimizar':'Ampliar'}</button>}</header>
+    <header className="cardio-timer-heading"><div><h4>Cronômetro</h4>{!timer&&<small>Marque o tempo e salve a duração direto no registro.</small>}</div>{timer&&<button type="button" className="capture" onClick={()=>setExpanded(value=>!value)}>{expanded?'Minimizar cronômetro':'Ampliar cronômetro'}</button>}</header>
     {!timer?<>
       <details className="cardio-timer-settings"><summary>Configurar intervalos e avisos (opcional)</summary><div>
         <label className="cardio-timer-option"><input type="checkbox" checked={interval} onChange={event=>setIntervalMode(event.target.checked)}/>Treino intervalado</label>

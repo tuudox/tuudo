@@ -4,7 +4,7 @@ import { Activity, ArrowLeft, ArrowRight, CalendarDays, Check, ChevronLeft, Chev
 import { useAuth } from '../auth/auth-state';
 import { AccountProfileEditor } from '../auth/AccountProfileEditor';
 import { useTrainingPlan } from './use-training-plan';
-import { focusLabel, trainingDayLabel } from './workout-plan';
+import { focusLabel, trainingDayLabel, assertCustomExercisePhotoLimit, type CustomExercise } from './workout-plan';
 import { exerciseThumbnail, findPlannedExercise, loadExerciseLibrary } from './exercise-library';
 import { PlannedExerciseDetails } from './ExerciseLibrary';
 import { WorkoutAnalysis } from './WorkoutAnalysis';
@@ -183,6 +183,16 @@ export function WorkoutMockup() {
       setStarting(false);
     }
   };
+  async function saveExerciseForDay(weekday:number,exerciseIndex:number,currentCustomId:string|undefined,custom:CustomExercise){
+    if(!plan)throw new Error('Sua ficha não está disponível para salvar.');
+    const customExercises=[...(plan.customExercises||[]).filter(item=>item.id!==custom.id&&item.id!==currentCustomId),custom];
+    assertCustomExercisePhotoLimit(plan.customExercises||[],customExercises);
+    const days=plan.days.map(day=>{
+      const exercises=day.exercises.map((item,index)=>day.weekday===weekday&&index===exerciseIndex?{...item,name:custom.name,focus:custom.focus,customExerciseId:custom.id}:{...item});
+      return {...day,exercises,focus:[...new Set(exercises.map(item=>item.focus))]};
+    });
+    await persist({...plan,customExercises,days});
+  }
   async function deleteHistorySession(session: WorkoutSession) {
     const date = new Date(session.startedAt).toLocaleDateString('pt-BR');
     if (!plan || !window.confirm(`Excluir o treino “${session.title}” de ${date}? Esta ação não pode ser desfeita.`)) return;
@@ -245,7 +255,7 @@ export function WorkoutMockup() {
           </div>
           <div className="wm-evolution-stats" aria-label="Resumo dos últimos 7 dias">
             <article><span>Treinos de força</span><strong>{completeRecent.length}</strong><small>{completeRecent.length === 1 ? 'sessão concluída' : 'sessões concluídas'}</small></article>
-            <article><span>Tempo ativo</span><strong>{loggedMinutes ? formatDuration(loggedMinutes) : '0 min'}</strong><small>{cardioRecent.length ? `inclui ${cardioRecent.length} cardio(s)` : 'minutos de treino e cardio'}</small></article>
+            <article><span>Tempo ativo</span><strong>{loggedMinutes ? formatDuration(loggedMinutes) : '0 min'}</strong><small>{cardioRecent.length ? `inclui ${cardioRecent.length} ${cardioRecent.length===1?'sessão de cardio':'sessões de cardio'}` : 'minutos de treino e cardio'}</small></article>
             <article><span>Séries de trabalho</span><strong>{completedSets}</strong><small>sem séries de aquecimento</small></article>
           </div>
         </section>
@@ -266,7 +276,7 @@ export function WorkoutMockup() {
       {tab === 'plan' && <div className="wm-page wm-stack"><div className="wm-progress-title"><div><span className="eyebrow">PLANEJAMENTO</span><h2>Suas fichas</h2></div><button className="wm-text-action" onClick={() => navigate('/treinos?view=legacy')}>Gerenciar</button></div><button className="wm-primary-label" onClick={() => navigate('/treinos?view=legacy&create=manual')}>Criar ficha em branco <ArrowRight size={16}/></button>{plan?.days.length&&!plan.cardioOnly ? plan.days.map((day, index) => <article className="wm-card wm-day-card" key={day.weekday} ><div className="wm-day-heading"><span>{trainingDayLabel(index)}</span></div><h2>{day.title}</h2><p>{day.focus.map(focusLabel).join(' · ')}</p><div className="wm-exercise-list">{day.exercises.map((exercise, exerciseIndex) => { const libraryItem = findPlannedExercise(exercise.name, exercise.customExerciseId, plan.customExercises);
         const photo = libraryItem?.imageDataUrl;
         const thumbnail = exerciseThumbnail(libraryItem);
-        return <div key={`${exercise.name}-${exerciseIndex}`}>{thumbnail ? <img className={photo ? "wm-exercise-thumb wm-exercise-thumb-personal" : "wm-exercise-thumb"} src={thumbnail} alt={`Demonstração de ${exercise.name}`} loading="lazy"/> : <span className="wm-number">{exerciseIndex + 1}</span>}<div><b>{exercise.name}</b><small>{focusLabel(exercise.focus)} · {exercise.sets} séries × {exerciseQuantityLabel(exercise.reps)} · descanso {exercise.restSeconds}s</small><PlannedExerciseDetails name={exercise.name} customExerciseId={exercise.customExerciseId} customExercises={plan.customExercises}/></div></div>})}</div>{startError?.weekday === day.weekday && <p className="wm-message" role="alert">{startError.message}</p>}<button className="wm-primary-label" disabled={starting || !day.exercises.length} onClick={() => void openTraining(day.weekday)}>{activeSession ? 'Retomar treino em andamento' : starting ? 'Iniciando…' : day.exercises.length ? 'Iniciar esta ficha' : 'Adicione exercícios para iniciar'} <ArrowRight size={16}/></button></article>) : <section className="wm-empty"><h2>Nenhuma ficha criada</h2><p>Monte uma ficha vazia ou crie uma sugestão editável.</p><button className="wm-primary-label" onClick={() => navigate('/treinos?view=legacy&create=manual')}>Começar do zero <ArrowRight size={16}/></button><button className="wm-text-action" onClick={() => navigate('/treinos?view=legacy')}>Criar sugestão do TUUDO</button></section>}</div>}
+        return <div key={`${exercise.name}-${exerciseIndex}`}>{thumbnail ? <img className={photo ? "wm-exercise-thumb wm-exercise-thumb-personal" : "wm-exercise-thumb"} src={thumbnail} alt={`Demonstração de ${exercise.name}`} loading="lazy"/> : <span className="wm-number">{exerciseIndex + 1}</span>}<div><b>{exercise.name}</b><small>{focusLabel(exercise.focus)} · {exercise.sets} séries × {exerciseQuantityLabel(exercise.reps)} · descanso {exercise.restSeconds}s</small><PlannedExerciseDetails name={exercise.name} customExerciseId={exercise.customExerciseId} customExercises={plan.customExercises} onSaveCustomExercise={(custom,currentId)=>saveExerciseForDay(day.weekday,exerciseIndex,currentId,custom)}/></div></div>})}</div>{startError?.weekday === day.weekday && <p className="wm-message" role="alert">{startError.message}</p>}<button className="wm-primary-label" disabled={starting || !day.exercises.length} onClick={() => void openTraining(day.weekday)}>{activeSession ? 'Retomar treino em andamento' : starting ? 'Iniciando…' : day.exercises.length ? 'Iniciar esta ficha' : 'Adicione exercícios para iniciar'} <ArrowRight size={16}/></button></article>) : <section className="wm-empty"><h2>Nenhuma ficha criada</h2><p>Monte uma ficha vazia ou crie uma sugestão editável.</p><button className="wm-primary-label" onClick={() => navigate('/treinos?view=legacy&create=manual')}>Começar do zero <ArrowRight size={16}/></button><button className="wm-text-action" onClick={() => navigate('/treinos?view=legacy')}>Criar sugestão do TUUDO</button></section>}</div>}
 
       {tab === 'cardio' && <div className="wm-page wm-stack"><CardioPanel scope={auth.session?.user.id||'demo'} plan={cardioPlan} onSave={persist}/></div>}
 
@@ -278,7 +288,7 @@ export function WorkoutMockup() {
           </header>
           <div className="wm-evolution-stats" aria-label="Resumo dos últimos 7 dias">
             <article><span>Treinos de força</span><strong>{completeRecent.length}</strong><small>{completeRecent.length === 1 ? 'sessão concluída' : 'sessões concluídas'}</small></article>
-            <article><span>Tempo ativo</span><strong>{loggedMinutes ? formatDuration(loggedMinutes) : '0 min'}</strong><small>{cardioRecent.length ? `inclui ${cardioRecent.length} cardio(s)` : 'força e cardio registrados'}</small></article>
+            <article><span>Tempo ativo</span><strong>{loggedMinutes ? formatDuration(loggedMinutes) : '0 min'}</strong><small>{cardioRecent.length ? `inclui ${cardioRecent.length} ${cardioRecent.length===1?'sessão de cardio':'sessões de cardio'}` : 'força e cardio registrados'}</small></article>
             <article><span>Séries de trabalho</span><strong>{completedSets}</strong><small>sem séries de aquecimento</small></article>
           </div>
         </section>

@@ -29,7 +29,7 @@ test('desktop sidebar exposes Mais and the Dados e backup page', async ({ page }
   await expect(navigation.getByRole('link', { name: 'Metas', exact: true })).toHaveCount(0);
   await expect(navigation.getByRole('link', { name: 'Assistente', exact: true })).toBeVisible();
   await navigation.getByRole('link', { name: 'Mais', exact: true }).click();
-  await expect(page.locator('.more-destinations a:visible')).toHaveCount(5);
+  await expect(page.locator('.more-destinations a:visible')).toHaveCount(12);
   await expect(page.locator('.more-destinations').getByRole('link', { name: /Assistente/ })).toHaveCount(0);
   await expect(page.locator('.more-destinations').getByRole('link', { name: /Conciliação financeira/ })).toBeVisible();
   await page.getByRole('link', { name: /Cadastros financeiros/ }).click();

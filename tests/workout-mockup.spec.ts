@@ -13,7 +13,7 @@ test('workout overview uses Tuudo navigation and avoids sample-only metrics', as
   await expect(page.locator('.sidebar')).toBeVisible();
   await expect(page.getByText('Rodrigo Nunes')).toHaveCount(0);
   await expect(page.getByText('480 kcal')).toHaveCount(0);
-  await expect(page.getByText('Sem registros', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('Seu próximo treino começa com uma ficha.')).toBeVisible();
 
   const nav = page.getByRole('navigation', { name: 'Navegação interna de treinos' });
   await expect(nav.getByRole('button')).toHaveCount(5);
@@ -22,6 +22,7 @@ test('workout overview uses Tuudo navigation and avoids sample-only metrics', as
   await nav.getByRole('button', { name: 'Evolução' }).click();
   await expect(page).toHaveURL(/tab=progress/);
   await expect(page.getByRole('heading', { name: 'Evolução', exact: true })).toBeVisible();
+  await page.locator('details.wm-evolution-history > summary').click();
   await expect(page.getByText('Seu histórico será formado pelos treinos concluídos.')).toBeVisible();
 
   await nav.getByRole('button', { name: 'Perfil' }).click();
@@ -39,12 +40,11 @@ test('workout overview uses Tuudo navigation and avoids sample-only metrics', as
   await expect(page.getByRole('heading', { name: 'Nenhuma ficha criada' })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('button', { name: 'Começar do zero' }).click();
-  await expect(page.getByRole('heading', { name: 'Comece pelos dias da sua ficha' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Defina sua ficha' })).toBeVisible();
   expect(await page.getByLabel('Nome da ficha').evaluate(element => getComputedStyle(element).fontSize)).toBe('16px');
-  await page.getByRole('button', { name: 'Seg', exact: true }).click();
-  await page.getByRole('button', { name: 'Ter', exact: true }).click();
+  await page.getByLabel('Treinos na divisão por semana').selectOption('2');
   await page.getByRole('button', { name: 'Escolher exercícios' }).click();
-  await expect(page.getByRole('heading', { name: 'Monte o treino de Segunda' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Monte o Treino A' })).toBeVisible();
   const exerciseSearch=page.getByRole('searchbox',{name:'Buscar exercício'});
   await expect(exerciseSearch).toBeVisible();
   await expect(exerciseSearch).toBeFocused();
@@ -65,7 +65,7 @@ test('workout overview uses Tuudo navigation and avoids sample-only metrics', as
   expect(await reps.evaluate(element => getComputedStyle(element).fontSize)).toBe('16px');
   await reps.fill('8–12');
   await page.getByRole('button', { name: 'Salvar e continuar para Treino 2' }).click();
-  await expect(page.getByRole('heading', { name: 'Monte o treino de Terça' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Monte o Treino B' })).toBeVisible();
   await page.getByRole('button', { name: 'Exercício personalizado' }).click();
   const secondExercise = page.getByRole('region', { name: 'Exercício 1' });
   await secondExercise.getByRole('textbox', { name: 'Nome do exercício' }).fill('Levantamento terra');
@@ -119,7 +119,7 @@ test('AI workout setup separates preferences into five clear mobile steps', asyn
 
   const steps = page.getByRole('navigation', { name: 'Etapas da sugestão' });
   await expect(steps).toContainText('Objetivo');
-  await expect(steps).toContainText('Dias');
+  await expect(steps).toContainText('Frequência');
   await expect(steps).toContainText('Regiões');
   await expect(steps).toContainText('Equipamentos');
   await expect(steps).toContainText('Revisão');
@@ -139,6 +139,7 @@ test('history reveals delete on swipe and removes the selected completed workout
     localStorage.setItem('tuudo.demo.training-plan.v1', JSON.stringify(value));
   }, plan);
   await page.goto('/treinos?tab=progress');
+  await page.locator('details.wm-evolution-history > summary').click();
   const row = page.locator('.wm-history-row');
   await expect(row).toContainText('Treino de teste');
   await row.getByRole('article').focus();
@@ -383,7 +384,7 @@ test('weekly activity and monthly calendar distinguish strength and cardio days'
     localStorage.setItem('tuudo.demo.training-plan.v1', JSON.stringify(value));
   }, plan);
   await page.goto('/treinos');
-  const week = page.getByRole('list', { name: 'Atividade desta semana' });
+  const week = page.getByRole('list', { name: 'Atividade nesta semana' });
   await expect(week.getByRole('listitem')).toHaveCount(7);
   await expect(week.getByRole('listitem', { name: /dia 25, atividade registrada, hoje/ })).toBeVisible();
   await page.getByRole('navigation', { name: 'Navegação interna de treinos' }).getByRole('button', { name: 'Evolução' }).click();
@@ -462,13 +463,12 @@ test('body map uses filled anatomical muscle shapes for both views', async ({ pa
 
 test('personalizes an exercise directly from its workout card and saves its photo and description',async({page})=>{
   const plan=createTrainingPlan({goal:'hypertrophy',frequency:3,weekdays:[1,3,5],setup:'full_gym',focus:[],experience:'beginner'});
-  const noPhoto=exerciseLibrary.find(exercise=>exercise.hasImages===false)!;
+  const noPhoto=exerciseLibrary.find(exercise=>!exercise.hasImages)!;
   plan.days[0].exercises[0]={...plan.days[0].exercises[0],name:noPhoto.name,focus:noPhoto.focus};
   await page.addInitScript(value=>{sessionStorage.setItem('tuudo.demo','true');localStorage.setItem('tuudo.demo.training-plan.v1',JSON.stringify(value));},plan);
   await page.goto('/treinos?tab=plan');
-  const day=page.locator('.workout-day').first();
-  await day.locator('.workout-day-preview summary').click();
-  const item=day.locator('.workout-day-preview li').filter({hasText:noPhoto.name});
+  const day=page.locator('.wm-day-card').first();
+  const item=day.locator('.wm-exercise-list > div').filter({hasText:noPhoto.name});
   await item.getByText('Ver execução e músculos').click();
   await item.getByRole('button',{name:'Adicionar foto e descrição à ficha'}).click();
   await item.getByLabel('Descrição e instruções').fill('Ajuste o apoio e execute o movimento com controle.');

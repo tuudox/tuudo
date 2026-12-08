@@ -6,6 +6,7 @@ import { captureInvestmentHistory, deleteInvestmentOperation, investmentOperatio
 import { maskAmount, readAmount } from './entry-actions';
 import { supabase } from '../../lib/supabase';
 import { monthlyDividendHistory, monthlyPortfolioHistory, positionInsights } from './investment-insights';
+import { InvestmentTaxScreen } from './InvestmentTaxScreen';
 import { InvestmentNewsCard } from './InvestmentNewsCard';
 import { MoneyValue } from './MoneyValue';
 
@@ -144,6 +145,7 @@ function OperationRow({item,actions}:{item:InvestmentOperation;actions?:ReactNod
 }
 
 export function InvestmentsScreen({ data,onChange }: Props) {
+  const [showTax, setShowTax] = useState(false);
   const [editing,setEditing]=useState<InvestmentOperation|undefined>();
   const [deleteTarget,setDeleteTarget]=useState<InvestmentOperation>();
   const [deleteError,setDeleteError]=useState('');
@@ -224,6 +226,7 @@ export function InvestmentsScreen({ data,onChange }: Props) {
     (!startDate||item.date>=startDate)&&(!endDate||item.date<=endDate)
   );
   const visibleOperations=historySize==='all'?matchingOperations:matchingOperations.slice(0,20);
+  if (showTax) return <InvestmentTaxScreen data={data} onBack={() => setShowTax(false)}/>;
   function save(input:InvestmentOperationInput){onChange(saveInvestmentOperation(data,input));setEditing(undefined);setFormOpen(false);}
   function remove(item:InvestmentOperation){setDeleteTarget(item);setDeleteError('');}
   function confirmRemove(){if(!deleteTarget)return;try{onChange(deleteInvestmentOperation(data,deleteTarget.id));setDeleteTarget(undefined);}catch(error){setDeleteError(error instanceof Error?error.message:'Não foi possível excluir esta operação.');}}
@@ -232,7 +235,7 @@ export function InvestmentsScreen({ data,onChange }: Props) {
     {replayIssues.length>0&&<section className="investment-replay-issues" role="alert" aria-label="Inconsistências na carteira"><strong>Há operações que precisam ser conferidas.</strong><ul>{replayIssues.map((issue,index)=><li key={`${index}-${issue}`}>{issue}</li>)}</ul></section>}
     <div className="reports-cards investment-overview"><article><span><WalletCards size={15}/> Ativos na carteira</span><strong><MoneyValue cents={total}/></strong><small>estimativa em reais · saldo bancário à parte</small></article><article><span><TrendingUp size={15}/> Variação estimada</span><strong className={variation>=0?'':'budget-negative'}><MoneyValue cents={variation}/></strong><small>{variationPercent===undefined?'Percentual indisponível sem custo registrado':<>{new Intl.NumberFormat('pt-BR',{style:'percent',signDisplay:'always',maximumFractionDigits:2}).format(variationPercent)} sobre o custo estimado de <MoneyValue cents={cost}/></>}</small></article><article><span>Proventos em {thisYear}</span><strong><MoneyValue cents={dividendYear}/></strong><small><MoneyValue cents={dividendTotal}/> recebidos no histórico</small></article><article><span><WalletCards size={15}/> Saldo nas contas usadas</span><strong>{investmentCash.some(account=>account.currency==='BRL')?<MoneyValue cents={cashBrl} currency="BRL"/>:'—'}</strong><small>Saldo integral das contas · BRL · {investmentCash.some(account=>account.currency==='USD')?<MoneyValue cents={cashUsd} currency="USD"/>:'—'} USD</small></article></div>
     <InvestmentNewsCard/>
-    
+    <div><button className="capture" type="button" onClick={() => setShowTax(true)}>Imposto de Renda</button></div>
     {data.balanceDate&&<p className="investment-baseline">Posições do backup em {data.balanceDate.split('-').reverse().join('/')} · operações posteriores atualizam esta base.</p>}
     {accountTotals.size>0&&<section className="investment-accounts" aria-labelledby="investment-accounts-title">
       <h3 id="investment-accounts-title">Contas usadas nos investimentos</h3>

@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test';
 import {parseFinanceBackup} from '../src/features/finance/finance-data';
-import {importStatement,linkStatementLine,parseStatementBalance,parseStatementCsv,removeStatementImport,saveAccountReconciliation,statementCandidates,unlinkStatementLine} from '../src/features/finance/reconciliation-actions';
+import {importStatement,importUnmatchedStatementLines,linkStatementLine,parseStatementBalance,parseStatementCsv,parseStatementPdfText,removeStatementImport,saveAccountReconciliation,statementCandidates,unlinkStatementLine} from '../src/features/finance/reconciliation-actions';
 
 const fixture={metadata:{gerado_em:'2026-10-18T12:00:00Z'},dados:{
   accounts:[{id:'checking',nome:'Conta teste',currency:'BRL',saldo_atual:100}],
@@ -44,6 +44,21 @@ test('CSV import matches exact posted entries and lets the user review unmatched
 test('CSV parser accepts separate debit and credit columns and reports malformed rows',()=>{
   expect(parseStatementCsv('Data,Descrição,Débito,Crédito\n2026-10-18,Compra,12.50,\n2026-10-18,Reembolso,,5.00').map(row=>row.signedCents)).toEqual([-1250,500]);
   expect(()=>parseStatementCsv('Data;Descrição;Valor\n32/13/2026;Compra;3,00')).toThrow('Linha 2');
+});
+
+test('statement parsers ignore daily balance rows and keep transaction rows',()=>{
+  const csv=parseStatementCsv('Data;Descrição;Valor\n01/12/2026;PIX recebido;253,94\n01/12/2026;SALDO DO DIA;15,48');
+  expect(csv).toEqual([{date:'2026-12-01',description:'PIX recebido',signedCents:25394}]);
+  const pdf=parseStatementPdfText('01/12/2026 PIX TRANSF Marcio 253,94\n01/12/2026 SALDO DO DIA 15,48');
+  expect(pdf).toEqual([{date:'2026-12-01',description:'PIX TRANSF Marcio',signedCents:25394}]);
+});
+
+test('legacy daily balance rows are not imported as account movements',()=>{
+  const data=parseFinanceBackup(JSON.stringify(fixture));
+  data.statementImports=[{id:'batch',accountId:'checking',sourceName:'extrato.pdf',fingerprint:'12345678',importedAt:'2026-12-01T00:00:00.000Z',startDate:'2026-12-01',endDate:'2026-12-01',rows:[{id:'balance',date:'2026-12-01',description:'SALDO DO DIA',signedCents:1548}]}];
+  const result=importUnmatchedStatementLines(data,'batch',{});
+  expect(result.imported).toBe(0);
+  expect(result.data.movements).toEqual([]);
 });
 
 test('open account reconciliation from More on mobile',async({page})=>{

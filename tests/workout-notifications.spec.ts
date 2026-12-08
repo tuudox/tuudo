@@ -8,9 +8,9 @@ test('workout push notifications can play the device sound and open workouts whi
   runInNewContext(source,{self,URL,clientsClaim(){},cleanupOutdatedCaches(){},precacheAndRoute(){},registerRoute(){},NavigationRoute:class{},createHandlerBoundToURL(){}});
   let pending:Promise<unknown>=Promise.resolve();
   handlers.push({data:{json:()=>({kind:'workout-rest',title:'Descanso',body:'Próxima série',tag:'tuudo-workout-test'})},waitUntil(value:Promise<unknown>){pending=value;}});await pending;
-  expect(shown[0]).toMatchObject({data:{url:'/treinos'},tag:'tuudo-workout-test'});expect(shown[0].silent).toBeUndefined();
+  expect(shown[0]).toMatchObject({data:{url:'/treinos'},tag:'tuudo-workout-test',silent:false});
   handlers.notificationclick({notification:{data:{url:'/treinos'},close(){}},waitUntil(value:Promise<unknown>){pending=value;}});await pending;
   expect(opened).toEqual(['https://tuudo.example/treinos']);
   handlers.push({data:{json:()=>({title:'Vencimento'})},waitUntil(value:Promise<unknown>){pending=value;}});await pending;
-  expect(shown[1].data.url).toBe('/financas');expect(shown[1].silent).toBeUndefined();
+  expect(shown[1].data.url).toBe('/financas');expect(shown[1].silent).toBe(false);
 });

@@ -1,9 +1,10 @@
 import { test, expect } from '@playwright/test';
 import type { FinanceData } from '../src/features/finance/finance-data';
-import { captureInvestmentHistory, investmentCashDelta, investmentOperationBrl, investmentPositions, investmentPerformance, mergeInvestmentQuotes, saveInvestmentOperation, saveManualInvestmentQuote, deleteInvestmentOperation } from '../src/features/finance/investment-actions';
+import { captureInvestmentHistory, investmentCashDelta, investmentOperationBrl, investmentPositions, investmentPerformance, investmentReplayIssues, mergeInvestmentQuotes, saveInvestmentOperation, saveManualInvestmentQuote, deleteInvestmentOperation } from '../src/features/finance/investment-actions';
 import { parseAppBackup } from '../src/features/data/backup';
 import { removeAccount } from '../src/features/finance/account-actions';
 import { monthlyDividendHistory, monthlyPortfolioHistory, positionInsights } from '../src/features/finance/investment-insights';
+import { investmentTaxReport } from '../src/features/finance/investment-tax-report';
 
 const data:FinanceData={
   imported:true,balanceDate:'2026-10-17',
@@ -12,6 +13,32 @@ const data:FinanceData={
   investments:[{id:'asset-aapl',ticker:'AAPL',name:'Apple',type:'Stocks',quantity:2,currency:'USD',broker:'NOMAD',accountId:'nomad',currentValueBrl:110000,costValueBrl:100000,active:true},{id:'asset-itub',ticker:'ITUB4',name:'Itaú Unibanco',type:'Ações',quantity:10,currency:'BRL',broker:'RICO',accountId:'rico',currentValueBrl:40000,costValueBrl:35000,active:true}],
   investmentOperations:[],
 };
+
+test('annual tax report reconstructs acquisition cost at year-end and flags undated holdings', () => {
+  const operation = {
+    id: 'buy', kind: 'compra' as const, date: '2025-12-20', ticker: 'NEW3', name: 'New',
+    broker: 'RICO', assetType: 'Ações', currency: 'BRL' as const, quantity: 10,
+    amountCents: 10000, feeCents: 100, fxRateToBrl: 1,
+  };
+  const snapshot = {
+    ...data,
+    investmentOperations: [
+      operation,
+      { ...operation, id: 'sell', kind: 'venda' as const, date: '2025-12-30', quantity: 2 },
+      { ...operation, id: 'jcp', kind: 'dividendo' as const, dividendType: 'jcp' as const, date: '2025-12-31', quantity: 0 },
+      { ...operation, id: 'next-buy', date: '2026-01-01' },
+    ],
+  };
+  const report = investmentTaxReport(snapshot, 2025, '2026-10-18');
+  expect(report.cutoff).toBe('2025-12-31');
+  expect(report.positions).toMatchObject([{ ticker: 'NEW3', quantity: 8, costValueBrl: 8080 }]);
+  expect(report.legacy).toHaveLength(2);
+  expect(report.income).toMatchObject([{ id: 'jcp', label: 'JCP' }]);
+  expect(report.issues.some(issue => issue.includes('IR retido'))).toBe(true);
+  const afterBaseline = investmentTaxReport(snapshot, 2026, '2026-10-18');
+  expect(afterBaseline.baselineDate).toBe('2026-10-17');
+  expect(afterBaseline.positions).toEqual(expect.arrayContaining([expect.objectContaining({ ticker: 'AAPL', costValueBrl: 100000 })]));
+});
 
 test('investment ledger updates holdings for trades, isolates dividends and rejects overselling',()=>{
   let updated=saveInvestmentOperation(structuredClone(data),{id:'buy-1',kind:'compra',date:'2026-10-18',broker:'NOMAD',accountId:'nomad',ticker:'AAPL',name:'Apple',assetType:'Stocks',quantity:1,amountCents:10000,feeCents:100,currency:'USD',fxRateToBrl:5.5});
@@ -34,6 +61,16 @@ test('investment ledger updates holdings for trades, isolates dividends and reje
   expect(investmentPositions(withoutPurchase).find(item=>item.ticker==='AAPL')?.quantity).toBe(1);
   expect(withoutPurchase.accounts.find(item=>item.id==='nomad')?.balance).toBe(41900);
   expect(()=>saveInvestmentOperation(data,{kind:'compra',date:'2026-10-16',broker:'NOMAD',accountId:'nomad',ticker:'AAPL',name:'Apple',assetType:'Stocks',quantity:1,amountCents:10000,feeCents:0,currency:'USD',fxRateToBrl:5.5})).toThrow('saldo-base');
+});
+
+test('investment replay skips operations before the balance date and reports inherited invalid sales',()=>{
+  const snapshot:FinanceData={...structuredClone(data),balanceDate:'2026-10-18',investmentOperations:[
+    {id:'legacy-buy',kind:'compra',date:'2026-10-17',broker:'RICO',accountId:'rico',ticker:'VALE3',name:'Vale',assetType:'Ações',quantity:20,amountCents:20000,feeCents:0,currency:'BRL',fxRateToBrl:1},
+    {id:'invalid-sale',kind:'venda',date:'2026-10-20',broker:'RICO',accountId:'rico',ticker:'ITUB4',name:'Itaú Unibanco',assetType:'Ações',quantity:11,amountCents:10000,feeCents:0,currency:'BRL',fxRateToBrl:1},
+  ]};
+  expect(investmentPositions(snapshot).find(item=>item.ticker==='VALE3')).toBeUndefined();
+  expect(investmentPositions(snapshot).find(item=>item.ticker==='ITUB4')?.quantity).toBe(10);
+  expect(investmentReplayIssues(snapshot)).toEqual([expect.stringContaining('excede a posição disponível')]);
 });
 
 test('investment performance shows gain, loss and unavailable percentages correctly',()=>{
@@ -178,9 +215,9 @@ test('mobile investment screen records a dollar purchase and dividend against NO
   await page.setViewportSize({width:390,height:844});
   await page.getByRole('button',{name:'Ver histórico de AAPL · Apple'}).click();
   const history=page.getByRole('dialog',{name:'AAPL · Apple'});
-  await expect(history.getByText('Posição inicial do backup de 17/10/2026')).toBeVisible();
+  await expect(history.getByRole('heading',{name:'Posição atual por corretora'})).toBeVisible();
   await expect(history.getByRole('row',{name:/NOMAD/})).toContainText('R$ 1.000,00');
-  await expect(history.getByText('Nenhuma operação registrada no TUUDO para esta posição inicial.')).toBeVisible();
+  await expect(history.getByText('Nenhuma operação registrada para este ativo.')).toBeVisible();
   await history.getByRole('button',{name:'Fechar histórico'}).click();
   await page.getByRole('button',{name:'Registrar operação'}).first().click();
   let dialog=page.getByRole('dialog');
@@ -210,7 +247,7 @@ test('mobile investment screen records a dollar purchase and dividend against NO
   await expect(page.locator('.investment-list')).toContainText('3 unidades');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await page.getByRole('button',{name:'Ver histórico de AAPL · Apple'}).click();
-  await expect(history.getByText('Posição inicial do backup de 17/10/2026')).toBeVisible();
+  await expect(history.getByRole('row',{name:/NOMAD/}).getByRole('cell').first()).toHaveText('3');
   await expect(history.locator('.investment-asset-history-list article')).toHaveCount(2);
   for(const width of [320,1280]){
     await page.setViewportSize({width,height:844});
@@ -307,6 +344,23 @@ test('investment screen refreshes NOMAD quotes in USD and shows conversion rate'
   await expect(page.locator('.investment-list')).toContainText('USD/BRL 5,00');
   await expect(page.locator('.investment-list')).toContainText('+20% em R$ · inclui câmbio');
   await expect(page.locator('.investment-list')).toContainText('em 19/10/2026');
+  await page.getByRole('button', { name: 'Imposto de Renda', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Imposto de Renda', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Pendências de conferência' })).toBeVisible();
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(await page.locator('.investment-tax').evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+  }
+  for (const [label, extension] of [['Exportar planilha CSV', 'csv'], ['Exportar PDF', 'pdf']]) {
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: label }).click(),
+    ]);
+    expect(await download.failure()).toBeNull();
+    expect(download.suggestedFilename()).toMatch(new RegExp('tuudo-imposto-de-renda-\\d{4}\\.' + extension + '$'));
+  }
+  await page.getByRole('button', { name: 'Voltar à carteira' }).click();
+  await expect(page.locator('.investment-list')).toContainText('R$ 1.200,00');
 });
 
 test('asset quote can be retried individually and entered manually when unavailable',async({page})=>{

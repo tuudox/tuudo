@@ -9,6 +9,7 @@ import "./mobile-input-zoom.css";
 import "./typography-refresh.css";
 import "./whole-app-refresh.css";
 import "./editorial-refresh.css";
+import "./button-feedback.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

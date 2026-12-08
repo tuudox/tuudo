@@ -18,7 +18,7 @@ test('financial modules share dark surfaces, keep their real controls and fit de
         const rgb=color.match(/\d+/g)!.slice(0,3).map(Number);expect(Math.max(...rgb)).toBeLessThan(100);
       }
     }
-    for(const [route,selector] of [['/agenda','.calendar-panel'],['/treinos','.workout-screen'],['/metas','.goals-empty'],['/assistente','.assistant-module'],['/mais','.more-hub'],['/dados','.app-data-screen']] as const){
+    for(const [route,selector] of [['/agenda','.calendar-panel'],['/treinos','.workout-mockup'],['/metas','.goals-empty'],['/assistente','.assistant-module'],['/mais','.more-hub'],['/dados','.app-data-screen']] as const){
       await page.goto(route);await expect(page.locator(selector)).toBeVisible();
       await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
       expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
@@ -49,7 +49,7 @@ test('account cards and populated investment and analysis surfaces stay dark',as
   await checkDark('.finance-account-grid article');
   const nav=page.getByRole('navigation',{name:'Visões financeiras'});
   await nav.getByRole('button',{name:'Análises',exact:true}).click();
-  await expect(page.locator('.reports-projection')).toBeVisible();await checkDark('.reports-projection,.reports-hero');
+  await expect(page.locator('.reports-hero')).toBeVisible();await checkDark('.reports-hero,.reports-overview');
   await nav.getByRole('button',{name:'Patrimônio',exact:true}).click();
   await expect(page.getByText('TEST11',{exact:true}).first()).toBeVisible();await checkDark('.investments-hero,.investment-list article');
 });

@@ -1,0 +1,13 @@
+/* Give every enabled control a visible acknowledgement as soon as it is pressed. */
+button:not(:disabled):active {
+  transform: scale(0.985);
+  filter: brightness(0.9);
+  transition: transform 90ms ease-out, filter 90ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button:not(:disabled):active {
+    transform: none;
+    transition: none;
+  }
+}

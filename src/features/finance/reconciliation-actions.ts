@@ -42,6 +42,7 @@ function csvRows(text:string,delimiter:string):string[][]{
   return rows;
 }
 function headerKey(value:string){return value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR').replace(/[^a-z0-9]+/g,' ').trim();}
+export function isStatementBalanceLine(value:string){return /^saldo\s+(?:do dia|anterior|final|em conta|disponivel|bloqueado|parcial)\b/.test(headerKey(value));}
 function parseStatementDate(value:string):string{
   const input=value.trim();let result='';
   if(/^\d{4}-\d{2}-\d{2}$/.test(input))result=input;
@@ -84,6 +85,7 @@ export function parseStatementCsv(raw:string):ParsedStatementLine[]{
     if(!dateValue&&!description)continue;
     try{
       const date=parseStatementDate(dateValue);if(!description)throw new Error('Informe uma descrição.');
+      if(isStatementBalanceLine(description))continue;
       let signedCents=0;
       if(debitIndex>=0||creditIndex>=0){const debit=debitIndex>=0?(row[debitIndex]||'').trim():'';const credit=creditIndex>=0?(row[creditIndex]||'').trim():'';if(debit)signedCents=-Math.abs(parseStatementAmount(debit));else if(credit)signedCents=Math.abs(parseStatementAmount(credit));else if(amountIndex>=0)signedCents=parseStatementAmount(row[amountIndex]||'');}
       else {signedCents=parseStatementAmount(row[amountIndex]||'');const direction=typeIndex>=0?amountDirection(row[typeIndex]||''):0;if(direction)signedCents=Math.abs(signedCents)*direction;}
@@ -120,6 +122,7 @@ export function parseStatementPdfText(raw:string):ParsedStatementLine[]{
     const amount=amounts.length>1?amounts.at(-2)!:amounts.at(-1)!;
     const description=row.slice((dateMatch.index||0)+dateMatch[0].length,amount.index).replace(/[|•·-]+$/g,'').trim();
     if(!description||/^(data|descri[cç][aã]o|hist[oó]rico|lan[cç]amento)$/i.test(description))continue;
+    if(isStatementBalanceLine(description))continue;
     try{
       let signedCents=parseStatementAmount(amount.text);
       const context=description.toLocaleLowerCase('pt-BR');
@@ -182,7 +185,7 @@ export function importUnmatchedStatementLines(data:FinanceData,importId:string,c
   const linked=new Set<string>();for(const other of data.statementImports||[])for(const row of other.rows){if(row.matchedMovementId)linked.add(`movement:${row.matchedMovementId}`);if(row.matchedTransferId)linked.add(`transfer:${row.matchedTransferId}`);}
   const normalize=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR').replace(/[^a-z0-9]+/g,' ').trim();
   const movements=[...data.movements];let imported=0,alreadyInTuudo=0;
-  const rows=batch.rows.map(line=>{if(line.matchedMovementId||line.matchedTransferId)return line;
+  const rows=batch.rows.map(line=>{if(line.matchedMovementId||line.matchedTransferId||isStatementBalanceLine(line.description))return line;
     const description=normalize(line.description);const existing=movements.find(item=>!linked.has(`movement:${item.id}`)&&item.accountId===batch.accountId&&item.status==='pago'&&item.date===line.date&&item.cents===Math.abs(line.signedCents)&&item.type===(line.signedCents>=0?'receita':'despesa')&&normalize(item.title)===description);
     if(existing){linked.add(`movement:${existing.id}`);alreadyInTuudo++;return {...line,matchedMovementId:existing.id};}
     const title=line.description.trim().slice(0,160)||'Lançamento importado do extrato';const category=(categories[line.id]||'Sem categoria').trim().slice(0,100)||'Sem categoria';

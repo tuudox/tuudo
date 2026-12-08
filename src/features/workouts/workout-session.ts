@@ -117,7 +117,9 @@ export const remainingRest = (until:number|undefined, now:number) => Math.max(0,
 export function recordWorkoutSet(session:WorkoutSession,set:Omit<CompletedSet,'completedAt'>,now=Date.now()):WorkoutSession{
   if(session.finishedAt||session.pausedRestSeconds!==undefined)throw new Error('Retome um treino ativo antes de registrar uma série.');
   const restSeconds=session.exercises[set.exerciseIndex]?.restSeconds||0;
-  const next={...session,sets:[...session.sets,{...set,completedAt:new Date(now).toISOString()}],activeExerciseIndex:set.exerciseIndex,restUntil:restSeconds>0?now+restSeconds*1000:undefined};
+  const sets=[...session.sets,{...set,completedAt:new Date(now).toISOString()}];
+  const total=session.exercises.reduce((sum,exercise)=>sum+exercise.sets,0);
+  const next={...session,sets,activeExerciseIndex:set.exerciseIndex,restUntil:sets.length<total&&restSeconds>0?now+restSeconds*1000:undefined};
   validateWorkoutSessions([next]);return next;
 }
 

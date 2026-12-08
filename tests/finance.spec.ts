@@ -24,19 +24,23 @@ test('backup validation rejects broken references and separates realized from pe
   const duplicated = structuredClone(fixture); duplicated.dados.transactions.push(duplicated.dados.transactions[0]);
   expect(() => parseFinanceBackup(JSON.stringify(duplicated))).toThrow('duplicados');
 });
-test('local backup stays in memory, filters month and currency, rejects invalid replacement', async ({page}) => {
-  await page.addInitScript(() => sessionStorage.setItem('tuudo.demo', 'true'));
+test('financial snapshot filters by month and currency without accidental writes', async ({page}) => {
+  const userId='550e8400-e29b-41d4-a716-446655440024';
+  const state=parseFinanceBackup(JSON.stringify(fixture));
+  await page.addInitScript(id => localStorage.setItem('tuudo.auth.v1',JSON.stringify({access_token:'test.test.test',token_type:'bearer',expires_in:3600,expires_at:4102444800,refresh_token:'test-refresh',user:{id,aud:'authenticated',role:'authenticated',email:'test@example.com',app_metadata:{provider:'email',providers:['email']},user_metadata:{},created_at:'2026-10-17T12:00:00.000Z'}})),userId);
+  await page.route('https://iqsuankjqwpklwvlnfgy.supabase.co/**',route=>route.fulfill({json:[]}));
+  await page.route('**/rest/v1/finance_snapshots*',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({state,schema_version:1,updated_at:'2026-10-17T12:00:00.000Z'})}));
   await page.setViewportSize({width:390,height:844});
   await page.goto('/financas');
   const outgoing: string[] = [];
   page.on('request', r => { if (r.method() !== 'GET') outgoing.push(r.url()); });
-  await page.getByLabel('Selecionar backup financeiro').setInputFiles({name:'teste.json', mimeType:'application/json', buffer:Buffer.from(JSON.stringify(fixture))});
-  await expect(page.getByText('BACKUP LOCAL · TESTES NA SESSÃO')).toBeVisible();
+  await page.getByRole('button',{name:'Mês anterior'}).click();
+  await page.getByRole('button',{name:'Mês anterior'}).click();
   await expect(page.locator('.finance-result > strong')).toHaveText(/80,05/);
-  await expect(page.locator('.finance-projection strong')).toHaveText(/120,00/);
+  await expect(page.getByRole('heading', { name: 'Saldo projetado no fim do mês' }).locator('..').locator('strong').first()).toHaveText(/120,00/);
   await expect(page.locator('.finance-global-filters').getByLabel('Conta', {exact:true})).toBeVisible();
   await page.getByLabel('Conta', {exact:true}).selectOption('br');
-  await expect(page.locator('.finance-projection strong')).toHaveText(/70,00/);
+  await expect(page.getByRole('heading', { name: 'Saldo projetado no fim do mês' }).locator('..').locator('strong').first()).toHaveText(/70,00/);
   await page.getByLabel('Conta', {exact:true}).selectOption('todas');
   await expect(page.locator('.finance-movement')).toHaveCount(3);
   await page.getByLabel('Situação', {exact:true}).selectOption('pendente');
@@ -45,17 +49,16 @@ test('local backup stays in memory, filters month and currency, rejects invalid 
   await page.getByLabel('Moeda', {exact:true}).selectOption('USD');
   await expect(page.locator('.finance-movement')).toHaveCount(1);
   await expect(page.getByText('Receita em dólar', {exact:true})).toBeVisible();
-  await page.getByLabel('Selecionar backup financeiro').setInputFiles({name:'invalido.json', mimeType:'application/json', buffer:Buffer.from('{}')});
-  await expect(page.getByRole('alert')).toBeVisible();
-  await expect(page.getByText('Receita em dólar', {exact:true})).toBeVisible();
   await page.getByLabel('Moeda', {exact:true}).selectOption('BRL');
   await page.getByRole('button',{name:'Próximo mês'}).click();
   await expect(page.getByText('Outro mês', {exact:true})).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
-  expect(outgoing).toEqual([]);
+  expect(outgoing.filter(url => /finance_snapshots|category_budgets/.test(url))).toEqual([]);
   expect(await page.evaluate(() => JSON.stringify({...localStorage, ...sessionStorage}))).not.toContain('Recebimento teste');
   await page.reload();
-  await expect(page.getByText('PRÉVIA · DADOS FICTÍCIOS')).toBeVisible();
+  await page.getByRole('button',{name:'Mês anterior'}).click();
+  await page.getByRole('button',{name:'Mês anterior'}).click();
+  await expect(page.getByText('Recebimento teste', {exact:true})).toBeVisible();
 });
 
 

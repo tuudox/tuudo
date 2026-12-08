@@ -20,14 +20,23 @@ test('invoice uses installment amount and reference month; rejects broken card l
   invalid.dados.card_transactions[0].card_id='c';invalid.dados.card_transactions[0].parcela_atual=4;
   expect(()=>parseFinanceBackup(JSON.stringify(invalid))).toThrow('numeração inválida');
 });
-test('local card backup supports invoices, payment statuses, future navigation and mobile layout',async({page})=>{
-  await page.addInitScript(()=>sessionStorage.setItem('tuudo.demo','true'));
+test('card invoices show payment status, allow future navigation and fit mobile layout',async({page})=>{
+  const userId='550e8400-e29b-41d4-a716-446655440023';
+  await page.clock.setFixedTime(new Date('2026-10-17T15:00:00Z'));
+  const state={imported:true,balanceDate:'2026-10-17',accounts:[],movements:[],transfers:[],investments:[],cards:[{id:'c',name:'Cartão teste',bank:'Banco teste',limit:500000,closingDay:15,dueDay:25,active:true}],charges:[
+    {id:'p1',cardId:'c',title:'Compra parcelada',category:'Teste',date:'2026-09-01',month:'2026-10',installment:2,installments:3,cents:10025,status:'aberta'},
+    {id:'p2',cardId:'c',title:'Compra parcelada',category:'Teste',date:'2026-09-01',month:'2026-11',installment:3,installments:3,cents:10025,status:'aberta'},
+    {id:'p3',cardId:'c',title:'Compra paga',category:'Teste',date:'2026-10-01',month:'2026-10',installment:1,installments:1,cents:5000,status:'paga'},
+  ],invoiceLinks:[]};
+  await page.addInitScript(id=>localStorage.setItem('tuudo.auth.v1',JSON.stringify({access_token:'test.test.test',token_type:'bearer',expires_in:3600,expires_at:4102444800,refresh_token:'test-refresh',user:{id,aud:'authenticated',role:'authenticated',email:'test@example.com',app_metadata:{provider:'email',providers:['email']},user_metadata:{},created_at:'2026-10-17T12:00:00.000Z'}})),userId);
+  await page.route('https://iqsuankjqwpklwvlnfgy.supabase.co/**',route=>route.fulfill({json:[]}));
+  await page.route('**/rest/v1/finance_snapshots*',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({state,schema_version:1,updated_at:'2026-10-17T12:00:00.000Z'})}));
   await page.setViewportSize({width:390,height:844});
   await page.goto('/financas');
-  await page.getByLabel('Selecionar backup financeiro').setInputFiles({name:'cartoes-teste.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(backup))});
+  await page.locator('.finance-mobile-menu summary').click();
   await page.getByRole('button',{name:'Faturas',exact:true}).click();
   await expect(page.locator('.cards-invoice-summary>div>strong')).toHaveText(/150,25/);
-  await expect(page.getByText('Compras com status misto',{exact:true})).toBeVisible();
+  await expect(page.getByText('Pagamento parcial',{exact:true})).toBeVisible();
   await expect(page.getByText('Parcela 2 de 3',{exact:true})).toBeVisible();
   await page.getByLabel('Situação da compra').selectOption('paga');
   await expect(page.locator('.finance-movement')).toHaveCount(1);
@@ -39,12 +48,10 @@ test('local card backup supports invoices, payment statuses, future navigation a
   await expect(page.locator('.cards-invoice-summary>div>strong')).toHaveText(/100,25/);
   await expect(page.getByText('Parcela 3 de 3',{exact:true})).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
-  await page.getByRole('button',{name:'Resumo e contas',exact:true}).click();
-  await expect(page.getByText('BACKUP LOCAL · TESTES NA SESSÃO',{exact:true})).toBeVisible();
-  await page.getByRole('button',{name:'Faturas',exact:true}).click();
-  await expect(page.locator('.cards-invoice-summary>div>strong')).toHaveText(/100,25/);
   await page.getByRole('button',{name:'Próxima fatura',exact:true}).click();
   await expect(page.getByText('Nenhuma compra com esses filtros.',{exact:false})).toBeVisible();
   await page.reload();
-  await expect(page.getByText('PRÉVIA · DADOS FICTÍCIOS',{exact:true})).toBeVisible();
+  await page.locator('.finance-mobile-menu summary').click();
+  await page.locator('.finance-mobile-menu-list').getByRole('button',{name:'Faturas',exact:true}).click();
+  await expect(page.locator('.cards-invoice-summary>div>strong')).toHaveText(/150,25/);
 });

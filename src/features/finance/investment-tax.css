@@ -1,0 +1,10 @@
+.investment-tax .investment-panel { min-width: 0; overflow-wrap: anywhere; }
+.investment-tax h2,
+.investment-tax h3 { margin: 0.75rem 0 0.5rem; }
+.investment-tax-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
+.investment-tax-controls select { padding: 0.35rem; color: inherit; background: transparent; border: 1px solid currentColor; border-radius: 0.35rem; }
+.investment-tax-table { overflow-x: auto; }
+.investment-tax-table table { width: 100%; border-collapse: collapse; }
+.investment-tax-table th,
+.investment-tax-table td { padding: 0.6rem 0.75rem; text-align: left; border-bottom: 1px solid color-mix(in srgb, currentColor 16%, transparent); }
+.investment-tax-table .numeric { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
